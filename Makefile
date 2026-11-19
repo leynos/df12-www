@@ -52,7 +52,7 @@ endif
 
 .PHONY: prepare help all clean build build-release lint fmt check-fmt check-site-data \
         cuprum-api-data check-cuprum-api-data rstest-bdd-samples wireframe-samples \
-        wireframe-plates check-wireframe-plates \
+        wireframe-plates check-wireframe-plates wireframe-posters \
         docs-check markdownlint nixie site-data spelling stylelint test typecheck \
         typecheck-js venv-ruff interrogate \
         $(TOOLS) \
@@ -90,6 +90,9 @@ wireframe-plates: prepare ## Vendor the pinned wireframe-3js plate runtime and p
 
 check-wireframe-plates: prepare ## Rebuild the pinned plates and compare them with the vendored copy
 	$(UV_GATE) run -- python scripts/import_wireframe_plates.py "$(WIREFRAME_3JS_SOURCE)" --check
+
+wireframe-posters: prepare ## Render the stills of the plates the local patches redraw or add
+	$(UV_GATE) run -- python -m scripts.render_wireframe_posters "$(WIREFRAME_3JS_SOURCE)"
 
 # Biome, Tailwind, and the test runner all live in node_modules, so every
 # target that shells out to bun has to depend on this. `bun` is order-only:

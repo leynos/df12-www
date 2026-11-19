@@ -1952,6 +1952,7 @@ sites:
     content_pages:
       - {key: getting-started, label: "A first server, end to end.", template: pages/getting-started.jinja, output_slug: 
           getting-started}
+      - {key: commons, label: "Keeping the commons", template: pages/commons.jinja, output_slug: commons}
       - {key: guides, label: Guides, template: pages/guides.jinja, output_slug: guides}
       - {key: guide-routing, label: "Routes, envelopes, and handlers", template: pages/guide-routing.jinja, output_slug: 
           guides/routing}

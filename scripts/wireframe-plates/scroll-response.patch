@@ -1,0 +1,90 @@
+diff --git a/src/renderer.js b/src/renderer.js
+index 22e4604..13f50de 100644
+--- a/src/renderer.js
++++ b/src/renderer.js
+@@ -47,11 +47,14 @@ uniform vec2 pixel;
+ uniform float glow;
+ uniform float wideBloom;
+ uniform vec4 background;
++uniform float warp;
+ varying vec2 uvScreen;
+ void main(){
+   vec2 centered=uvScreen*2.-1.;
+-  vec2 uv=.5+.5*centered*(1.+.021*dot(centered,centered));
+-  vec3 core=texture2D(beams,uv).rgb, halo=vec3(0.);
++  vec2 uv=.5+.5*centered*(1.+(.021+.17*warp)*dot(centered,centered));
++  // df12-www: under strain the glass splits the beams into their primaries.
++  vec2 split=centered*warp*.011;
++  vec3 core=vec3(texture2D(beams,uv+split).r,texture2D(beams,uv).g,texture2D(beams,uv-split).b), halo=vec3(0.);
+   for(int i=0;i<8;i++){
+     float a=float(i)*.785398;
+     vec2 delta=vec2(cos(a),sin(a))*pixel;
+@@ -124,6 +127,7 @@ export class PlateRenderer {
+         glow: { value: 1 },
+         wideBloom: { value: 0 },
+         background: { value: new T.Vector4() },
++        warp: { value: 0 },
+       },
+       vertexShader:
+         "varying vec2 uvScreen; void main(){uvScreen=uv; gl_Position=vec4(position.xy,0.,1.);}",
+@@ -400,11 +404,20 @@ export class PlateRenderer {
+       );
+       this.camera.lookAt(...this.target);
+     }
++    // df12-www: a host page may dolly the camera towards its target.
++    const approach = this.flightCamera ? 0 : (this.approach ?? 0);
++    if (approach > 0)
++      this.camera.position.lerp(
++        new T.Vector3(...this.target),
++        0.62 * approach,
++      );
++    this.glass.uniforms.warp.value = this.warp ?? 0;
+     this.camera.aspect = this.aspect;
+     if (this.span) {
+       const half =
+         (this.spanAt ? this.spanAt(secondsAfterScan) : this.span) *
+         0.5 *
++        (1 - 0.45 * approach) *
+         Math.max(1, 1.65 / this.aspect);
+       this.camera.top = half;
+       this.camera.bottom = -half;
+diff --git a/src/wireframe-plate.js b/src/wireframe-plate.js
+index bd4b983..3899c6e 100644
+--- a/src/wireframe-plate.js
++++ b/src/wireframe-plate.js
+@@ -7,9 +7,20 @@ const SCAN_SECONDS = 3.2;
+ // plate animate while the browser asks for reduced motion. The host page sets
+ // it only in response to a visitor's direct Play action and removes it when
+ // the preference changes. Without it the element honours the media query.
++//
++// df12-www local change: three numeric attributes let a host page tie a
++// plate to the reader's scroll position. `tempo` scales the scene clock
++// (0 holds the traffic still, 1 is normal speed); `approach` dollies the
++// camera towards its target (0 to 1); `warp` bends and splits the glass
++// (0 to 1). All three are ignored while the element honours reduced motion.
++
++const level = (element, name, low, high, fallback) => {
++  const value = Number.parseFloat(element.getAttribute(name) ?? "");
++  return Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : fallback;
++};
+ 
+ class WireframePlate extends HTMLElement {
+-  static observedAttributes = ["plate", "paused", "low-glow", "allow-motion"];
++  static observedAttributes = ["plate", "paused", "low-glow", "allow-motion", "tempo", "approach", "warp"];
+   constructor() {
+     super();
+     const root = this.attachShadow({ mode: "open" });
+@@ -124,10 +135,12 @@ class WireframePlate extends HTMLElement {
+       reduced = this.reduced.matches && !this.hasAttribute("allow-motion");
+     if (reduced) this.scanTime = SCAN_SECONDS;
+     else if (!paused) {
+-      this.clock += dt;
++      this.clock += dt * level(this, "tempo", 0, 2, 1);
+       this.scanTime += dt;
+     }
+     const progress = Math.min(1, this.scanTime / SCAN_SECONDS);
++    this.renderer.approach = reduced ? 0 : level(this, "approach", 0, 1, 0);
++    this.renderer.warp = reduced ? 0 : level(this, "warp", 0, 1, 0);
+     this.renderer.draw(
+       reduced ? 0 : this.clock,
+       progress === 1 ? 1.02 : progress,

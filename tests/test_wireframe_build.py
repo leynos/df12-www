@@ -53,6 +53,19 @@ HOME_SECTIONS = (
     "install-title",
 )
 #: The journey's station anchors, which other pages and readers link to.
+# The story's chapters in order, and the diagram projected in each.
+STORY_CHAPTERS = (
+    "prologue", "steward", "queues", "reservoir", "pressure",
+    "passage", "decks", "guard", "coda",
+)  # fmt: skip
+STORY_DIAGRAMS = {
+    "steward": "31",
+    "queues": "32",
+    "reservoir": "15",
+    "pressure": "17",
+    "decks": "33",
+    "guard": "10",
+}
 STATIONS = (
     "input",
     "framing",
@@ -63,8 +76,8 @@ STATIONS = (
     "dwell",
     "retrace",
 )
-#: The home page, fourteen content pages, and the three shared legal pages.
-PUBLISHED_PAGES = 18
+#: The home page, fifteen content pages, and the three shared legal pages.
+PUBLISHED_PAGES = 19
 #: A floor on the sample panels checked, so a selector that stops matching
 #: fails rather than passing vacuously.
 MIN_SAMPLE_PANELS = 30
@@ -344,6 +357,27 @@ def test_the_vendored_plates_match_their_provenance() -> None:
         assert actual == digest, f"{name} differs from the recorded build"
 
 
+def test_redrawn_plates_carry_their_rendered_stills() -> None:
+    """A plate a local patch redraws or adds shows the still rendered for it.
+
+    The source's poster pictures the scene before the patch, so the importer
+    swaps in the still ``make wireframe-posters`` rendered, records it, and
+    vendors it byte for byte.
+    """
+    lines = (VENDOR / "PROVENANCE.txt").read_text(encoding="utf-8").splitlines()
+    stills = [line.split() for line in lines if line.startswith("poster ")]
+    rendered = {path.stem for path in import_wireframe_plates.OVERRIDES.glob("*.webp")}
+    assert rendered, "no rendered stills are committed"
+    assert {Path(path).stem for _, _, path in stills} == rendered
+    for _, digest, path in stills:
+        still = REPO_ROOT / path
+        assert hashlib.sha256(still.read_bytes()).hexdigest() == digest, path
+        vendored = VENDOR / "posters" / still.name
+        assert vendored.read_bytes() == still.read_bytes(), still.name
+        with Image.open(still) as image:
+            assert image.size == (929, 494), still.name
+
+
 def test_every_vendored_poster_is_shown_and_every_plate_vendored(
     built_site: Path,
 ) -> None:
@@ -416,6 +450,46 @@ def test_the_home_page_keeps_its_sections_in_order(built_site: Path) -> None:
     assert flythrough is not None
     assert flythrough["data-wf-plate"] == "29"
     assert soup.select_one("main > .wf-tagline") is not None
+
+
+def test_the_story_tells_each_work_and_says_what_ships(built_site: Path) -> None:
+    """Every chapter of the story is a scene that ends by saying its status.
+
+    The city must never claim more than the code, so each chapter after the
+    prologue carries a status line, and a chapter about a proposal says so
+    and links it.
+    """
+    assert built_site.is_dir()
+    soup = _soup(PUBLIC_SITE / "commons" / "index.html")
+    scenes = soup.select("main section.wf-scene")
+    assert [str(scene["id"]) for scene in scenes] == list(STORY_CHAPTERS)
+    for scene in scenes:
+        heading = soup.find(id=f"{scene['id']}-title")
+        assert heading is not None, scene["id"]
+        assert scene["aria-labelledby"] == heading["id"]
+        backdrop = scene.select_one("figure.wf-plate--scene")
+        assert backdrop is not None, f"{scene['id']} has no backdrop plate"
+    for chapter, diagram in STORY_DIAGRAMS.items():
+        projected = soup.select_one(f"#{chapter} figure.wf-plate--projection")
+        assert projected is not None, chapter
+        assert projected["data-wf-plate"] == diagram
+    for chapter in STORY_CHAPTERS[1:-1]:
+        status = soup.select_one(f"#{chapter} .wf-scene__status")
+        assert status is not None, f"{chapter} does not say what ships"
+    for chapter in ("decks", "guard"):
+        status = soup.select_one(f"#{chapter} .wf-scene__status--proposed")
+        assert status is not None
+        assert "Proposed" in status.get_text(" ")
+        assert status.select_one("a[href*='/docs/rfcs/']") is not None
+
+
+def test_element_ids_are_unique_on_every_page(built_site: Path) -> None:
+    """A plate shown twice, or a scene and its diagram, never repeat an ID."""
+    assert built_site.is_dir()
+    for page in _pages():
+        ids = [str(tag["id"]) for tag in _soup(page).select("[id]")]
+        repeated = sorted({value for value in ids if ids.count(value) > 1})
+        assert not repeated, f"{page}: repeated IDs {repeated}"
 
 
 def test_the_marque_and_tagline_are_text(built_site: Path) -> None:

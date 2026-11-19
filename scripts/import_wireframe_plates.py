@@ -6,7 +6,10 @@ applies the site's local patches from ``scripts/wireframe-plates/``, builds
 the self-contained ES module with the source's own ``make build`` (``npm ci``
 against its committed lockfile, then esbuild), and copies the module, the
 posters the site uses, and the Three.js licence into
-``src/static/wireframe/assets/vendor/plates/``.
+``src/static/wireframe/assets/vendor/plates/``. Where a patch redraws or adds
+a scene, the source's poster no longer shows it, so the still rendered by
+``scripts/render_wireframe_posters.py`` into ``scripts/wireframe-plates/
+posters/`` replaces it.
 
 It also writes ``PROVENANCE.txt`` beside them: the pin, each patch's SHA-256,
 and each vendored file's SHA-256. A build test reads that record, so a file
@@ -36,10 +39,12 @@ REPOSITORY = "https://github.com/leynos/wireframe-3js"
 # The plates the sub-site shows. Their captions and roles live in
 # templates/wireframe/data/plates.jinja; a test holds the two together.
 POSTERS = (
-    "03", "04", "06", "07", "08", "11", "12", "15", "17",
-    "18", "21", "25", "26", "27", "28", "29", "30",
+    "03", "04", "06", "07", "08", "09", "10", "11", "12",
+    "13", "15", "16", "17", "18", "21", "22", "25", "26",
+    "27", "28", "29", "30", "31", "32", "33",
 )  # fmt: skip
 PATCHES = Path("scripts/wireframe-plates")
+OVERRIDES = PATCHES / "posters"
 DESTINATION = Path("src/static/wireframe/assets/vendor/plates")
 
 
@@ -70,18 +75,33 @@ def _tool(name: str) -> str:
     return found
 
 
-def _build(source: Path, scratch: Path) -> dict[str, Path]:
-    """Export, patch, and build the pin; map each vendored name to its file."""
+def build_sources(source: Path, scratch: Path) -> Path:
+    """Export, patch, and build the pin in ``scratch``; return the module."""
     git, tar, make = _tool("git"), _tool("tar"), _tool("make")
     archive = _run([git, "-C", str(source.resolve()), "archive", PIN], cwd=scratch)
     _run([tar, "-x"], cwd=scratch, stdin=archive)
     for patch in sorted(PATCHES.resolve().glob("*.patch")):
         _run([git, "apply", "--verbose", str(patch)], cwd=scratch)
     _run([make, "build"], cwd=scratch)
-    files = {"wireframe-plate.js": scratch / "dist" / "wireframe-plate.js"}
+    return scratch / "dist" / "wireframe-plate.js"
+
+
+def _poster(scratch: Path, plate: str) -> Path:
+    """Return the site's rendered still for a plate, or else the source's."""
+    rendered = OVERRIDES / f"{plate}.webp"
+    return (
+        rendered
+        if rendered.is_file()
+        else scratch / "dist" / "posters" / f"{plate}.webp"
+    )
+
+
+def _build(source: Path, scratch: Path) -> dict[str, Path]:
+    """Build the pin; map each vendored name to its file."""
+    files = {"wireframe-plate.js": build_sources(source, scratch)}
     files["three-LICENSE.txt"] = scratch / "node_modules" / "three" / "LICENSE"
     for plate in POSTERS:
-        files[f"posters/{plate}.webp"] = scratch / "dist" / "posters" / f"{plate}.webp"
+        files[f"posters/{plate}.webp"] = _poster(scratch, plate)
     return files
 
 
@@ -95,6 +115,10 @@ def _provenance(files: dict[str, Path]) -> str:
     lines += [
         f"patch {_sha256(patch)} {patch.as_posix()}"
         for patch in sorted(PATCHES.glob("*.patch"))
+    ]
+    lines += [
+        f"poster {_sha256(still)} {still.as_posix()}"
+        for still in sorted(OVERRIDES.glob("*.webp"))
     ]
     lines += [f"file {_sha256(path)} {name}" for name, path in sorted(files.items())]
     return "\n".join(lines) + "\n"

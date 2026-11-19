@@ -86,6 +86,12 @@
         <li><a href="{{ main_source_base }}/docs/rfcs/{{ slug }}.md">RFC {{ number }}, {{ title }}</a>. {{ summary }}</li>
         {%- endfor %}
       </ul>
+      <div class="wf-proposal-plates">
+        {{ ui.plate('33') }}
+        {{ ui.plate('10') }}
+        {{ ui.plate('11') }}
+        {{ ui.plate('21') }}
+      </div>
       <p>The first consumers proposed for these contracts are mxd serving Hotline, Modbus TCP, and a toy for the Agent Client Protocol. The toy is a prospective consumer test of bounded framing and duplex progress; it is not shipped, and the protocol&rsquo;s own semantics stay outside wireframe.</p>
     </section>
     <section class="wf-horizon wf-horizon--later" aria-labelledby="later">

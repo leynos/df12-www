@@ -61,6 +61,7 @@ PAGES = (
     "examples/",
     "roadmap/",
     "scope/",
+    "commons/",
     "privacy-policy/",
     "terms-of-use/",
     "code-of-conduct/",

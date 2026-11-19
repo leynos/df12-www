@@ -32,6 +32,7 @@
 @import "./wireframe/chrome.css" layer(components);
 @import "./wireframe/content.css" layer(components);
 @import "./wireframe/home.css" layer(components);
+@import "./wireframe/scenes.css" layer(components);
 @import "./wireframe/legal.css" layer(components);
 @import "./wireframe/syntax.css" layer(components);
 

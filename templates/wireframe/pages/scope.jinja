@@ -49,7 +49,7 @@
 
   <section aria-labelledby="plates">
     <h2 id="plates">The plates</h2>
-    <p>Every illustration is a Three.js scene from <a href="https://github.com/leynos/wireframe-3js/tree/57be19c6183be36f5d4b811d31ea29bae3fdf251">leynos/wireframe-3js</a>, served from this site at commit <code>57be19c</code>, with the poster that source supplies for each. Its renderer draws three-dimensional line segments in stroke order and lets light gather where they cross. Labels inside the art belong to the art; anything a reader needs is in the caption beside it.</p>
+    <p>Every illustration is a Three.js scene from <a href="https://github.com/leynos/wireframe-3js/tree/57be19c6183be36f5d4b811d31ea29bae3fdf251">leynos/wireframe-3js</a>, served from this site at commit <code>57be19c</code>, with the poster that source supplies for each. The site patches the diagrams so that each says what wireframe, or the proposal it shows, actually says, adds three of its own in the same hand, and renders a fresh still for every scene it redraws. Its renderer draws three-dimensional line segments in stroke order and lets light gather where they cross. Labels inside the art belong to the art; anything a reader needs is in the caption beside it.</p>
     <div class="wf-field__plates">
       {{ ui.plate('26') }}
       {{ ui.plate('30') }}
@@ -61,7 +61,7 @@
   <section aria-labelledby="beam">
     <h2 id="beam">How the plates move</h2>
     <p>With ordinary motion settings, a plate plays by itself: the hero as the page loads, the others as they come into view. A plate that scrolls out of view, or a tab left in the background, stops drawing until it returns.</p>
-    <p>If the browser asks for reduced motion, every plate starts as its complete still, with a <strong>Play illustration</strong> button. Pressing it plays that one plate and offers <strong>Show still</strong>; nothing else on the page moves. If the preference changes while a plate is playing, it stops at once. Under <code>prefers-contrast: more</code> the live plates draw without their halo. Without JavaScript or WebGL, and in print, the still is the plate.</p>
+    <p>If the browser asks for reduced motion, every plate starts as its complete still, with a <strong>Play illustration</strong> button. Pressing it plays that one plate and offers <strong>Show still</strong>; nothing else on the page moves. If the preference changes while a plate is playing, it stops at once. Under <code>prefers-contrast: more</code> the live plates draw without their halo. In <a href="/wireframe/commons/">the story</a>, some scenes also follow the reader&rsquo;s scroll: a camera moves in, the queued traffic slows to a stop while the queue is centred, and the glass bends under the strain. None of that happens under reduced motion. Without JavaScript or WebGL, and in print, the still is the plate.</p>
   </section>
 
   <section aria-labelledby="type">

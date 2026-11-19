@@ -18,14 +18,14 @@ import { join } from "node:path";
 
 const require = createRequire(import.meta.url);
 const SCRIPT = join("public", "wireframe", "assets", "js", "plates.js");
-const { presentation, createPlateController, MAX_LIVE } = require(`../../${SCRIPT}`);
+const { presentation, driven, createPlateController, MAX_LIVE } = require(`../../${SCRIPT}`);
 
 const RUNTIME = "/wireframe/assets/vendor/plates/wireframe-plate.js";
 
 /* One figure as the macro renders it, reduced to what the script reads. */
-function figure(id, { eager = false } = {}) {
+function figure(id, { eager = false, drive = "" } = {}) {
   return `
-    <figure class="wf-plate" data-wf-plate="${id}" data-wf-plate-runtime="${RUNTIME}"${eager ? " data-wf-plate-eager" : ""}>
+    <figure class="wf-plate" data-wf-plate="${id}" data-wf-plate-runtime="${RUNTIME}"${eager ? " data-wf-plate-eager" : ""}${drive ? ` data-wf-drive="${drive}"` : ""}>
       <div class="wf-plate__stage" data-wf-plate-stage>
         <img class="wf-plate__poster" data-wf-plate-poster src="/p/${id}.webp" alt="Plate ${id}" width="929" height="494">
       </div>
@@ -58,8 +58,8 @@ function mediaQuery(matches) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /* Mount `ids` and wire them with fakes; returns the handles a test drives. */
-function setup(ids, { reduced = false, contrast = false, webgl = true, load } = {}) {
-  document.body.innerHTML = ids.map((id, i) => figure(id, { eager: i === 0 })).join("");
+function setup(ids, { reduced = false, contrast = false, webgl = true, load, drive = "" } = {}) {
+  document.body.innerHTML = ids.map((id, i) => figure(id, { eager: i === 0, drive })).join("");
   let notify = () => undefined;
   const loads = [];
   const deps = {
@@ -306,5 +306,62 @@ describe("the renderer cap", () => {
     const page = setup(ids);
     for (const id of ids) await page.see(id);
     for (const id of ids) expect(page.live(id)).not.toBeNull();
+  });
+});
+
+describe("driven", () => {
+  test("approach rises from nothing below the fold to full above it", () => {
+    expect(Number(driven("approach", 0).approach)).toBe(0);
+    expect(Number(driven("approach", 0.45).approach)).toBeCloseTo(0.5, 5);
+    expect(Number(driven("approach", 1).approach)).toBe(1);
+  });
+
+  test("hold slows the traffic to a near stop only while the plate is centred", () => {
+    expect(Number(driven("hold", 0.1).tempo)).toBe(1);
+    expect(Number(driven("hold", 0.5).tempo)).toBeCloseTo(0.06, 5);
+    expect(Number(driven("hold", 0.9).tempo)).toBe(1);
+  });
+
+  test("strain bends the glass at the same moment, and only then", () => {
+    expect(Number(driven("strain", 0.5).warp)).toBeCloseTo(0.7, 5);
+    expect(Number(driven("strain", 0.2).warp)).toBe(0);
+  });
+
+  test("a spec may combine words, and unknown words ask for nothing", () => {
+    expect(Object.keys(driven("hold strain", 0.5)).sort()).toEqual(["tempo", "warp"]);
+    expect(driven("sparkle", 0.5)).toEqual({});
+  });
+
+  test("progress outside the viewport is clamped", () => {
+    expect(driven("approach hold", -3)).toEqual(driven("approach hold", 0));
+    expect(driven("approach hold", 7)).toEqual(driven("approach hold", 1));
+  });
+});
+
+describe("the scroll drive", () => {
+  test("sets the driven attributes on a mounted plate under ordinary motion", async () => {
+    const page = setup(["09"], { drive: "hold strain" });
+    await page.see("09");
+    page.fig("09").getBoundingClientRect = () => ({ top: 250, height: 500 });
+    page.controller.drive(1000);
+    expect(page.live("09").getAttribute("tempo")).toBe(driven("hold strain", 0.5).tempo);
+    expect(page.live("09").getAttribute("warp")).toBe(driven("hold strain", 0.5).warp);
+  });
+
+  test("clears them, and sets none, under reduced motion", async () => {
+    const page = setup(["09"], { reduced: true, drive: "hold strain" });
+    await page.see("09");
+    page.play("09").click();
+    await settle();
+    page.live("09").setAttribute("tempo", "0.2");
+    page.controller.drive(1000);
+    expect(page.live("09").hasAttribute("tempo")).toBe(false);
+    expect(page.live("09").hasAttribute("warp")).toBe(false);
+  });
+
+  test("leaves undriven and unmounted plates alone", () => {
+    const page = setup(["27"]);
+    expect(() => page.controller.drive(1000)).not.toThrow();
+    expect(page.live("27")).toBeNull();
   });
 });

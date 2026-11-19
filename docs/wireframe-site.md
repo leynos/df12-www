@@ -185,6 +185,7 @@ no page implies a municipal customer, a hosted service, or live telemetry.
 | `/wireframe/examples/`                    | Worked examples                  |
 | `/wireframe/roadmap/`                     | Released, next, and further out  |
 | `/wireframe/scope/`                       | Common Signal (field guide)      |
+| `/wireframe/commons/`                     | Keeping the commons (the story)  |
 | `/wireframe/privacy-policy/` and siblings | Shared legal pages               |
 
 The home page keeps the sections and order it had at `0227ac5`, as version 0.4
@@ -198,7 +199,32 @@ its Plate 29 fly-through stays as a full-width band between the bento and mxd.
 The field guide at `/wireframe/scope/` remains, linked from the footer. Two
 bento cells swapped places so that the large-messages cell, with Plate 15 and
 its RFC 0007 note, is the full-width plate cell; a cell holding playback
-buttons cannot be a link, so its heading carries the link.
+buttons cannot be a link, so its heading carries the link. The fly-through also
+carries the door to the story: its title sits over the avenue on a frosted
+panel, linking `/wireframe/commons/`.
+
+### The story
+
+`/wireframe/commons/`, "Keeping the commons", tells how one connection stays
+fair as civic engineering, in a prologue, seven works, and a coda: one steward
+per street (the connection actor), queues at the lights (back-pressure), the
+reservoir and its gauges (memory budgets), two marks on the gauge (the soft
+limit and the hard cap), nothing wider than the passage (fragmentation), two
+decks and one writer (RFC 0004, proposed), and changing the guard (RFC 0005,
+proposed). Each chapter is a `scene`: a civic plate full-bleed behind the
+words, fading into the void at its top and bottom, fog across the words' side,
+the words on a frosted panel, and, where one helps, a diagram plate projected
+beside them. Every chapter after the prologue ends with a status line saying
+what ships in the candidate, what main has since, or that the work is only
+proposed, with the proposal linked; a test holds each chapter to that.
+
+The conceit stops where it would mislead. The city's queues, gauges, and
+barriers map to named wireframe types and RFC sections, and every number in the
+copy (eight high-priority frames before a low one, 100 pushes a second, 80% and
+5 ms, 16, 64, and 64 KiB, 30 seconds) was read from the candidate's source or
+the guides that cite it. The duplex chapter's claim that a routed connection
+reads a frame and handles it before reading the next is `process_stream` in
+`src/app/inbound_handler/core.rs` at `cd634074`.
 
 ## Templates
 
@@ -271,25 +297,33 @@ matching posters captured by the source's documented procedure. The source tree
 states no licence for the original scenes; they are reused at the owner's
 direction. Three.js's MIT licence is vendored beside the module.
 
-| Plate | Title                 | Kind              | Where                                   |
-| ----- | --------------------- | ----------------- | --------------------------------------- |
-| 27    | One request's path    | Technical diagram | Home hero                               |
-| 28    | Complexity, reduced   | Technical diagram | Home, third step                        |
-| 15    | Independent budgets   | Concept artwork   | Home bento; RFC 0007, proposed          |
-| 29    | Avenue fly-through    | Civic setting     | Home, full-width band                   |
-| 04    | The threshold         | Civic setting     | Getting started                         |
-| 08    | Routing table         | Civic setting     | Guide index                             |
-| 07    | The envelope          | Concept artwork   | Routing guide                           |
-| 12    | Inside the channel    | Concept artwork   | Codecs guide                            |
-| 11    | Streams and datagrams | Concept artwork   | Streaming guide; RFC 0009, proposed     |
-| 17    | Buffer instruments    | Concept artwork   | Large-messages guide; bars illustrative |
-| 18    | Civic sphere          | Civic setting     | Client guide                            |
-| 21    | Conformance harness   | Concept artwork   | Testing guide; RFC 0008, proposed       |
-| 25    | Maintenance           | Civic setting     | Production guide                        |
-| 03    | System architecture   | Civic setting     | Architecture                            |
-| 30    | Transit panorama      | Civic setting     | Examples; field guide                   |
-| 06    | Seven proposals       | Concept artwork   | Roadmap; RFCs 0003 to 0009, proposed    |
-| 26    | The common signal     | Civic setting     | Field guide                             |
+| Plate | Title                 | Kind              | Where                                               |
+| ----- | --------------------- | ----------------- | --------------------------------------------------- |
+| 27    | One request's path    | Technical diagram | Home hero                                           |
+| 28    | Complexity, reduced   | Technical diagram | Home, third step                                    |
+| 15    | Memory budgets        | Technical diagram | Home bento; large-messages guide; story, III        |
+| 29    | Avenue fly-through    | Civic setting     | Home, full-width band and door to the story         |
+| 04    | The threshold         | Civic setting     | Getting started; story, VII                         |
+| 08    | Routing table         | Civic setting     | Guide index                                         |
+| 07    | The envelope          | Concept artwork   | Routing guide                                       |
+| 12    | Inside the channel    | Concept artwork   | Codecs guide; story, IV                             |
+| 22    | Service interchange   | Civic setting     | Streaming guide; story, VI                          |
+| 09    | Queued frames         | Concept artwork   | Streaming guide interlude; story, II                |
+| 31    | The connection actor  | Technical diagram | Streaming guide; story, I (new)                     |
+| 32    | Push queues           | Technical diagram | Streaming guide; story, II (new)                    |
+| 33    | Duplex session driver | Technical diagram | Streaming guide; roadmap; story, VI; RFC 0004 (new) |
+| 16    | The bounded passage   | Concept artwork   | Large-messages guide; story, V                      |
+| 13    | Guarded core          | Concept artwork   | Large-messages guide interlude; story, III          |
+| 17    | Buffer pressure       | Technical diagram | Large-messages guide; story, IV                     |
+| 18    | Civic sphere          | Civic setting     | Client guide; streaming guide interlude; story, I   |
+| 21    | Conformance harness   | Technical diagram | Testing guide; roadmap; RFC 0008, proposed          |
+| 10    | Flush barrier         | Technical diagram | Roadmap; story, VII; RFC 0005, proposed             |
+| 11    | Streams and datagrams | Technical diagram | Roadmap; RFC 0009, proposed                         |
+| 25    | Maintenance           | Civic setting     | Production guide                                    |
+| 03    | System architecture   | Civic setting     | Architecture                                        |
+| 30    | Transit panorama      | Civic setting     | Examples; field guide; story, coda                  |
+| 06    | Seven proposals       | Concept artwork   | Roadmap; RFCs 0003 to 0009, proposed                |
+| 26    | The common signal     | Civic setting     | Field guide; story, prologue                        |
 
 Every page but the middleware guide and the legal pages carries one. The
 middleware guide has none: the nearest scene, Plate 13, draws a guarded core in
@@ -303,8 +337,9 @@ Plate 27's labels were checked against the candidate's inbound path:
 correlation ID. It omits optional reassembly and assembly, and says so. Its
 reply path is violet (`#C9A2FF`, the source's civic-sphere colour), not
 capacity magenta, and is labelled. Plates 09 and 16, whose payloads travel in
-red, and Plate 11, which would imply datagram support, were not used. The old
-gpt-image-2 rasters drew the retired palette's meanings and were removed.
+red, and Plate 11, which would imply datagram support, were at first left out;
+the local patches below made them fit to use. The old gpt-image-2 rasters drew
+the retired palette's meanings and were removed.
 
 Rebuild the vendored copy with:
 
@@ -317,16 +352,49 @@ The first exports the pin, applies `scripts/wireframe-plates/*.patch`, runs the
 source's `make build` (Node.js 22 or later; `npm ci` against its lockfile,
 Three.js 0.182.0, esbuild 0.28.2), and writes the module, the posters, the
 licence, and `PROVENANCE.txt`; the second rebuilds and compares. Two builds
-matched byte for byte. The module is 601,013 bytes (about 163 KB gzipped),
-because it bundles Three.js and all 30 scenes. The seventeen posters total
-about 1.3 MB, 12 to 177 KB each, and only the plates on a page are fetched.
+matched byte for byte. The module is 605,844 bytes (about 166 KB gzipped),
+because it bundles Three.js and all 33 scenes. The 25 posters total about 1.7
+MB, 17 to 177 KB each, and only the plates on a page are fetched.
 
-The one local patch, `explicit-motion.patch`, adds an `allow-motion` attribute.
-The pinned element always draws a fixed still when
-`prefers-reduced-motion: reduce` matches, so without it a Play button under
-reduced motion could not animate anything. The site sets it only from a Play
-click, on that one element, and removes the element when the preference
-changes. Global media queries are not spoofed and no permission is stored.
+### Local patches
+
+The patches in `scripts/wireframe-plates/` apply in name order.
+
+- `diagram-plates.patch` redraws the diagrams to say what wireframe and its
+  RFCs actually say, and adds three. Plate 10 becomes RFC 0005's writer flush
+  barrier (encoded frames flushed first, accepted but unencoded work cancelled,
+  unread bytes handed over once). Plate 11 shows RFC 0009's datagram events,
+  one duplicate and one truncated. Plate 15 becomes the three `MemoryBudgets`
+  caps that ship, with their defaults, the 80% soft limit, and the hard cap;
+  Plate 17 becomes the shared pressure gauge and its three tiers. Plate 21's
+  labels follow RFC 0008 and lose a stray hyphen in "wireframe". Plate 31 draws
+  the connection actor's biased select in its real order with the fairness
+  rule; Plate 32 the push handle's two paths and three policies; Plate 33 RFC
+  0004's duplex session. Plate 09's queued frames turn from halt red to
+  capacity magenta, because a frame waiting for room has not failed. The source
+  catalogue's titles and captions follow.
+- `explicit-motion.patch` adds an `allow-motion` attribute, described below.
+- `scroll-response.patch` adds three numeric attributes a page can tie to
+  scroll: `tempo` scales the scene's clock (0 holds the traffic still),
+  `approach` dollies the camera towards its target, and `warp` bends the glass
+  and splits the beams into their primaries. The element ignores all three
+  while it honours reduced motion.
+
+A patch that redraws a scene makes the source's poster wrong, so
+`make wireframe-posters WIREFRAME_3JS_SOURCE=../wireframe-3js` renders the
+replacement stills the source's README describes (reduced motion, normal glow,
+929 × 494 at device pixel ratio 1, WebP) through `agent-browser`, into
+`scripts/wireframe-plates/posters/`. The importer copies them over the source's
+posters and records their digests as `poster` lines. Rendering depends on the
+local GPU stack, so the stills are committed and `--check` does not re-render
+them; rerun the target after changing `diagram-plates.patch`.
+
+`explicit-motion.patch` adds an `allow-motion` attribute. The pinned element
+always draws a fixed still when `prefers-reduced-motion: reduce` matches, so
+without it a Play button under reduced motion could not animate anything. The
+site sets it only from a Play click, on that one element, and removes the
+element when the preference changes. Global media queries are not spoofed and
+no permission is stored.
 
 To add a plate, add its ID to `POSTERS` in the import script, rerun it, and add
 a catalogue entry; a test fails if the two disagree.
@@ -350,10 +418,19 @@ a plate may render, and never under reduced motion until Play.
 | Print                                        | The poster and caption; no controls                                                          |
 
 At most four plates keep a renderer. Mounting one more releases the least
-recently seen plate that is out of view; a plate in view is never released. No
-page shows more than four plates, so in practice the cap only bounds contexts
-kept by plates that have scrolled away. The element suspends its own frames off
-screen and in a hidden tab, and caps itself at 30 frames a second.
+recently seen plate that is out of view; a plate in view is never released, so
+the cap bounds the contexts kept by plates that have scrolled away.
+
+A figure with `data-wf-drive` follows the reader's scroll under ordinary motion.
+`approach` dollies the camera in as the plate rises through the viewport;
+`hold` slows the scene's clock to 6% of normal speed while the plate is
+centred, so the queued frames on the avenue all but stop, which is
+back-pressure drawn; `strain` bends the glass at the same moment. CSS adds a
+scroll-driven focus pull to scenes and interludes: blurred and dimmed as they
+enter and leave, sharp in the middle. None of it runs under reduced motion, not
+even after Play: scroll-linked movement is still movement. The element suspends
+its own frames off screen and in a hidden tab, and caps itself at 30 frames a
+second.
 
 The element is hidden from assistive technology. The poster's `alt` and the
 caption are the plate's one description; a civic setting's poster has empty alt

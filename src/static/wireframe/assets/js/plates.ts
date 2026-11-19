@@ -32,14 +32,23 @@
  * returns; a plate in view is never evicted, so the cap cannot turn a
  * visible plate into a poster.
  *
- * `presentation` is a pure query over a plate's state, exported with the
- * controller for the Bun tests; `init` supplies the browser's dependencies.
+ * A figure may also ask to be driven by the reader's scroll, through
+ * `data-wf-drive`: `approach` dollies the camera in as the plate rises
+ * through the viewport, `hold` slows the scene's traffic to a near stop while
+ * the plate is centred (back-pressure, drawn), and `strain` bends the glass
+ * at the same moment. These use the vendored element's `approach`, `tempo`,
+ * and `warp` attributes, and run only under ordinary motion: scroll-linked
+ * movement is still movement, so a reduced-motion opt-in plays the scene
+ * as drawn and nothing more.
+ *
+ * `presentation` and `driven` are pure queries, exported with the controller
+ * for the Bun tests; `init` supplies the browser's dependencies.
  */
 (() => {
   "use strict";
 
-  /* No page shows more than four plates; the cap only bounds contexts kept
-     by plates that have scrolled away. */
+  /* A page rarely shows more than two plates at once; the cap bounds the
+     contexts kept by plates that have scrolled away. */
   const MAX_LIVE = 4;
 
   /* The words for each state the element reports, so the status says what
@@ -146,6 +155,28 @@
       showStill: state.optIn,
       status: state.optIn ? "Playing" : "Still",
     };
+  }
+
+  /* The attributes a drive spec asks for at a scroll progress, where 0 is
+     the plate's top edge entering the viewport from below and 1 is its
+     bottom edge leaving at the top. */
+  const DRIVEN_ATTRIBUTES = ["approach", "tempo", "warp"] as const;
+
+  function driven(spec: string, progress: number): Record<string, string> {
+    const p = Math.min(1, Math.max(0, progress));
+    const ease = (x: number) => {
+      const t = Math.min(1, Math.max(0, x));
+      return t * t * (3 - 2 * t);
+    };
+    // Full at the centre of the viewport, gone a quarter of the way either side.
+    const centred = ease(1 - Math.abs(p - 0.5) / 0.25);
+    const out: Record<string, string> = {};
+    for (const word of spec.split(/\s+/)) {
+      if (word === "approach") out.approach = ease((p - 0.15) / 0.6).toFixed(3);
+      if (word === "hold") out.tempo = (1 - 0.94 * centred).toFixed(3);
+      if (word === "strain") out.warp = (0.7 * centred).toFixed(3);
+    }
+    return out;
   }
 
   /* Wire every `[data-wf-plate]` figure in the document. Returns the plates
@@ -257,6 +288,25 @@
       for (const plate of plates) render(plate);
     }
 
+    /* Tie each mounted, driven plate to the scroll position. Under reduced
+       motion every driven attribute is cleared instead. */
+    function drive(viewHeight: number): void {
+      for (const plate of plates) {
+        const spec = plate.figure.dataset.wfDrive;
+        const element = plate.element;
+        if (!spec || !element) continue;
+        if (mode() === "reduced") {
+          for (const name of DRIVEN_ATTRIBUTES) element.removeAttribute(name);
+          continue;
+        }
+        const box = plate.figure.getBoundingClientRect();
+        const progress = (viewHeight - box.top) / (viewHeight + box.height || 1);
+        for (const [name, value] of Object.entries(driven(spec, progress))) {
+          element.setAttribute(name, value);
+        }
+      }
+    }
+
     /* Play under reduced motion: opt this one plate in, and keep focus on a
        control that is still there. */
     function onPlay(plate: Plate): void {
@@ -329,12 +379,12 @@
     }
 
     renderAll();
-    return { plates, sync: renderAll };
+    return { plates, sync: renderAll, drive };
   }
 
   /* Wire the page's plates with the browser's own dependencies. */
   function init(): void {
-    createPlateController({
+    const controller = createPlateController({
       document,
       reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)"),
       moreContrast: window.matchMedia("(prefers-contrast: more), (forced-colors: active)"),
@@ -343,6 +393,22 @@
         import(url).then(() => customElements.whenDefined("wireframe-plate")).then(() => undefined),
       webgl: typeof window.WebGL2RenderingContext === "function",
     });
+    if (!document.querySelector("[data-wf-drive]")) return;
+    let queued = false;
+    const update = () => {
+      queued = false;
+      controller.drive(window.innerHeight);
+    };
+    const request = () => {
+      if (queued) return;
+      queued = true;
+      window.requestAnimationFrame(update);
+    };
+    window.addEventListener("scroll", request, { passive: true });
+    window.addEventListener("resize", request, { passive: true });
+    // A plate mounts after the runtime loads; drive it from its first frame.
+    document.addEventListener("plate-state", request, true);
+    request();
   }
 
   if (
@@ -360,6 +426,7 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       presentation,
+      driven,
       createPlateController,
       MAX_LIVE,
     };

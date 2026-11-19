@@ -1485,7 +1485,12 @@ rests on, and the provenance of the art. Four mechanisms are specific to it.
   and on intersection for the rest under ordinary motion, and only on a Play
   click under reduced motion, through the local `allow-motion` patch. It is
   rung 6 because the scene is a vendored custom element with its own canvas
-  lifecycle; the site's own code stays a rung-5 script.
+  lifecycle; the site's own code stays a rung-5 script. The `scene` macro sets
+  a plate full-bleed behind a chapter's words with a diagram projected beside
+  them, and `interlude` breaks a plate out of a guide's column; both live in
+  `src/styles/wireframe/scenes.css`. `data-wf-drive` ties a plate's camera,
+  clock, or glass to the scroll under ordinary motion. A patch that redraws a
+  scene needs its still re-rendered with `make wireframe-posters`.
 - **Anchored samples.** `_code.jinja`'s `code(file, anchor)` macro includes a
   file from the Cargo package under `templates/wireframe/samples/` and keeps
   the lines between `// ANCHOR: name` and `// ANCHOR_END: name`.

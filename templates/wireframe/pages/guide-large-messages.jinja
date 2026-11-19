@@ -4,7 +4,7 @@
 {% from 'data/pages.jinja' import catalogue %}
 {% set article = catalogue['guide-large-messages'] %}
 {% set crumbs = [('Guides', '/wireframe/guides/')] %}
-{% set plate_key = '17' %}
+{% set plate_key = '16' %}
 {% block article_body %}
 <section aria-labelledby="enable"><h2 id="enable">Turn fragmentation on</h2>
 <p>A frame has a size limit, 1,024 bytes by default, and some messages are larger. Fragmentation splits an oversized payload into fragments that each fit a frame, then rejoins them on the far side before routing, so handlers only ever see whole messages. It is off by default. <code>enable_fragmentation()</code> derives a configuration from the frame limit: messages up to sixteen frames&rsquo; worth (16&nbsp;KiB by default), partial messages evicted after 30 seconds, and caps on how much a peer can leave unfinished. Both ends must speak this format, and <code>WireframeClient</code> does not: a client talking to a fragmenting server sees <code>FRAG</code> payloads.</p>
@@ -30,7 +30,9 @@
 </section>
 
 <section aria-labelledby="budgets"><h2 id="budgets">Memory budgets</h2>
+{{ ui.interlude('13', drive='approach') }}
 <p>Partial messages cost memory, and a peer can send first frames forever. <code>MemoryBudgets</code> caps three things per connection: the bytes buffered for one message, for the whole connection, and across messages in flight. Without explicit budgets, wireframe derives them from the frame limit: 16, 64, and 64 times it, which is 16, 64, and 64&nbsp;KiB by default.</p>
+{{ ui.plate('15') }}
 <div class="wf-table-scroll" tabindex="0" role="region" aria-label="Memory budget protection tiers"><table>
 <thead><tr><th scope="col">Tier</th><th scope="col">When</th><th scope="col">What happens</th></tr></thead>
 <tbody>
@@ -38,6 +40,7 @@
 <tr><td>Soft limit</td><td>Buffered bytes reach 80% of the smaller aggregate cap</td><td>The connection pauses briefly before reading the next frame, pushing back on the sender</td></tr>
 <tr><td>Hard cap</td><td>Buffered bytes exceed the smaller aggregate cap</td><td>The connection closes</td></tr>
 </tbody></table></div>
+{{ ui.plate('17') }}
 <p>The soft limit and the hard cap count fragment and assembly bytes together, so a workload that fragments heavily can pace or close even with message assembly off. A default application buffers neither, and these tiers have nothing to do. The effective per-message limit is the smaller of the fragmentation maximum and the per-message budget. A message that completes in a single frame is never counted, because nothing is buffered.</p>
 </section>
 {% endblock %}

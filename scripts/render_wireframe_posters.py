@@ -40,7 +40,7 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
 # The plates whose scenes the local patches change or add.
-PATCHED = ("09", "10", "11", "15", "17", "21", "31", "32", "33")
+PATCHED = ("09", "10", "11", "15", "17", "21", "28", "31", "32", "33")
 OUTPUT = plates.PATCHES / "posters"
 SESSION = "wireframe-posters"
 STAGE = """<!doctype html>

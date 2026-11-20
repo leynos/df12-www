@@ -1,0 +1,81 @@
+diff --git a/src/site-diagrams.js b/src/site-diagrams.js
+index aaef1f8..15fabd2 100644
+--- a/src/site-diagrams.js
++++ b/src/site-diagrams.js
+@@ -90,9 +90,9 @@ function chassis(d, x, y, yaw, colour) {
+   return { point, stroke, housing, legend };
+ }
+ 
+-function label(d, text, x, y, z, size, colour = signal) {
++function label(d, text, x, y, z, size, colour = signal, weight = 500) {
+   d.label(text, x, y, z, size, colour);
+-  d.labels.at(-1).font = "500 48px monospace";
++  d.labels.at(-1).font = `${weight} 48px monospace`;
+ }
+ function bit(d, value, x, y, z, s) {
+   if (value)
+@@ -488,13 +488,14 @@ export function complexityDiagram(d) {
+       d.path([p, nodes[(i * 13 + 19) % nodes.length]], cobalt, 0.67);
+   });
+   const end = d.positions.length;
+-  const cx = 3.95;
++  const cx = 3.95,
++    span = 2.6;
+   for (const [i, name] of ["codec", "routes", "middleware"].entries()) {
+     const y = 1.98 - i * 1.3;
+     const top = [
+-      [cx - 2, y, -0.1],
++      [cx - span, y, -0.1],
+       [cx, y + 0.6, -1.25],
+-      [cx + 2, y, -0.1],
++      [cx + span, y, -0.1],
+       [cx, y - 0.6, 1.2],
+     ];
+     const bottom = top.map(([x, y, z]) => [x, y - 0.19, z]);
+@@ -502,7 +503,7 @@ export function complexityDiagram(d) {
+     d.loop(top, cobalt, 1.85);
+     d.loop(bottom, cobalt, 1.05);
+     for (let j = 0; j < 4; j++) d.path([top[j], bottom[j]], cobalt, 1.15);
+-    label(d, name, cx, y + 0.31, 1.46, 0.36);
++    label(d, name, cx, y + 0.06, 0.2, 0.52, signal, 700);
+   }
+   // A common axis aligns the three trays while the older wiring turns.
+   d.path(
+@@ -513,7 +514,7 @@ export function complexityDiagram(d) {
+     flow,
+     0.82,
+   );
+-  for (const x of [cx - 2, cx + 2])
++  for (const x of [cx - span, cx + span])
+     d.path(
+       [
+         [x, 1.98, -0.1],
+@@ -540,10 +541,11 @@ export function complexityDiagram(d) {
+     2.1,
+   );
+   d.halo([1.02, 0.52, 0.7], 0.62, flow, 0.12);
+-  label(d, "BY HAND", center, -2.38, 0.8, 0.48);
+-  label(d, "framing · parsing", center, -2.97, 1, 0.32);
+-  label(d, "dispatch · state", center, -3.37, 1, 0.32);
+-  label(d, "WITH WIREFRAME", cx, -2.38, 0.8, 0.48);
++  // Read at phone width, where the plate is a few hundred pixels across.
++  label(d, "BY HAND", center, -2.32, 0.8, 0.62, signal, 700);
++  label(d, "framing · parsing", center, -3.02, 1, 0.48, signal, 600);
++  label(d, "dispatch · state", center, -3.58, 1, 0.48, signal, 600);
++  label(d, "WITH WIREFRAME", cx, -2.32, 0.8, 0.6, signal, 700);
+   const transfer = track([
+     [-1, 0.52, 0.78],
+     [1.05, 0.52, 0.78],
+@@ -569,9 +571,9 @@ export function complexityDiagram(d) {
+   };
+   return {
+     d,
+-    eye: [0.55, 4.8, 23],
+-    target: [0, 0, 0],
+-    fov: 21.6,
++    eye: [0.45, 4.4, 23],
++    target: [-0.1, -0.5, 0],
++    fov: 20,
+     pulses: [{ vertex: tick / 3, color: signal, radius: 0.37, power: 0.25 }],
+     background: voidColour,
+     wideBloom: 0.32,

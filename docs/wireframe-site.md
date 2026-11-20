@@ -352,7 +352,7 @@ The first exports the pin, applies `scripts/wireframe-plates/*.patch`, runs the
 source's `make build` (Node.js 22 or later; `npm ci` against its lockfile,
 Three.js 0.182.0, esbuild 0.28.2), and writes the module, the posters, the
 licence, and `PROVENANCE.txt`; the second rebuilds and compares. Two builds
-matched byte for byte. The module is 605,844 bytes (about 166 KB gzipped),
+matched byte for byte. The module is 605,889 bytes (about 166 KB gzipped),
 because it bundles Three.js and all 33 scenes. The 25 posters total about 1.7
 MB, 17 to 177 KB each, and only the plates on a page are fetched.
 
@@ -374,6 +374,10 @@ The patches in `scripts/wireframe-plates/` apply in name order.
   capacity magenta, because a frame waiting for room has not failed. The source
   catalogue's titles and captions follow.
 - `explicit-motion.patch` adds an `allow-motion` attribute, described below.
+- `legible-complexity.patch` makes Plate 28 legible where it is smallest, in
+  the home page's third step on a phone. The camera frames the drawing rather
+  than the floor, the labels are larger and bolder, and the trays widen so each
+  name sits inside its tray's top face, clear of the edges.
 - `scroll-response.patch` adds three numeric attributes a page can tie to
   scroll: `tempo` scales the scene's clock (0 holds the traffic still),
   `approach` dollies the camera towards its target, and `warp` bends the glass
@@ -387,7 +391,8 @@ replacement stills the source's README describes (reduced motion, normal glow,
 `scripts/wireframe-plates/posters/`. The importer copies them over the source's
 posters and records their digests as `poster` lines. Rendering depends on the
 local GPU stack, so the stills are committed and `--check` does not re-render
-them; rerun the target after changing `diagram-plates.patch`.
+them; rerun the target after changing a patch that redraws a scene, and add the
+plate's ID to `PATCHED` in `scripts/render_wireframe_posters.py`.
 
 `explicit-motion.patch` adds an `allow-motion` attribute. The pinned element
 always draws a fixed still when `prefers-reduced-motion: reduce` matches, so

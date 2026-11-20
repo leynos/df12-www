@@ -265,6 +265,15 @@
   justify-content: center;
 }
 
+/* On a phone the comparison breaks out of its panel to the edges of the
+   window, as the other framed plates do, so its labels get every pixel the
+   screen has. */
+@media (width < 560px) {
+  .wf-panel--reduction .wf-plate__stage {
+    margin-inline: calc(50% - 50cqw);
+  }
+}
+
 .wf-steps__proof {
   max-width: 48rem;
   margin: 1.5rem 0 0;

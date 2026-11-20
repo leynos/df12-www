@@ -502,7 +502,9 @@ def test_the_marque_and_tagline_are_text(built_site: Path) -> None:
     assert TAGLINE not in hero.get_text(" ")
     strip = soup.select_one(".wf-tagline")
     assert strip is not None
-    assert strip.get_text(strip=True) == TAGLINE
+    text = strip.get_text(strip=True)
+    assert "we\N{NO-BREAK SPACE}should" in text, "the closing words stay together"
+    assert text.replace("\N{NO-BREAK SPACE}", " ") == TAGLINE
     assert len(soup.select("h1")) == 1
     wordmark = soup.select_one("h1 img")
     assert wordmark is not None

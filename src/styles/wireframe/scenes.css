@@ -467,7 +467,7 @@
   max-width: min(26rem, calc(100% - 2rem));
   padding: 1rem 1.25rem;
   border-left: 2px solid var(--color-signal);
-  background: rgb(4 9 17 / 78%);
+  background: rgb(4 9 17 / 38%);
   color: var(--color-ink-muted);
   box-shadow: 0 1.5rem 4rem -1rem rgb(2 5 10 / 80%);
   text-decoration: none;

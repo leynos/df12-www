@@ -785,8 +785,7 @@ a.wf-bento__cell:hover,
 /* The tagline: the principal line, once more, between crosshairs. It is
    sentence case, as written, and not tracked. */
 .wf-tagline {
-  padding-block: 2.5rem;
-  border-top: 1px solid var(--color-rule);
+  padding-block: 4rem 2.5rem;
 }
 
 .wf-tagline p {
@@ -799,6 +798,13 @@ a.wf-bento__cell:hover,
   color: var(--color-ink);
   font: 700 clamp(1.0625rem, 0.95rem + 0.5vw, 1.25rem) / 1.4 var(--font-sans);
   text-align: center;
+}
+
+/* The tagline closes the page as a statement in the display face, across
+   the whole width rather than the reading column. */
+.wf-tagline .wf-shell {
+  max-width: 100%;
+  font: 700 clamp(1.75rem, 1.2rem + 2vw, 1.75rem) / 1.15 var(--font-display);
 }
 
 .wf-tagline p::before,

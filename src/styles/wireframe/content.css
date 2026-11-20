@@ -26,6 +26,16 @@
   }
 }
 
+/* On a phone the head's plate is not marginalia but the page's opening
+   image, so its stage runs to both edges of the window. The column is
+   centred, so equal negative margins of half the difference reach them;
+   the caption and controls stay in the column. */
+@media (width < 560px) {
+  .wf-plate--head .wf-plate__stage {
+    margin-inline: calc(50% - 50cqw);
+  }
+}
+
 .wf-page-head h1 {
   max-width: 24ch;
   margin: 1rem 0 0;

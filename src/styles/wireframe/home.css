@@ -59,6 +59,18 @@
   margin-inline: 0.4em;
 }
 
+/* On a phone the series and the description each take a line, and the
+   dividing bullet goes: a line break already divides them. */
+@media (width < 560px) {
+  .wf-marque span {
+    display: block;
+  }
+
+  .wf-marque span[aria-hidden] {
+    display: none;
+  }
+}
+
 .wf-hero__title {
   margin: 0;
 }
@@ -592,6 +604,31 @@ a.wf-bento__cell:hover,
   display: grid;
   gap: 0.6rem;
   padding: 1.5rem;
+}
+
+/* On a phone the plate leaves its cell and runs to both edges of the
+   window, and the frame passes to the copy below it, so no border crosses
+   the art. The plate's own words keep the column. */
+@media (width < 560px) {
+  .wf-bento .wf-bento__cell--image {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  .wf-bento__cell--image .wf-plate__stage {
+    margin-inline: calc(50% - 50cqw);
+  }
+
+  .wf-bento__cell--image .wf-plate__controls,
+  .wf-bento__cell--image .wf-plate__caption {
+    padding-inline: 0;
+  }
+
+  .wf-bento__cell--image .wf-bento__copy {
+    border: 1px solid var(--color-rule);
+    background: var(--color-surface);
+  }
 }
 
 /* A proposal named at the point of use: a dashed notice rule and the word

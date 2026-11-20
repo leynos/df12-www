@@ -37,14 +37,8 @@
     <div class="wf-hero__copy">
       <p class="wf-marque"><span>Common Signal</span><span aria-hidden="true">·</span><span>A Rust router for binary protocols</span></p>
       <h1 id="hero-title" class="wf-hero__title"><img src="/wireframe/assets/logos/wordmark-1400.webp" srcset="/wireframe/assets/logos/wordmark-700.webp 700w, /wireframe/assets/logos/wordmark-1400.webp 1400w" sizes="(width < 640px) 90vw, 38rem" alt="wireframe" width="1400" height="357" fetchpriority="high"></h1>
-      <p class="wf-hero__line">What we connect, we should understand.</p>
       <p class="wf-hero__deck">wireframe is an experimental Rust library for building servers and clients for frame-based binary protocols. Frame the bytes, route messages by ID, and keep protocol behaviour open to inspection.</p>
       <div class="wf-hero__actions">{{ ui.button('Get started', '/wireframe/getting-started/') }}{{ ui.button('Read the guides', '/wireframe/guides/', kind='quiet') }}</div>
-      {%- if wireframe_published %}
-      <p class="wf-hero__status"><strong>{{ wireframe_version }} is an alpha for early adopters</strong>, released {{ wireframe_released }}. Interfaces may change before 1.0, so pin the exact version.</p>
-      {%- else %}
-      <p class="wf-hero__status"><strong>{{ wireframe_version }} is an alpha that is not yet published.</strong> It was targeted for {{ wireframe_released }} and is not on crates.io yet. Interfaces may change before 1.0, so pin the exact version.</p>
-      {%- endif %}
     </div>
     {{ ui.plate('27', eager=true, variant='hero') }}
   </div>

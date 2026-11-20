@@ -493,15 +493,13 @@ def test_element_ids_are_unique_on_every_page(built_site: Path) -> None:
 
 
 def test_the_marque_and_tagline_are_text(built_site: Path) -> None:
-    """Common Signal and the exact tagline are selectable text in the hero."""
+    """Common Signal leads the hero; the exact tagline closes the page as text."""
     assert built_site.is_dir()
     soup = _soup(PUBLIC_SITE / "index.html")
     hero = soup.select_one(".wf-hero")
     assert hero is not None
     assert "Common Signal" in hero.get_text(" ")
-    line = hero.select_one(".wf-hero__line")
-    assert line is not None
-    assert line.get_text(strip=True) == TAGLINE
+    assert TAGLINE not in hero.get_text(" ")
     strip = soup.select_one(".wf-tagline")
     assert strip is not None
     assert strip.get_text(strip=True) == TAGLINE

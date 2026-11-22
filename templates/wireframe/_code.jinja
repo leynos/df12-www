@@ -1,5 +1,5 @@
 {#- Code panels, kept apart from components.jinja because they use the
-    build-time highlight tag, which the shared legal-page renderer does not
+    build-time highlight filter, which the shared legal-page renderer does not
     load. Import this only from pages that show code. -#}
 {#- The lines of a sample file between `ANCHOR: name` and `ANCHOR_END: name`
     (in `//` or `#` comments), with any other anchor lines dropped. Without
@@ -25,7 +25,7 @@
 {%- set name = title or file.split('/')[-1] -%}
 <figure class="wf-code" data-wf-sample="{{ file }}"{% if anchor %} data-wf-anchor="{{ anchor }}"{% endif %} data-wf-copy="code" data-wf-copy-label="{{ name }}">
   <figcaption class="wf-code__bar"><span class="wf-code__name">{{ name }}</span><span class="wf-code__kind">Working example</span><span class="wf-code__slot" data-wf-copy-slot></span></figcaption>
-  <div class="wf-code__scroll" tabindex="0" role="region" aria-label="{{ name }}, working example">{% highlight lexer, 'wf-syntax' %}{{ excerpt(file, anchor) }}{% endhighlight %}</div>
+  <div class="wf-code__scroll" tabindex="0" role="region" aria-label="{{ name }}, working example">{% filter highlight(lexer, 'wf-syntax') %}{{ excerpt(file, anchor) }}{% endfilter %}</div>
 </figure>
 {%- endmacro %}
 
@@ -43,7 +43,7 @@
 {% macro illustration(title, lexer='rust') -%}
 <figure class="wf-code wf-code--illustration">
   <figcaption class="wf-code__bar"><span class="wf-code__name">{{ title }}</span><span class="wf-code__kind">API-shape illustration</span></figcaption>
-  <div class="wf-code__scroll" tabindex="0" role="region" aria-label="{{ title }}, API-shape illustration">{% highlight lexer, 'wf-syntax' %}{{ caller() }}{% endhighlight %}</div>
+  <div class="wf-code__scroll" tabindex="0" role="region" aria-label="{{ title }}, API-shape illustration">{% filter highlight(lexer, 'wf-syntax') %}{{ caller() }}{% endfilter %}</div>
 </figure>
 {%- endmacro %}
 

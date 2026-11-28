@@ -1,41 +1,32 @@
-"""Run the request context example against the documented femtologging source."""
+"""Attach per-request fields and render them as JSON with femtologging 0.2.0b1."""
 
 import json
 import typing as typ
-from threading import Event
 
 from femtologging import (
     StreamHandlerBuilder,
     get_logger,
+    log_context,
 )
-
-delivered = Event()
 
 
 def _json_record(record: dict[str, object]) -> str:
-    """Format the message and fields, acknowledging formatter delivery."""
-    result = json.dumps(
-        {
-            "message": record["message"],
-            "fields": typ.cast("dict[str, object]", record["metadata"])["key_values"],
-        },
+    """Format the message and its structured fields as one JSON line."""
+    metadata = typ.cast("dict[str, object]", record["metadata"])
+    return json.dumps(
+        {"message": record["message"], "fields": metadata["key_values"]},
         sort_keys=True,
     )
-    delivered.set()
-    return result
 
 
 logger = get_logger("service.request")
-logger.set_level("INFO")
 logger.set_propagate(False)
 handler = StreamHandlerBuilder.stdout().with_formatter(_json_record).build()
 logger.add_handler(handler)
 try:
-    # Per-call fields also suit concurrent asyncio tasks.
-    logger.info("request accepted", extra={"request_id": 42})
-    if not delivered.wait(timeout=2):
-        message = "Record did not reach the formatter"
-        raise RuntimeError(message)
+    # Scoped fields follow the asyncio task; per-call fields win on collision.
+    with log_context(route="/orders"):
+        logger.info("request accepted", extra={"request_id": 42})
     if not logger.flush_handlers():
         message = "Logging did not flush"
         raise RuntimeError(message)

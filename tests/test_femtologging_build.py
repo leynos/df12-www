@@ -64,13 +64,16 @@ def test_code_panels_match_downloadable_programs(built_site: Path) -> None:
     assert seen == {path.name for path in SAMPLES.glob("*.py")}
 
 
-def test_forthcoming_release_and_legal_art_boundaries(built_site: Path) -> None:
-    """Release copy remains prospective and shared policies exclude survey fiction."""
+def test_release_status_and_legal_art_boundaries(built_site: Path) -> None:
+    """Every page names the published pre-release; policies exclude survey fiction."""
     assert built_site.is_dir()
     for page in SITE.rglob("index.html"):
         soup = BeautifulSoup(page.read_text(), "html.parser")
-        assert "0.2.0-beta1" in soup.get_text(), page
-        assert "forthcoming" in soup.get_text().lower(), page
+        text = soup.get_text().lower()
+        assert "0.2.0-beta1" in text, page
+        assert "pre-release" in text, page
+        for stale in ("forthcoming", "prospective", "documented source"):
+            assert stale not in text, (page, stale)
         for figure in soup.select("figure"):
             caption = figure.find("figcaption")
             assert caption is not None, page

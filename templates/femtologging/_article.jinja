@@ -15,7 +15,7 @@
   <aside class="fl-aside">
     <div class="fl-aside__rail">{{ local_navigation() }}</div>
     <details class="fl-aside__menu"><summary>Page and documentation contents</summary>{{ local_navigation() }}</details>
-    <p class="fl-version">Source {{ femto_revision[:7] }}<br>Verified {{ femto_verified_on }}</p><p><a href="{{ source_base }}/{{ "" if article.source == "README.md" else "docs/" }}{{ article.source }}">Upstream source</a></p><p><a href="{{ repository_url }}/issues">Report a documentation issue</a></p>
+    <p class="fl-version">Release {{ femto_tag }}<br>Verified {{ femto_verified_on }}</p><p><a href="{{ source_base }}/{{ "" if article.source == "README.md" else "docs/" }}{{ article.source }}">Upstream source</a></p><p><a href="{{ repository_url }}/issues">Report a documentation issue</a></p>
   </aside>
   <article class="fl-article">{% block article_body %}{% endblock %}<div class="fl-note"><p><a href="/femtologging/docs/">Documentation hub</a> · <a href="/femtologging/docs/guides/operations/">Operations and shutdown</a></p></div></article>
 </div>

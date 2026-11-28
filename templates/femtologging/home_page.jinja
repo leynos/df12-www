@@ -5,10 +5,10 @@
 {% set capabilities = [
   ('branch', 'Familiar loggers', 'Dotted names, levels, and propagation, through get_logger or getLogger.', 'docs/guides/loggers', 'Route loggers'),
   ('record', 'Structured records', 'Validated extra fields, exc_info, and stack_info travel with each record.', 'docs/guides/structured-records', 'Add context'),
-  ('queue', 'Bounded queues', 'Every handler owns a finite queue and a stated overflow policy.', 'docs/guides/operations', 'Plan for pressure'),
+  ('queue', 'Bounded queues', 'Loggers, dispatch shards, and handlers have finite queues. A full queue drops and counts.', 'docs/guides/operations', 'Plan for pressure'),
   ('worker', 'Rust workers', 'File and network I/O run on handler threads, off the producer path.', 'architecture', 'See the runtime'),
   ('compatibility', 'Stdlib adapter', 'Reuse an existing logging.Handler through StdlibHandlerAdapter.', 'compatibility', 'Check the surface'),
-  ('lattice-defect', 'Rust bridges', 'Optional log and tracing bridges route Rust events to the same handlers.', 'docs/api/rust-bridges', 'Read the bridges'),
+  ('lattice-defect', 'Rust bridges', 'The log and tracing bridges ship in every wheel and route Rust events to the same handlers.', 'docs/api/rust-bridges', 'Read the bridges'),
 ] %}
 {% block content %}
 <section class="fl-cover fl-dark fl-grain" aria-labelledby="cover-title">
@@ -19,9 +19,9 @@
     <p class="fl-cover__copy-text">A logging runtime for Python that delegates record dispatch and output to Rust worker threads, with bounded queues, structured records, and an explicit compatibility surface.</p>
     <div class="fl-actions">{{ ui.button('Get started', '/femtologging/getting-started/') }}{{ ui.button('Read the docs', '/femtologging/docs/', true) }}</div>
     <dl class="fl-facts">
-      <div><dt>{{ femto_version }}</dt><dd>Next release, forthcoming</dd></div>
-      <div><dt>Python {{ python_floor }}+</dt><dd>Source build today</dd></div>
-      <div><dt>Rust workers</dt><dd>One per handler</dd></div>
+      <div><dt>{{ femto_version }}</dt><dd>Beta pre-release on PyPI</dd></div>
+      <div><dt>Python 3.12–3.14</dt><dd>Wheels for Linux, macOS, Windows</dd></div>
+      <div><dt>Rust workers</dt><dd>Shared dispatch, one per handler</dd></div>
     </dl>
   </div>
   {{ ui.plate('cover', 'cover', eager=true, sizes='(width < 1024px) 100vw, 70vw') }}
@@ -49,10 +49,10 @@
     <div>
       <p class="fl-label">03 / First observation</p>
       <h2 id="observe">A record enters<br>the system.</h2>
-      <p class="fl-intro">Configure output, emit a message, then drain the named logger and its root output before exit. The application owns the lifecycle.</p>
-      <p>The 0.2.0 surface adds validated <code>extra</code> fields to named loggers. Context travels with the record; the message remains a string.</p>
-      <p><a href="/femtologging/getting-started/">Build from source and run the example {{ ui.icon('arrow-right') }}</a></p>
-      <p class="fl-version">Source revision {{ femto_revision[:7] }}<br>Release target {{ femto_version }}</p>
+      <p class="fl-intro">Configure output, emit a message, then flush the root logger that owns the output before exit. The application owns the lifecycle.</p>
+      <p>Version 0.2.0 adds validated <code>extra</code> fields to named loggers, and scoped <code>log_context()</code> fields that follow asyncio tasks. Context travels with the record; the message remains a string.</p>
+      <p><a href="/femtologging/getting-started/">Install the beta and run the example {{ ui.icon('arrow-right') }}</a></p>
+      <p class="fl-version">Release {{ femto_version }}<br>PyPI version {{ femto_pypi }}</p>
     </div>
     <div>{{ samples.code('first-record.py') }}{% call samples.output() %}survey.transport [INFO] record received{% endcall %}</div>
   </div>
@@ -66,7 +66,7 @@
     <div class="fl-boundaries">
       <div><h3>Capacity is a choice.</h3><p>Full queues can reject records. Handler policies and drop counters need an operational plan.</p><a href="/femtologging/docs/guides/operations/">Handle pressure and shutdown {{ ui.icon('arrow-right') }}</a></div>
       <div><h3>Output has an owner.</h3><p>Stream, file, rotating file, socket, and HTTP handlers have different failure and shutdown contracts.</p><a href="/femtologging/docs/guides/handlers/">Choose an output {{ ui.icon('arrow-right') }}</a></div>
-      <div><h3>Familiar has limits.</h3><p>Named loggers and handler adapters support adoption. Full stdlib parity remains a goal.</p><a href="/femtologging/compatibility/">Check compatibility {{ ui.icon('arrow-right') }}</a></div>
+      <div><h3>Familiar has limits.</h3><p>Named loggers, dictConfig, and the handler adapter ease adoption. Some differences from the standard library are deliberate.</p><a href="/femtologging/compatibility/">Check compatibility {{ ui.icon('arrow-right') }}</a></div>
     </div>
   </div>
 </section>

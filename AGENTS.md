@@ -251,10 +251,10 @@ false-colour micrographs — catalogued once in
 The raster carries no text: the instrument strip, the illustrative scale, the
 numbered markers, and the caption are HTML. The `FemtoStyle` Pygments style is
 compiled by `scripts/generate_femtologging_pygments_css.py`; never hand-edit
-the generated syntax partial. The 0.2.0-beta1 copy is prospective, and source
-links identify the verified revision. Sample files and their downloads must
-stay byte-identical. See [femtologging sub-site](docs/femtologging-site.md) for
-provenance and checks.
+the generated syntax partial. The copy documents the published 0.2.0-beta1
+pre-release, and source links follow the release tag. Sample files and their
+downloads must stay byte-identical. See
+[femtologging sub-site](docs/femtologging-site.md) for provenance and checks.
 
 ### Prefer semantic classes over literal colours
 

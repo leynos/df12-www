@@ -11,24 +11,30 @@ variables. Templates live in `templates/femtologging/`; assets live in
 base, chrome, content, and generated syntax partials into the appropriate
 Tailwind layers. The shared build compiles its stylesheet.
 
-The target is 0.2.0, with 0.2.0-beta1 assumed to be the next release. This is
-prospective copy: installation instructions label the package-index command as
-forthcoming and provide a pinned source build for use now.
+The site documents femtologging 0.2.0-beta1, published to PyPI as `0.2.0b1` on
+28 November 2026 and tagged `v0.2.0-beta1` at
+`72870631c8e8862e09624a723ca123bf7b2bdf60`. The release is a beta pre-release,
+and the copy says so: installation pins `femtologging==0.2.0b1`, since pip and
+uv skip a pre-release that is not named. Source links use the tag name rather
+than the commit through `source_base`, so they stay correct if the tag is
+re-pointed. Record the verified commit here when that happens.
 
-The documented source revision is `f5bcaa8257f4c59a361dc4f41585b9ecccb9f345`.
-Its package metadata still says 0.1.0, although its source includes the
-structured logging changes documented for 0.2.0. Do not change the website
-status to “released” merely by changing its version variable. Verify
-distributions, source, and examples together.
+Wheels cover CPython 3.12, 3.13, and 3.14 on manylinux2014 x86-64,
+manylinux_2_28 AArch64, macOS x86-64 (10.12+) and arm64 (11.0+), and Windows
+x86-64. There are no free-threaded, musl, or Windows on Arm wheels. The wheels
+are built with the default Cargo features, so the `log` and `tracing` bridges
+are present and the `test-util` hooks are not.
 
 `templates/femtologging/data/pages.jinja` supplies article metadata and local
 navigation from one catalogue. Article copy remains in the page templates.
-`data/api.jinja` is a transcription of public exports and declarations from
-that revision. It groups the supported API, identifies formatter placeholders,
-and lists internal/test exports separately. When updating the revision,
-reconcile every `__all__` export and public stub declaration with that
-inventory. The reference describes source, rather than claiming an unpublished
-wheel has been verified.
+`data/api.jinja` is a transcription of public exports and declarations at the
+tag. Signatures for classes and functions the extension stub declares are
+rendered from `_femtologging_rs.pyi` and the Python modules with `ast`; classes
+the stub types as `Any` (the stream, file, socket, and HTTP handlers,
+`ConfigBuilder`, `LoggerConfigBuilder`, and the module-level helpers) use the
+published wheel's runtime `__text_signature__`. When updating the release,
+reconcile every `__all__` export with that inventory: each is either a
+documented entry or listed in `internal_exports`.
 
 ## Design and asset provenance
 
@@ -111,23 +117,32 @@ make fmt
 Never edit generated token rules by hand. Code-panel structure and overflow
 behaviour live in `content.css`, outside the generated partial.
 
-Run the examples with an interpreter that has the documented femtologging
-source installed. The website environment intentionally excludes these
-upstream-dependent downloadable programs from its own typecheck:
+Run the examples against the published wheels. The website environment
+intentionally excludes these upstream-dependent programs from its own typecheck:
 
 ```bash
-FEMTOLOGGING_PYTHON=/path/to/source-environment/bin/python
-"$FEMTOLOGGING_PYTHON" templates/femtologging/samples/first-record.py
-"$FEMTOLOGGING_PYTHON" templates/femtologging/samples/console-and-file.py
-"$FEMTOLOGGING_PYTHON" templates/femtologging/samples/request-context.py
-"$FEMTOLOGGING_PYTHON" templates/femtologging/samples/stdlib-handler.py
+uv venv -p 3.13 /tmp/femto && uv pip install -p /tmp/femto/bin/python "femtologging==0.2.0b1"
+for sample in templates/femtologging/samples/*.py; do
+  /tmp/femto/bin/python -I "$sample"
+done
 ```
 
-On 1 October 2026, all four programs passed with a freshly built source wheel
-in a separate CPython 3.13 Linux environment. JSON output normalized request ID
-42 to the string `"42"`. Immediate flushing of queued Python handlers could
-time out while the worker awaited the GIL. The examples use delivery Events
-before flushing, and the Operations guide records that limitation.
+On 28 November 2026, all four programs printed exactly the output shown on the
+site in 100 consecutive runs each on CPython 3.12, 3.13, and 3.14 (Linux
+x86-64), with nothing on standard error. Every tested example in the tag's
+users' guide (38), README (1), and 0.2.0 migration guide (16) also passed
+against those wheels, and a source build of the tag with `pip install .`
+succeeded. Further checks covered the claims the site adds: field values reach
+handlers as strings (`42` becomes `"42"`, `None` becomes `"None"`), reserved
+field names raise `ValueError`, logger name and registry limits, rejected
+`basicConfig`, `dictConfig`, and `fileConfig` options, `log_context()`
+isolation between asyncio tasks, and callback-filter enrichment that drops a
+reserved name with a warning.
+
+The 0.2.0-beta1 dispatcher releases the GIL during `flush_handlers()` and calls
+Python handlers' `flush()`, so the examples no longer wait on delivery Events:
+the earlier source revision could time out while a queued Python handler waited
+for the GIL.
 
 For site changes, run the contributor guide’s formatting, lint, typecheck,
 Python, JavaScript, and Markdown gates. Rebuild through `bun run build`.

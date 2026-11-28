@@ -1,5 +1,8 @@
+/* The gutter is named once so full-bleed panels can pull out by exactly it. */
 .fl-shell {
-  width: min(1280px, calc(100% - 80px));
+  --fl-gutter: 40px;
+
+  width: min(1280px, calc(100% - 2 * var(--fl-gutter)));
   margin-inline: auto;
 }
 
@@ -248,7 +251,7 @@
 
 @media (width < 768px) {
   .fl-shell {
-    width: calc(100% - 40px);
+    --fl-gutter: 20px;
   }
 
   .fl-footer__grid {
@@ -268,7 +271,7 @@
 
 @media (width < 390px) {
   .fl-shell {
-    width: calc(100% - 32px);
+    --fl-gutter: 16px;
   }
 
   .fl-wordmark img {

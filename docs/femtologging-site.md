@@ -12,12 +12,13 @@ base, chrome, content, and generated syntax partials into the appropriate
 Tailwind layers. The shared build compiles its stylesheet.
 
 The site documents femtologging 0.2.0-beta1, published to PyPI as `0.2.0b1` on
-28 November 2026 and tagged `v0.2.0-beta1` at
-`72870631c8e8862e09624a723ca123bf7b2bdf60`. The release is a beta pre-release,
-and the copy says so: installation pins `femtologging==0.2.0b1`, since pip and
-uv skip a pre-release that is not named. Source links use the tag name rather
-than the commit through `source_base`, so they stay correct if the tag is
-re-pointed. Record the verified commit here when that happens.
+28 November 2026. The wheels were verified against
+`72870631c8e8862e09624a723ca123bf7b2bdf60`. The `v0.2.0-beta1` tag now points to
+`5b3c5abe2e2f5fae9ca5217c0cac3a982861a3ed`, which fixes source distribution
+packaging and leaves the runtime code unchanged. The installation instructions
+pin `femtologging==0.2.0b1` because pip and uv skip pre-releases by default.
+Source links follow the tag through `source_base`. Record the verified commit
+here if the tag is re-pointed again.
 
 Wheels cover CPython 3.12, 3.13, and 3.14 on manylinux2014 x86-64,
 manylinux_2_28 AArch64, macOS x86-64 (10.12+) and arm64 (11.0+), and Windows

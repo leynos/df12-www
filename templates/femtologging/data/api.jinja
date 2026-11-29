@@ -567,8 +567,9 @@
                     'file': '_femtologging_rs.pyi'},
                    {'name': 'LoggerMutationBuilder',
                     'description': 'Describe logger level, propagation, handler, and filter mutations by '
-                                   'identifier. Appending and removing need identifiers recorded by an '
-                                   'earlier build_and_init().',
+                                   'identifier. Non-empty handler appends and removals require existing '
+                                   'attachment metadata for the target logger. An append can use handler IDs '
+                                   'declared in the same transaction. Removal IDs must already be attached.',
                     'signature': 'class LoggerMutationBuilder:\n'
                                  '    def __init__(self) -> None:\n'
                                  '        ...\n'

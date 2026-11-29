@@ -1,0 +1,26 @@
+/* Serve the same typefaces with the site so a remote font request cannot
+ * change the rendered layout. The font files and licences are copied from
+ * the rstest-bdd, Cuprum, and Stilyagi sub-sites respectively. */
+@font-face {
+  font-family: Fraunces;
+  src: url("/netsuke/assets/fonts/fraunces-latin-full-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("/netsuke/assets/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/netsuke/assets/fonts/JetBrainsMono-VariableFont_wght.woff2") format("woff2-variations");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}

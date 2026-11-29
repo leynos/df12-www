@@ -28,6 +28,7 @@
  *
  * Element defaults go a layer lower, beside the preflight, for the same
  * reason in reverse: they describe an element before any class touches it. */
+@import "./netsuke/fonts.css" layer(base);
 @import "./netsuke/site-base.css" layer(base);
 @import "./netsuke/himotoshi.css" layer(components);
 

@@ -81,7 +81,7 @@
 #}
 {% macro breadcrumb(trail) -%}
 <nav class="flex mb-8 text-sm text-charcoal-mid" aria-label="Breadcrumb">
-    <ol class="inline-flex items-center space-x-1 md:space-x-3">
+    <ol class="inline-flex flex-wrap items-center gap-x-1 gap-y-1 md:gap-x-3">
         {%- for crumb in trail %}
         {%- if loop.last %}
         <li aria-current="page"><div class="flex items-center">{% if not loop.first %}<span class="iconify text-base-300 text-xs mx-2" data-icon="carbon:chevron-right" aria-hidden="true"></span>{% endif %}<span class="ml-1 font-medium text-base-content">{{ crumb.label }}</span></div></li>

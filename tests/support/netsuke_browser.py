@@ -39,7 +39,6 @@ __all__ = [
     "CASES",
     "DESKTOP_HEIGHT",
     "DESKTOP_WIDTH",
-    "KNOWN_OVERFLOW",
     "LAYOUT",
     "MOBILE_HEIGHT",
     "MOBILE_WIDTH",
@@ -101,24 +100,6 @@ SHARED_CONTENT = _shared_content()
 # standalone reference sheet with its own `<head>` and no navbar, by design;
 # it is checked for fitting the viewport and for nothing about navigation.
 STANDALONE = frozenset({"icon-replacements/"})
-
-# Pages that lay out wider than the narrowest viewport today, keyed to the
-# width each was measured at with the reference build date that the capture
-# fixtures set. A waived page is asserted to still overflow, but by no more
-# than the recorded width, so the waiver cannot outlive the defect and a page
-# that grows fails here by name. The widths are a property of this host's
-# text metrics as much as of the markup, so re-measure the whole set on the
-# host that records the snapshots rather than trusting these numbers on
-# another machine. See the decision log in
-# `docs/execplans/netsuke-daisy-migration.md`.
-#
-# The five example pages that used to be waived here are gone: their manifest
-# header row now wraps, so the file label and the copy button stack instead of
-# pushing the page 2-45px past a 360px viewport. `design/` remains, and it is
-# the only entry that should be added back without a measurement.
-KNOWN_OVERFLOW = {
-    "design/": 590,
-}
 
 # What the two layouts are distinguished by, measured the same way at both
 # widths so the swap is one comparison rather than two descriptions.

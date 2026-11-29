@@ -1943,6 +1943,19 @@ remaining hand-crafted stylesheet is the generated Pygments block at
 into `src/styles/stilyagi.css` rather than linked on its own; Netsuke's
 generated block lives inside `himotoshi.css` itself.
 
+Netsuke's `src/styles/netsuke/fonts.css` loads its fonts from
+`src/static/netsuke/assets/fonts/`. The main layout and standalone icon
+reference both use these faces so browser captures render with the same fonts
+regardless of Google Fonts availability. Keep each font and its licence
+together when updating the assets.
+
+- Fraunces uses `fraunces-latin-full-normal.woff2` and `Fraunces-OFL.txt` from
+  rstest-bdd.
+- Source Sans 3 uses `source-sans-3-latin-wght-normal.woff2` and
+  `SourceSans3-OFL.txt` from Cuprum.
+- JetBrains Mono uses `JetBrainsMono-VariableFont_wght.woff2` and
+  `JetBrainsMono-OFL.txt` from Stilyagi.
+
 The layering is the point. The compiled build puts utilities in
 `@layer utilities` and a sub-site's own rules in `@layer components`, where
 they lose to a utility by construction rather than by source order. The
@@ -2270,25 +2283,29 @@ uv run pytest tests/test_weaver_browser_interaction.py -v
 and skips, with its page list and layout probe in
 `tests/support/netsuke_browser.py`. It checks, for every configured Netsuke
 page, that the drawer toggle is the navigation at 360px and the link list is at
-1280px, and that the document fits the viewport (four pages that overflowed
-before the daisyUI migration are waived by name, and the waiver fails if one
-stops overflowing); that the published tree holds exactly the configured pages;
-that the vendored walker, run over a controlled document, reports
-inherited-versus-default handling, the always-reported margins, element
-metadata, the text clip, and the node budget; that seven representative
-components on the manifest-reference page render the paint and box edges pinned
-in `tests/__snapshots__/test_netsuke_browser.ambr` at a phone width and a
-desktop one, with the base-layer pins and the phone-width full-bleed asserted
-directly; that `capture --site netsuke` run through its command line at
-1280×720 and at 360×800 writes one snapshot per page, and that every page so
-captured renders as `tests/support/netsuke_baseline.json` records — a SHA-256
-of each page's normalized computed-style tree, the same normalization `diff`
-compares with, at each width, with the build date the forthcoming pages stamp
-into a heading redacted first; and that `shots --site netsuke` runs end to end.
-A page that renders differently fails the baseline test by name; capture the
-last good commit and this one and `diff` them to see what moved, and once the
-change is meant, rerun the test with `NETSUKE_BASELINE_UPDATE=1` to rewrite the
-record in the same commit. Run the suite alone with:
+1280px, and that the document fits the viewport. The 360px width check applies
+to every configured page. At 320px, `tests/test_netsuke_browser_regressions.py`
+checks that the design tokens table is a labelled region a reader can reach by
+Tab and scroll with the arrow keys without moving the document sideways. It
+also checks two pages with long labels at that width, and verifies that both
+page layouts load their fonts from the site. The suite checks that the
+published tree holds exactly the configured pages; that the vendored walker,
+run over a controlled document, reports inherited-versus-default handling, the
+always-reported margins, element metadata, the text clip, and the node budget;
+that seven representative components on the manifest-reference page render the
+paint and box edges pinned in `tests/__snapshots__/test_netsuke_browser.ambr`
+at a phone width and a desktop one, with the base-layer pins and the
+phone-width full-bleed asserted directly; that `capture --site netsuke` run
+through its command line at 1280×720 and at 360×800 writes one snapshot per
+page, and that every page so captured renders as
+`tests/support/netsuke_baseline.json` records — a SHA-256 of each page's
+normalized computed-style tree, the same normalization `diff` compares with, at
+each width, with the build date the forthcoming pages stamp into a heading
+redacted first; and that `shots --site netsuke` runs end to end. A page that
+renders differently fails the baseline test by name; capture the last good
+commit and this one and `diff` them to see what moved, and once the change is
+meant, rerun the test with `NETSUKE_BASELINE_UPDATE=1` to rewrite the record in
+the same commit. Run the suite alone with:
 
 ```bash
 uv run pytest tests/test_netsuke_browser.py -v

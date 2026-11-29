@@ -29,7 +29,6 @@ from tests.support.netsuke_browser import (
     CASES,
     DESKTOP_HEIGHT,
     DESKTOP_WIDTH,
-    KNOWN_OVERFLOW,
     LAYOUT,
     MOBILE_HEIGHT,
     MOBILE_WIDTH,
@@ -389,12 +388,6 @@ def test_a_netsuke_page_fits_a_phone(
     Getting that backwards leaves a page with no way to navigate at all. A
     page wider than the viewport is the other classic mobile failure: the code
     panels scroll on purpose and are allowed to, but the document is not.
-
-    One page still overflows at this width -- the design reference sheet -- and
-    is waived by name with the width it was measured at; the waiver asserts the
-    overflow is still there, so fixing it fails this test until the entry is
-    removed, and worsening it fails it outright. Every other page, including
-    all five examples pages whose manifest header used to overflow, must fit.
     """
     _open(drive, served, page, MOBILE_WIDTH, MOBILE_HEIGHT)
     narrow = _evaluate(drive, LAYOUT)
@@ -408,13 +401,6 @@ def test_a_netsuke_page_fits_a_phone(
             f"{BASE_PATH}{page} still lays out the desktop link list at "
             f"{MOBILE_WIDTH}px, where it does not fit"
         )
-    if (known := KNOWN_OVERFLOW.get(page)) is not None:
-        assert narrow["viewport"] < narrow["page"] <= known, (
-            f"{BASE_PATH}{page} was waived at {known}px wide but now lays out at "
-            f"{narrow['page']}px; if it fits, drop it from KNOWN_OVERFLOW, and "
-            "if it grew, that is a regression"
-        )
-        return
     assert narrow["page"] <= narrow["viewport"], (
         f"{BASE_PATH}{page} lays out {narrow['page']}px wide in a "
         f"{narrow['viewport']}px viewport, so the whole page scrolls sideways"

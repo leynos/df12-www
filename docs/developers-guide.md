@@ -2743,10 +2743,21 @@ overrides are covered in [Build and serve](#2-build-and-serve).
 
 ## femtologging sub-site
 
-The femtologging site follows the native YAML/Jinja/static-asset pipeline. See
-[femtologging sub-site](femtologging-site.md) for its prospective release
-status, API inventory, image provenance, Pygments generation, and executable
-sample verification. Its legal notices use the shared Markdown mechanism.
+The femtologging site follows the native YAML/Jinja/static-asset pipeline and
+documents the published 0.2.0-beta1 pre-release. Its legal notices use the
+shared Markdown mechanism. See the
+[sub-site design and verification notes](femtologging-site.md) for the API
+inventory, image provenance and Pygments generation.
+
+Verify the downloadable programs in fresh, standard CPython 3.12, 3.13 and 3.14
+environments against the published `femtologging==0.2.0b1` wheels. The
+procedure uses `uv` and needs access to PyPI to fetch the wheels. To run the
+sample integration tests with a prepared environment, set
+`FEMTOLOGGING_SAMPLE_PYTHON` to its interpreter and run
+`make test PYTEST_FILTER=tests/test_femtologging_build.py`. The site build also
+checks that the rendered programs match their downloads.
+`tests/test_femtologging_browser.py` checks the phone-width panel layout and
+the buffer-bay callout in a browser.
 
 ## Running uv through the helper
 

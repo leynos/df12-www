@@ -47,7 +47,7 @@
  * movement is still movement, so a reduced-motion opt-in plays the scene
  * as drawn and nothing more.
  *
- * `presentation` and `driven` are pure queries, exported with the controller
+ * `presentation`, `driven`, and `evictionCandidate` are pure queries, exported with the controller
  * for the Bun tests; `init` supplies the browser's dependencies.
  */
 (() => {
@@ -236,39 +236,144 @@
     return out;
   }
 
-  /* Wire every `[data-wf-plate]` figure in the document. Returns the plates
-     and a `sync` hook for tests. */
-  function createPlateController(deps: PlateDeps) {
-    const doc = deps.document;
-    const figures = Array.from(doc.querySelectorAll<HTMLElement>("[data-wf-plate]"));
-    const plates: Plate[] = [];
-    let clock = 0;
-    let runtime: Promise<void> | null = null;
-    const toggle = doc.querySelector<HTMLButtonElement>("[data-wf-motion-toggle]");
+  /* The header owns the visitor's explicit choice; callers only ask for the
+     effective mode. Keeping the write here also covers blocked storage. */
+  function motionPreference(deps: PlateDeps, toggle: HTMLButtonElement | null) {
     let choice = readChoice(deps.storage);
     const mode = (): Mode => selectedMode(choice, deps.reducedMotion.matches);
-
-    function updateMotion(): void {
+    const explicitlyAnimating = () => choice === "animate";
+    function show(): void {
       const active = mode() === "normal";
-      doc.documentElement.dataset.wfMotion = active ? "animate" : "static";
+      deps.document.documentElement.dataset.wfMotion = active ? "animate" : "static";
       if (toggle) {
         toggle.hidden = false;
         toggle.setAttribute("aria-pressed", active ? "true" : "false");
       }
     }
+    function choose(): void {
+      choice = mode() === "normal" ? "static" : "animate";
+      try {
+        deps.storage?.setItem(MOTION_KEY, choice);
+      } catch {
+        // The current page still follows the visitor's choice.
+      }
+    }
+    return { mode, explicitlyAnimating, show, choose };
+  }
 
-    /* Load the runtime once. If it cannot load, no plate on the page can
-       play, so every plate says so at once rather than when it is reached. */
-    function load(url: string): Promise<void> {
+  /* One runtime load is shared by every plate; rejection is reported once to
+     the composition root, which owns the figures and their fallback state. */
+  function runtimeLoader(loadRuntime: PlateDeps["loadRuntime"], onFailure: () => void) {
+    let runtime: Promise<void> | null = null;
+    return (url: string): Promise<void> => {
       if (!runtime) {
-        runtime = deps.loadRuntime(url);
-        runtime.catch(() => {
-          for (const plate of plates) plate.state.failed = true;
-          renderAll();
-        });
+        runtime = loadRuntime(url);
+        runtime.catch(onFailure);
       }
       return runtime;
+    };
+  }
+
+  /* Pick an out-of-view renderer without changing any plate. A visible plate
+     is never evicted, even when the soft cap has been reached. */
+  function evictionCandidate<
+    T extends { element: HTMLElement | null; state: { visible: boolean }; seen: number },
+  >(plates: readonly T[], except: T, limit = MAX_LIVE): T | null {
+    const mounted = plates.filter((plate) => plate.element);
+    if (mounted.length < limit) return null;
+    return mounted.reduce<T | null>((oldest, plate) => {
+      if (plate === except || plate.state.visible) return oldest;
+      return !oldest || plate.seen < oldest.seen ? plate : oldest;
+    }, null);
+  }
+
+  function canMount(plate: Plate, shown: Presentation): boolean {
+    if (!shown.live) return false;
+    if (plate.element) return true;
+    return plate.state.visible && !plate.state.paused;
+  }
+
+  function statusWords(plate: Plate, shown: Presentation, wantMount: boolean): string {
+    if (plate.state.paused && shown.live) return "Paused";
+    const reported = plate.element ? ELEMENT_STATUS[plate.element.dataset.state ?? ""] : undefined;
+    if (reported) return reported;
+    if (wantMount) return "Loading";
+    return shown.live ? "" : shown.status;
+  }
+
+  function restoreFocus(plate: Plate, mode: Mode, toggle: HTMLButtonElement | null): void {
+    if (plate.state.failed) {
+      plate.status.tabIndex = -1;
+      plate.status.focus();
+    } else if (mode === "static") {
+      toggle?.focus();
+    } else if (!plate.pause.hidden) {
+      plate.pause.focus();
+    } else if (!plate.play.hidden) {
+      plate.play.focus();
     }
+  }
+
+  /* Map a presentation to the light-DOM status and controls. Status is set
+     first because it becomes the focus target when a failed button vanishes. */
+  function showPresentation(
+    plate: Plate,
+    shown: Presentation,
+    wantMount: boolean,
+    context: { doc: Document; mode: Mode; toggle: HTMLButtonElement | null },
+  ): void {
+    const words = statusWords(plate, shown, wantMount);
+    plate.status.textContent = words;
+    const focused = context.doc.activeElement;
+    plate.controls.hidden = !shown.showControls;
+    plate.play.hidden = !shown.showPlay;
+    plate.still.hidden = !shown.showStill;
+    plate.pause.hidden = !shown.showPause;
+    plate.pause.textContent = plate.state.paused ? "Resume illustration" : "Pause illustration";
+    plate.figure.toggleAttribute("data-wf-plate-paused", plate.state.paused && shown.showPause);
+    plate.figure.dataset.wfPlateState = plate.state.failed
+      ? "fallback"
+      : (words || "waiting").toLowerCase();
+    const focusedButton = [plate.play, plate.still, plate.pause].find(
+      (button) => button === focused,
+    );
+    if (focusedButton?.hidden) restoreFocus(plate, context.mode, context.toggle);
+  }
+
+  function drivePlate(
+    plate: Plate,
+    element: HTMLElement,
+    spec: string,
+    context: { viewHeight: number; mode: Mode },
+  ): void {
+    if (context.mode !== "normal") {
+      for (const name of DRIVEN_ATTRIBUTES) element.removeAttribute(name);
+      return;
+    }
+    if (plate.state.paused) return;
+    const box = plate.figure.getBoundingClientRect();
+    const progress = (context.viewHeight - box.top) / (context.viewHeight + box.height || 1);
+    for (const [name, value] of Object.entries(driven(spec, progress))) {
+      element.setAttribute(name, value);
+    }
+  }
+
+  /* Wire every `[data-wf-plate]` figure in the document. Mounting, rendering,
+     and callbacks share this scope because an observer, button, or async load
+     can change whether the same plate may still mount before its turn runs.
+     Returns the plates and a `sync` hook for tests. */
+  function createPlateController(deps: PlateDeps) {
+    const doc = deps.document;
+    const figures = Array.from(doc.querySelectorAll<HTMLElement>("[data-wf-plate]"));
+    const plates: Plate[] = [];
+    let clock = 0;
+    const toggle = doc.querySelector<HTMLButtonElement>("[data-wf-motion-toggle]");
+    const motion = motionPreference(deps, toggle);
+    const mode = motion.mode;
+    const load = runtimeLoader(deps.loadRuntime, () => {
+      for (const plate of plates) plate.state.failed = true;
+      renderAll();
+    });
 
     function unmount(plate: Plate): void {
       if (!plate.element) return;
@@ -277,20 +382,10 @@
       plate.figure.dataset.wfPlateLive = "false";
     }
 
-    /* Make room for one more renderer by releasing the least recently seen
-       plate that is out of view. */
-    function evict(except: Plate): void {
-      const mounted = plates.filter((p) => p.element);
-      if (mounted.length < MAX_LIVE) return;
-      const idle = mounted
-        .filter((p) => p !== except && !p.state.visible)
-        .sort((a, b) => a.seen - b.seen)[0];
-      if (idle) unmount(idle);
-    }
-
     function mount(plate: Plate): void {
       if (plate.element) return;
-      evict(plate);
+      const idle = evictionCandidate(plates, plate);
+      if (idle) unmount(idle);
       const element = doc.createElement("wireframe-plate");
       element.setAttribute("plate", plate.figure.dataset.wfPlate ?? "");
       element.setAttribute("aria-hidden", "true");
@@ -306,57 +401,6 @@
       plate.figure.dataset.wfPlateLive = "true";
     }
 
-    /* The words a plate's status line shows. An element's own report wins;
-       a scene about to mount is loading; one waiting to scroll into view is
-       neither playing nor still yet. */
-    function statusWords(plate: Plate, shown: Presentation, wantMount: boolean): string {
-      const reported = plate.element
-        ? ELEMENT_STATUS[plate.element.dataset.state ?? ""]
-        : undefined;
-      if (reported) return reported;
-      if (wantMount) return "Loading";
-      return shown.live ? "" : shown.status;
-    }
-
-    /* Keep keyboard focus on an available control when one disappears. */
-    function restoreFocus(plate: Plate): void {
-      if (plate.state.failed) {
-        plate.status.tabIndex = -1;
-        plate.status.focus();
-        return;
-      }
-      if (mode() === "static") {
-        toggle?.focus();
-      } else if (!plate.pause.hidden) {
-        plate.pause.focus();
-      } else if (!plate.play.hidden) {
-        plate.play.focus();
-      }
-    }
-
-    /* Show the controls that apply and preserve focus when one withdraws. */
-    function showControls(plate: Plate, shown: Presentation): void {
-      const focused = doc.activeElement;
-      plate.controls.hidden = !shown.showControls;
-      plate.play.hidden = !shown.showPlay;
-      plate.still.hidden = !shown.showStill;
-      plate.pause.hidden = !shown.showPause;
-      plate.pause.textContent = plate.state.paused ? "Resume illustration" : "Pause illustration";
-      plate.figure.toggleAttribute("data-wf-plate-paused", plate.state.paused && shown.showPause);
-      const focusedButton = [plate.play, plate.still, plate.pause].find(
-        (button) => button === focused,
-      );
-      if (focusedButton?.hidden) restoreFocus(plate);
-    }
-
-    /* A paused scene can keep its existing frame but never remount from its
-       beginning until the visitor resumes it. */
-    function canMount(plate: Plate, shown: Presentation): boolean {
-      if (!shown.live) return false;
-      if (plate.element) return true;
-      return plate.state.visible && !plate.state.paused;
-    }
-
     /* Once the runtime has loaded, mount the scene if it is still wanted
        and set the attributes the current preferences ask for. */
     function attach(plate: Plate): void {
@@ -367,7 +411,7 @@
       if (!element) return;
       element.toggleAttribute(
         "allow-motion",
-        now.allowMotion || (choice === "animate" && deps.reducedMotion.matches),
+        now.allowMotion || (motion.explicitlyAnimating() && deps.reducedMotion.matches),
       );
       element.toggleAttribute("paused", plate.state.paused);
       element.toggleAttribute("low-glow", deps.moreContrast.matches);
@@ -379,14 +423,7 @@
       const shown = presentation(mode(), plate.state);
       const wantMount = canMount(plate, shown);
       if (!wantMount) unmount(plate);
-      // The words go in first: a failure may move focus to them next.
-      const words =
-        plate.state.paused && shown.live ? "Paused" : statusWords(plate, shown, wantMount);
-      plate.status.textContent = words;
-      showControls(plate, shown);
-      plate.figure.dataset.wfPlateState = plate.state.failed
-        ? "fallback"
-        : (words || "waiting").toLowerCase();
+      showPresentation(plate, shown, wantMount, { doc, mode: mode(), toggle });
       if (!wantMount) return;
       load(plate.figure.dataset.wfPlateRuntime ?? "").then(
         () => attach(plate),
@@ -398,34 +435,16 @@
     }
 
     function renderAll(): void {
-      updateMotion();
+      motion.show();
       for (const plate of plates) render(plate);
-    }
-
-    /* Tie one mounted, driven plate to the scroll position. Under reduced
-       motion every driven attribute is cleared instead. */
-    function drivePlate(
-      plate: Plate,
-      element: HTMLElement,
-      spec: string,
-      viewHeight: number,
-    ): void {
-      if (mode() !== "normal") {
-        for (const name of DRIVEN_ATTRIBUTES) element.removeAttribute(name);
-        return;
-      }
-      if (plate.state.paused) return;
-      const box = plate.figure.getBoundingClientRect();
-      const progress = (viewHeight - box.top) / (viewHeight + box.height || 1);
-      for (const [name, value] of Object.entries(driven(spec, progress))) {
-        element.setAttribute(name, value);
-      }
     }
 
     function drive(viewHeight: number): void {
       for (const plate of plates) {
         const spec = plate.figure.dataset.wfDrive;
-        if (spec && plate.element) drivePlate(plate, plate.element, spec, viewHeight);
+        if (spec && plate.element) {
+          drivePlate(plate, plate.element, spec, { viewHeight, mode: mode() });
+        }
       }
     }
 
@@ -480,12 +499,7 @@
     }
 
     toggle?.addEventListener("click", () => {
-      choice = mode() === "normal" ? "static" : "animate";
-      try {
-        deps.storage?.setItem(MOTION_KEY, choice);
-      } catch {
-        // The current page still follows the visitor's choice.
-      }
+      motion.choose();
       renderAll();
     });
 
@@ -584,6 +598,7 @@
     module.exports = {
       presentation,
       driven,
+      evictionCandidate,
       createPlateController,
       MAX_LIVE,
     };

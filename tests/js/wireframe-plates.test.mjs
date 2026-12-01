@@ -27,7 +27,26 @@ import fc from "fast-check";
 
 const require = createRequire(import.meta.url);
 const SCRIPT = join("public", "wireframe", "assets", "js", "plates.js");
-const { presentation, driven, createPlateController, MAX_LIVE } = require(`../../${SCRIPT}`);
+const { presentation, driven, evictionCandidate, createPlateController, MAX_LIVE } = require(
+  `../../${SCRIPT}`,
+);
+
+test("eviction selects the oldest idle renderer without changing plate state", () => {
+  const plate = (seen, visible, mounted = true) => ({
+    seen,
+    state: { visible },
+    element: mounted ? {} : null,
+  });
+  const oldest = plate(1, false);
+  const visible = plate(0, true);
+  const recent = plate(3, false);
+  const incoming = plate(4, true, false);
+  const plates = [visible, recent, oldest, incoming];
+  expect(evictionCandidate(plates, incoming, 3)).toBe(oldest);
+  expect(plates).toEqual([visible, recent, oldest, incoming]);
+  expect(evictionCandidate(plates, incoming, 4)).toBeNull();
+  expect(evictionCandidate([visible, incoming], incoming, 1)).toBeNull();
+});
 
 const RUNTIME = "/wireframe/assets/vendor/plates/wireframe-plate.js";
 

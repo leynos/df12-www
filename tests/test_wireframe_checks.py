@@ -8,12 +8,17 @@ from __future__ import annotations
 
 import pytest
 from bs4 import BeautifulSoup, Tag
+from hypothesis import given
+from hypothesis import strategies as st
 
 from df12_pages.jinja_highlight import highlight_code
 from tests.support.wireframe_checks import (
     panel_is_run_of,
+    proposal_link_is_labelled,
+    unexpected_checkout_versions,
     unexpected_page_versions,
     unexpected_versions,
+    version_reference_blocks,
 )
 
 #: A sample with a Rust raw string at the margin, whose leading and trailing
@@ -195,3 +200,112 @@ def test_old_release_is_allowed_only_in_its_own_context() -> None:
     assert not unexpected_page_versions(
         "mxd depends on wireframe 0.3.0.", release, mxd_release
     )
+
+
+def test_a_proposal_label_belongs_to_the_link_or_its_status_container() -> None:
+    """A sibling or an empty proposal container cannot label an RFC link."""
+    cases = (
+        ('<div><p>Proposed</p><p><a href="/docs/rfcs/a">RFC</a></p></div>', False),
+        ('<div class="wf-proposal"><p><a href="/docs/rfcs/a">RFC</a></p></div>', False),
+        ('<p>Proposed <a href="/docs/rfcs/a">RFC</a></p>', True),
+        (
+            (
+                '<div class="wf-proposal"><p class="wf-proposal__label">Proposed</p>'
+                '<p><a href="/docs/rfcs/a">RFC</a></p></div>'
+            ),
+            True,
+        ),
+        (
+            (
+                '<div class="wf-proposal"><p class="wf-proposal__label" hidden>'
+                'Proposed</p><p><a href="/docs/rfcs/a">RFC</a></p></div>'
+            ),
+            False,
+        ),
+    )
+    for html, expected in cases:
+        link = BeautifulSoup(html, "html.parser").select_one("a")
+        assert isinstance(link, Tag)
+        assert proposal_link_is_labelled(link) is expected
+
+
+def test_release_checkout_commands_pin_the_documented_version() -> None:
+    """A command panel may checkout the alpha, but not an old release."""
+    release = "0.4.0-alpha1"
+    good = BeautifulSoup(
+        '<main><figure class="wf-code" data-wf-sample="Cargo.toml">'
+        '<pre><code>bincode = "2.0.1"</code></pre></figure>'
+        '<figure class="wf-code wf-code--command"><pre><code>'
+        "git checkout v0.4.0-alpha1\n"
+        "</code></pre></figure></main>",
+        "html.parser",
+    ).select_one("main")
+    bad = BeautifulSoup(
+        '<main><figure class="wf-code wf-code--command"><pre><code>'
+        "git checkout v0.3.0\n"
+        "</code></pre></figure></main>",
+        "html.parser",
+    ).select_one("main")
+    assert isinstance(good, Tag)
+    assert isinstance(bad, Tag)
+    assert not unexpected_checkout_versions(good, release)
+    assert not list(version_reference_blocks(good))
+    assert unexpected_checkout_versions(bad, release) == {"0.3.0"}
+
+
+@given(
+    version=st.tuples(
+        st.integers(min_value=0, max_value=9),
+        st.integers(min_value=0, max_value=20),
+        st.integers(min_value=0, max_value=20),
+        st.sampled_from(("", "-alpha1", "-rc2.1")),
+    ),
+    tagged=st.booleans(),
+)
+def test_version_boundaries_hold_for_numeric_releases(
+    version: tuple[int, int, int, str], *, tagged: bool
+) -> None:
+    """An exact release or tag passes; a changed major or suffix does not."""
+    major, minor, patch, suffix = version
+    release = f"{major}.{minor}.{patch}{suffix}"
+    prefix = "v" if tagged else ""
+    assert not unexpected_versions(f"wireframe {prefix}{release}.", {release})
+    changed_major = f"{major + 1}.{minor}.{patch}{suffix}"
+    assert unexpected_versions(f"wireframe {prefix}{changed_major}.", {release}) == {
+        changed_major
+    }
+    changed_suffix = (
+        f"{major}.{minor}.{patch}{'-rc2.1' if suffix != '-rc2.1' else '-alpha1'}"
+    )
+    assert unexpected_versions(f"wireframe {prefix}{changed_suffix}.", {release}) == {
+        changed_suffix
+    }
+
+
+@given(
+    margin=st.integers(min_value=1, max_value=8),
+    name=st.text(alphabet="abcdefghijklmnpqrstuvwxyz", min_size=1, max_size=8),
+    value=st.integers(min_value=0, max_value=9999),
+)
+def test_ordinary_sample_windows_keep_common_indentation(
+    margin: int, name: str, value: int
+) -> None:
+    """Presentation dedent still accepts consecutive ordinary code lines."""
+    indent = " " * margin
+    body = f"{indent}let {name} = {value};\n{indent}let next = {name} + 1;"
+    source = (
+        f"fn main() {{\n{indent}// ANCHOR: run\n{body}\n{indent}// ANCHOR_END: run\n}}"
+    )
+    assert panel_is_run_of(_rendered_panel(body), source)
+
+
+@given(
+    first=st.text(alphabet="abcdefghijklmnopqrstuvwxy", min_size=1, max_size=12),
+    second=st.text(alphabet="abcdefghijklmnopqrstuvwxy", min_size=1, max_size=12),
+)
+def test_mutating_a_multiline_raw_literal_is_rejected(first: str, second: str) -> None:
+    """A changed character inside a generated raw literal changes the panel."""
+    source = f'let text = r#"{first}\n  {second}"#;'
+    changed = f'let text = r#"{first}\n  z{second[1:]}"#;'
+    assert panel_is_run_of(_rendered_panel(source), source)
+    assert not panel_is_run_of(_rendered_panel(changed), source)

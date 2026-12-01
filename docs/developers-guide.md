@@ -1546,12 +1546,19 @@ rests on, and the provenance of the art. Four mechanisms are specific to it.
   `data-wf-copy` attributes and no telemetry hook. Command panels draw their
   `$` prompt in CSS, so it never reaches the clipboard.
 
-The Bun tests load `presentation`, `driven`, `createPlateController` and
-`MAX_LIVE` from `plates.ts`. `MAX_LIVE` is a soft limit on renderers. The
-controller evicts only when mounting, and it keeps every visible plate mounted.
-See [the playback rules](wireframe-site.md#playback). The copy script exposes
+The Bun tests load `presentation`, `driven`, `evictionCandidate`,
+`createPlateController` and `MAX_LIVE` from `plates.ts`. `MAX_LIVE` is a soft
+limit on renderers. The controller evicts only when mounting, and it keeps
+every visible plate mounted. See
+[the playback rules](wireframe-site.md#playback). The copy script exposes
 `createCopyController`, `stripPrompts`, `copyLabel` and `panelText` to its
 tests.
+
+The plate controller composes the motion preference, cached runtime loader,
+eviction query and DOM rendering helpers. It orders mount and focus updates
+together so a runtime import that completes after a preference change uses the
+plate's current state. The early head script selects the initial mode at the
+browser boundary before the controller binds any controls.
 
 `_code.jinja` is kept apart from `components.jinja` because the shared
 legal-page renderer does not load the `highlight` extension, and the layout
@@ -1585,12 +1592,15 @@ what the build suite asserts in full.
 - `tests/test_wireframe_plate_runtime.py`, also marked `playwright`, drives the
   vendored `<wireframe-plate>` runtime's `tempo`, `approach`, and `warp`
   attributes on the home page's hero plate, and reads back the element's clock
-  and the renderer's `approach` and `warp`.
+  and the renderer's `approach` and `warp`. A bounded Hypothesis test feeds
+  generated attribute values through the live runtime to check clamping and
+  defaults.
 - `tests/test_wireframe_scripts.py` unit-tests the logo build, the plates'
   `--check` mismatch report, and the poster renderer.
 - `tests/test_wireframe_checks.py` unit-tests `panel_is_run_of` and
   `unexpected_versions`, rendering the panel cases through the real highlight
-  filter.
+  filter. Hypothesis varies source windows, literal changes and complete
+  version strings.
 - `tests/js/wireframe-plates.test.mjs` holds plate playback to the motion table
   in the identity specification, with fake media queries, observers, and
   runtime loaders. It also property-tests the live-plate cap and `driven`'s

@@ -8,7 +8,7 @@ use wireframe::{
     app::{Envelope, Handler, WireframeApp},
     codec::FrameCodec,
     serializer::{BincodeSerializer, Serializer},
-    testkit::drive_with_partial_frames,
+    testkit::drive_with_partial_codec_frames,
 };
 
 // ANCHOR: codec-types
@@ -24,12 +24,14 @@ pub struct TaggedFrame {
 #[derive(Clone)]
 pub struct TagCodec {
     max_frame_length: usize,
+    outgoing_tag: u32,
 }
 
 impl TagCodec {
     pub fn new(max_frame_length: usize) -> Self {
         Self {
             max_frame_length: max_frame_length.min(usize::from(u16::MAX)),
+            outgoing_tag: 0,
         }
     }
 }
@@ -117,7 +119,10 @@ impl FrameCodec for TagCodec {
     }
 
     fn wrap_payload(&self, payload: Bytes) -> TaggedFrame {
-        TaggedFrame { tag: 0, payload }
+        TaggedFrame {
+            tag: self.outgoing_tag,
+            payload,
+        }
     }
 
     fn correlation_id(frame: &TaggedFrame) -> Option<u64> {
@@ -160,10 +165,25 @@ async fn a_custom_codec_survives_one_byte_reads() {
     let request = Envelope::new(1, Some(9), b"vertex".to_vec());
     let wire = BincodeSerializer.serialize(&request).expect("encode");
     let one_byte = NonZeroUsize::new(1).expect("non-zero");
-    let replies = drive_with_partial_frames(app, &codec, vec![wire.clone()], one_byte)
-        .await
-        .expect("the app answers");
-    assert_eq!(replies, vec![wire]);
+    let request_codec = TagCodec {
+        outgoing_tag: 42,
+        ..codec
+    };
+    let replies =
+        drive_with_partial_codec_frames(app, &request_codec, vec![wire.clone()], one_byte)
+            .await
+            .expect("the app answers");
+    assert_eq!(replies.len(), 1);
+    assert_eq!(replies[0].tag, 0, "the server's codec resets the outer tag");
+    assert_eq!(replies[0].payload.as_ref(), wire);
+    let (response, used): (Envelope, usize) = BincodeSerializer
+        .deserialize(&replies[0].payload)
+        .expect("decode response envelope");
+    assert_eq!(used, replies[0].payload.len());
+    assert_eq!(
+        response, request,
+        "correlation and payload stay in the envelope"
+    );
 }
 
 #[test]

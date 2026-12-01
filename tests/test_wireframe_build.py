@@ -33,7 +33,13 @@ from df12_pages.config import load_site_config
 from df12_pages.jinja_highlight import highlight_code
 from scripts import import_wireframe_plates, render_wireframe_posters
 from scripts.generate_wireframe_pygments_css import STYLESHEET, build_css
-from tests.support.wireframe_checks import panel_is_run_of, unexpected_page_versions
+from tests.support.wireframe_checks import (
+    panel_is_run_of,
+    proposal_link_is_labelled,
+    unexpected_checkout_versions,
+    unexpected_page_versions,
+    version_reference_blocks,
+)
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -525,15 +531,9 @@ def test_a_proposal_is_labelled_where_it_is_named(built_site: Path) -> None:
     checked = 0
     for page in _pages():
         for link in _soup(page).select("a[href*='/docs/rfcs/']"):
-            holder = link.find_parent(["li", "p", "span", "figcaption", "aside"])
-            owns_label = holder is not None and "Proposed" in holder.get_text(" ")
-            designated = any(
-                isinstance(parent, Tag)
-                and set(parent.get_attribute_list("class"))
-                & {"wf-proposal", "wf-proposal-note", "wf-horizon--proposed"}
-                for parent in link.parents
+            assert proposal_link_is_labelled(link), (
+                f"{page}: {link['href']} is not labelled"
             )
-            assert owns_label or designated, f"{page}: {link['href']} is not labelled"
             checked += 1
     assert checked >= MIN_RFC_LINKS, f"expected the RFC links checked, saw {checked}"
 
@@ -659,16 +659,6 @@ def test_pages_load_their_scripts(built_site: Path) -> None:
         assert (PUBLIC_SITE / "assets" / "js" / name).is_file()
 
 
-def _version_reference_blocks(main: Tag) -> cabc.Iterator[str]:
-    """Yield visible prose outside the Rust and TOML sample panels."""
-    for sample in main.select(".wf-code"):
-        sample.decompose()  # dependency versions belong to the sample crate
-    for block in main.select("p, li, dd, h1, h2, h3, figcaption"):
-        if block.find_parent(["p", "li", "dd", "figcaption"]):
-            continue
-        yield block.get_text(" ")
-
-
 def test_pages_name_only_the_documented_release(built_site: Path) -> None:
     """A version on a page is the documented release or a named exception.
 
@@ -684,7 +674,13 @@ def test_pages_name_only_the_documented_release(built_site: Path) -> None:
             continue
         main = _soup(page).select_one("main")
         assert main is not None
-        for text in _version_reference_blocks(main):
+        checkout_versions = unexpected_checkout_versions(
+            main, template_vars["wireframe_version"]
+        )
+        assert not checkout_versions, (
+            f"{page}: checkout names {sorted(checkout_versions)}"
+        )
+        for text in version_reference_blocks(main):
             found = unexpected_page_versions(
                 text,
                 template_vars["wireframe_version"],

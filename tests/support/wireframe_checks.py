@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import typing as typ
 
+from bs4 import NavigableString, Tag
 from pygments import lex
 from pygments.lexers.rust import RustLexer
 from pygments.token import String
@@ -139,3 +140,84 @@ def unexpected_page_versions(text: str, release: str, mxd_release: str) -> set[s
             contextual.add("0.3.0")
         found |= unexpected_versions(sentence, contextual)
     return found
+
+
+_PROPOSED_RE = re.compile(r"\bProposed\b", re.IGNORECASE)
+_HIDDEN_STYLE_RE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden")
+_PROPOSAL_LABELS = {
+    "wf-proposal": ".wf-proposal__label",
+    "wf-proposal-note": ".wf-proposal__label",
+    "wf-horizon--proposed": ".wf-label",
+}
+
+
+def _is_hidden(tag: Tag) -> bool:
+    """Whether an HTML label is hidden by its own markup or style."""
+    if tag.has_attr("hidden") or tag.get("aria-hidden") == "true":
+        return True
+    if set(tag.get_attribute_list("class")) & {"hidden", "sr-only"}:
+        return True
+    return bool(_HIDDEN_STYLE_RE.search(str(tag.get("style", ""))))
+
+
+def _visible_within(text: NavigableString, block: Tag) -> bool:
+    """Whether a matching text node reaches ``block`` through visible tags."""
+    for ancestor in text.parents:
+        if isinstance(ancestor, Tag):
+            if _is_hidden(ancestor):
+                return False
+            if ancestor is block:
+                return True
+    return False
+
+
+def _has_visible_proposed_text(block: Tag) -> bool:
+    """Find a visible Proposed label within ``block``."""
+    return any(
+        _visible_within(text, block) for text in block.find_all(string=_PROPOSED_RE)
+    )
+
+
+def _designated_label(parent: Tag) -> bool:
+    """Find a visible status label in a designated proposal container."""
+    classes = set(parent.get_attribute_list("class"))
+    return any(
+        _has_visible_proposed_text(label)
+        for cls, selector in _PROPOSAL_LABELS.items()
+        if cls in classes
+        for label in parent.select(selector)
+    )
+
+
+def proposal_link_is_labelled(link: Tag) -> bool:
+    """Require Proposed in the link's item or designated proposal status."""
+    holder = link.find_parent(["li", "p", "span", "figcaption", "aside"])
+    if isinstance(holder, Tag) and _has_visible_proposed_text(holder):
+        return True
+    return any(
+        _designated_label(parent) for parent in link.parents if isinstance(parent, Tag)
+    )
+
+
+def version_reference_blocks(main: Tag) -> cabc.Iterator[str]:
+    """Yield visible prose outside sample and command panels."""
+    for sample in main.select(".wf-code"):
+        sample.decompose()
+    for block in main.select("p, li, dd, h1, h2, h3, figcaption"):
+        if not block.find_parent(["p", "li", "dd", "figcaption"]):
+            yield block.get_text(" ")
+
+
+def unexpected_checkout_versions(main: Tag, release: str) -> set[str]:
+    """Check release checkout commands without scanning dependency examples."""
+    codes = main.select(".wf-code--command pre code")
+    if len(codes) != len(main.select(".wf-code--command")):
+        msg = "command panel has no code"
+        raise ValueError(msg)
+    lines = (line for code in codes for line in code.get_text().splitlines())
+    return {
+        version
+        for line in lines
+        if re.search(r"\bgit\s+(?:checkout|switch)\b", line)
+        for version in unexpected_versions(line, {release})
+    }

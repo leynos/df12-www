@@ -14,10 +14,14 @@ second, so every measurement spans whole seconds rather than single frames.
 
 from __future__ import annotations
 
+import json
+import math
 import time
 import typing as typ
 
 import pytest
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
 
 from tests.support.weaver_browser import _evaluate
 
@@ -47,6 +51,7 @@ SPAN_MS = 1500
 # The least a measurement span at tempo 1 must move the clock, in seconds:
 # a third of the span, well clear of a held clock's zero.
 MOVING = SPAN_MS / 1000 / 3
+TICK_SECONDS = 0.125
 
 
 def _open_home(drive: cabc.Callable[..., str], served: str) -> None:
@@ -127,6 +132,51 @@ def test_scroll_updates_do_not_hold_the_clock_still(
     finally:
         drive("eval", "cancelAnimationFrame(window.__wfScroll)")
     assert moved > MOVING, f"the clock moved {moved:.2f}s in {SPAN_MS}ms of updates"
+
+
+def _attribute_levels(
+    drive: cabc.Callable[..., str], values: list[float | None]
+) -> list[list[float]]:
+    """Read each attribute through a real renderer tick of a known duration."""
+    attributes = json.dumps(
+        [
+            None if value is None else str(value).replace("inf", "Infinity")
+            for value in values
+        ]
+    )
+    return _evaluate(
+        drive,
+        f"""JSON.stringify({attributes}.map((value) => {{
+  const plate = {HERO};
+  for (const attr of ['tempo', 'approach', 'warp']) {{
+    if (value === null) plate.removeAttribute(attr);
+    else plate.setAttribute(attr, value);
+  }}
+  cancelAnimationFrame(plate.frame);
+  plate.clock = 0;
+  plate.last = performance.now();
+  plate.tick(plate.last + {1000 * TICK_SECONDS});
+  return [plate.clock / {TICK_SECONDS}, plate.renderer.approach, plate.renderer.warp];
+}}))""",
+    )
+
+
+@pytest.mark.timeout(300)
+@settings(max_examples=12, deadline=None)
+@given(values=st.lists(st.none() | st.floats(), min_size=1, max_size=8))
+@example(values=[None, math.inf, math.nan, -10.0, 0.75, 1.5, 100.0])
+def test_driven_attributes_clamp_or_use_their_defaults(
+    drive: cabc.Callable[..., str], served: str, values: list[float | None]
+) -> None:
+    """Numeric values clamp per attribute and unavailable values use defaults."""
+    _open_home(drive, served)
+    assert _await_hero(drive) in PLAYING, "the runtime never loaded"
+    levels = _attribute_levels(drive, values)
+    for value, observed in zip(values, levels, strict=True):
+        expected = [1.0, 0.0, 0.0]
+        if value is not None and math.isfinite(value):
+            expected = [min(limit, max(0.0, value)) for limit in (2, 1, 1)]
+        assert observed == pytest.approx(expected), f"input {value} produced {observed}"
 
 
 # A plate of the test's own, outside the page's controller, which would

@@ -206,11 +206,13 @@ def test_the_hero_plate_plays_without_a_play_gate(
     hero = _await_plate(drive, "27", PLAYING)
     assert hero["live"] in PLAYING, f"the hero never started: {hero}"
     _assert_poster_opacity(drive, "27", "0")
-    assert hero["hidden"], "the reduced-motion controls are hidden during autoplay"
-    assert hero["pause"], "the autoplay pause overlay is available"
-    assert not hero["motion"], "ordinary motion needs no opt-in"
+    assert hero["hidden"], f"autoplay showed the reduced-motion controls: {hero}"
+    assert hero["pause"], f"autoplay did not offer Pause: {hero}"
+    assert not hero["motion"], (
+        f"autoplay unexpectedly opted into reduced motion: {hero}"
+    )
     below = _plates(drive)["15"]
-    assert below["live"] is None, "a plate far below the fold rendered early"
+    assert below["live"] is None, f"the below-fold plate rendered early: {below}"
     drive("eval", f"{HERO_PAUSE}.focus()")
     opacity = _evaluate(
         drive, f"JSON.stringify(getComputedStyle({HERO_PAUSE}).opacity)"
@@ -345,16 +347,22 @@ def test_reduced_motion_is_posters_until_one_is_played(
         _open(drive, served, "", DESKTOP)
         drive("wait", "1000")
         plates = _plates(drive)
-        assert all(plate["live"] is None for plate in plates.values()), plates
+        assert all(plate["live"] is None for plate in plates.values()), (
+            f"reduced motion started live plates before Play: {plates}"
+        )
         _assert_poster_opacity(drive, "27", "1")
-        assert all(plate["play"] for plate in plates.values()), plates
+        assert all(plate["play"] for plate in plates.values()), (
+            f"reduced motion failed to offer Play on every poster: {plates}"
+        )
         drive("eval", HERO_PLAY)
         hero = _await_plate(drive, "27", PLAYING)
         assert hero["live"] in PLAYING, f"Play did not animate the plate: {hero}"
-        assert hero["motion"], "the opt-in is not recorded on the element"
+        assert hero["motion"], f"Play did not mark the hero as opted in: {hero}"
         assert not hero["play"], f"the playing hero still offered Play: {hero}"
-        assert hero["still"], "an opted-in plate offers Show still"
+        assert hero["still"], f"Play did not offer Show still on the hero: {hero}"
         others = {id_: plate for id_, plate in _plates(drive).items() if id_ != "27"}
-        assert all(plate["live"] is None for plate in others.values()), others
+        assert all(plate["live"] is None for plate in others.values()), (
+            f"playing the hero started other plates: {others}"
+        )
     finally:
         drive("set", "media", "dark")

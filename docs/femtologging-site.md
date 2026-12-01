@@ -7,9 +7,10 @@ routes. The parent homepage includes a library link to the sub-site.
 
 `config/pages.yaml` contains the sub-site routes, navigation, and version
 variables. Templates live in `templates/femtologging/`; assets live in
-`src/static/femtologging/`. `src/styles/femtologging.css` imports the font,
-base, chrome, content, and generated syntax partials into the appropriate
-Tailwind layers. The shared build compiles its stylesheet.
+`src/static/femtologging/`. `src/styles/femtologging.css` imports `fonts.css`,
+`base.css`, `chrome.css`, `content.css`, `survey.css`, `code-bleed.css`,
+`legal.css`, and the generated `syntax.css`, in that order. The shared build
+compiles the stylesheet.
 
 The site documents femtologging 0.2.0-beta1, published to PyPI as `0.2.0b1` on
 28 November 2026. The wheels were verified against
@@ -115,8 +116,12 @@ uv run python scripts/generate_femtologging_pygments_css.py
 make fmt
 ```
 
-Never edit generated token rules by hand. Code-panel structure and overflow
-behaviour live in `content.css`, outside the generated partial.
+Never edit generated token rules by hand. `content.css` defines the default
+code-panel structure and overflow behaviour. Below 460px, `code-bleed.css` uses
+the `--fl-gutter` property from `chrome.css` to extend code, output, and
+signature panels to the viewport edges and align their padding with the prose.
+Import `code-bleed.css` after `content.css` and `survey.css` so its overrides
+take precedence within the components layer.
 
 Run the examples against the published wheels. The website environment
 intentionally excludes these upstream-dependent programs from its own typecheck:

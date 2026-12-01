@@ -229,6 +229,30 @@ def test_a_proposal_label_belongs_to_the_link_or_its_status_container() -> None:
         assert proposal_link_is_labelled(link) is expected
 
 
+@pytest.mark.parametrize(
+    "hide",
+    [
+        "hidden",
+        'aria-hidden="true"',
+        'style="display: none"',
+        'style="visibility: hidden"',
+    ],
+)
+def test_a_hidden_wrapper_cannot_supply_a_proposal_label(hide: str) -> None:
+    """A designated label needs a visible path to its proposal container."""
+    soup = BeautifulSoup(
+        f'<div class="wf-proposal"><div {hide}>'
+        '<p class="wf-proposal__label">Proposed</p></div>'
+        '<p><a href="/docs/rfcs/a">RFC</a></p></div>',
+        "html.parser",
+    )
+    link = soup.select_one("a")
+    assert isinstance(link, Tag)
+    assert not proposal_link_is_labelled(link), (
+        f"label wrapper {hide} was treated as visible"
+    )
+
+
 def test_release_checkout_commands_pin_the_documented_version() -> None:
     """A command panel may checkout the alpha, but not an old release."""
     release = "0.4.0-alpha1"

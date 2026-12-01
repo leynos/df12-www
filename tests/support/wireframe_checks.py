@@ -171,10 +171,11 @@ def _visible_within(text: NavigableString, block: Tag) -> bool:
     return False
 
 
-def _has_visible_proposed_text(block: Tag) -> bool:
-    """Find a visible Proposed label within ``block``."""
+def _has_visible_proposed_text(block: Tag, *, within: Tag | None = None) -> bool:
+    """Find Proposed text with a visible path through the specified container."""
+    container = block if within is None else within
     return any(
-        _visible_within(text, block) for text in block.find_all(string=_PROPOSED_RE)
+        _visible_within(text, container) for text in block.find_all(string=_PROPOSED_RE)
     )
 
 
@@ -182,7 +183,7 @@ def _designated_label(parent: Tag) -> bool:
     """Find a visible status label in a designated proposal container."""
     classes = set(parent.get_attribute_list("class"))
     return any(
-        _has_visible_proposed_text(label)
+        _has_visible_proposed_text(label, within=parent)
         for cls, selector in _PROPOSAL_LABELS.items()
         if cls in classes
         for label in parent.select(selector)

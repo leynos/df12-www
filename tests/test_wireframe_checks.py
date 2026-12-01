@@ -97,6 +97,12 @@ def test_a_blanked_line_in_a_raw_string_is_a_difference(
             id="raw-string-with-a-line-of-the-margin",
         ),
         pytest.param(
+            '    let bytes = br#"first\n    second"#;', False, id="byte-raw-string-run"
+        ),
+        pytest.param(
+            '    let text = cr#"first\n    second"#;', False, id="c-raw-string-run"
+        ),
+        pytest.param(
             '    let text = r#"one line"#;\n\n    let n = 1;',
             True,
             id="raw-string-closed-on-its-line",

@@ -35,8 +35,9 @@ def _common_prefix(strings: list[str]) -> str:
 
 
 #: The start of a Rust raw string, ``r"`` or ``r#"`` and so on, possibly a
-#: byte string; the guard keeps the ``r"`` ending ``"builder"`` out.
-_RAW_OPEN_RE = re.compile(r'(?<![\w"])b?r(#*)"')
+#: byte or C string (``br"``, ``cr#"``); the guard keeps the ``r"`` ending
+#: ``"builder"`` out.
+_RAW_OPEN_RE = re.compile(r'(?<![\w"])[bc]?r(#*)"')
 
 
 def _opens_raw_string(line: str) -> bool:

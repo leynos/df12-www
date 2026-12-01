@@ -31,6 +31,7 @@ from scripts import import_wireframe_plates as plates
 from scripts import render_wireframe_posters as posters
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 #: The width each published logo asset is scaled to, by file name.
@@ -381,16 +382,21 @@ def _hunks(patch: Path) -> dict[str, list[Hunk]]:
         if match is None:
             continue
         old, new = (int(count or 1) for count in match.group(1, 2))
-        body: list[str] = []
-        while old or new:
-            text = next(lines)
-            if text.startswith("\\"):
-                continue
+        body = _hunk_body(lines, old, new)
+        files.setdefault(current, []).append(Hunk(match.group(3), body))
+    return files
+
+
+def _hunk_body(lines: cabc.Iterator[str], old: int, new: int) -> list[str]:
+    """Consume one hunk: ``old`` removed or context lines, ``new`` added or context."""
+    body: list[str] = []
+    while old or new:
+        text = next(lines)
+        if not text.startswith("\\"):
             body.append(text)
             old -= text[:1] in " -"
             new -= text[:1] in " +"
-        files.setdefault(current, []).append(Hunk(match.group(3), body))
-    return files
+    return body
 
 
 #: The pinned source binds each exported scene builder to its plates in code
@@ -413,20 +419,22 @@ def _contains_run(haystack: list[str], needle: list[str]) -> bool:
     )
 
 
+def _scene_bodies(lines: list[str]) -> cabc.Iterator[tuple[str, list[str]]]:
+    """Yield each ``NN() {`` scene in ``lines``: its plate ID and stripped body."""
+    for index, line in enumerate(lines):
+        if match := SCENE_START.match(line):
+            end = lines.index(SCENE_END, index)
+            body = [text.strip() for text in lines[index + 1 : end]]
+            yield f"{int(match.group(1)):02d}", body
+
+
 def _redrawn_instrument_scenes(hunks: list[Hunk]) -> set[str]:
     """Return the instrument scenes whose bodies are new rather than moved."""
     before = [line.strip() for hunk in hunks for line in hunk.side(" -")]
     after = [line for hunk in hunks for line in hunk.side(" +")]
-    redrawn: set[str] = set()
-    for index, line in enumerate(after):
-        match = SCENE_START.match(line)
-        if match is None:
-            continue
-        end = after.index(SCENE_END, index)
-        body = [text.strip() for text in after[index + 1 : end]]
-        if not _contains_run(before, body):
-            redrawn.add(f"{int(match.group(1)):02d}")
-    return redrawn
+    return {
+        plate for plate, body in _scene_bodies(after) if not _contains_run(before, body)
+    }
 
 
 def _builders_named(hunks: list[Hunk]) -> set[str]:

@@ -29,9 +29,9 @@ from bs4 import BeautifulSoup, Tag
 from PIL import Image
 
 from df12_pages.config import load_site_config
-from df12_pages.jinja_highlight import highlight_code
 from scripts import import_wireframe_plates
 from scripts.generate_wireframe_pygments_css import STYLESHEET, build_css
+from tests.support.wireframe_checks import panel_is_run_of, unexpected_versions
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -99,8 +99,6 @@ DAISY_COMPONENT_TOKENS = frozenset(
 #: included with {% include %}, which parses them as templates.
 JINJA_DELIMITERS = ("{{", "}}", "{%", "%}", "{#", "#}")
 
-#: An mdBook-style anchor line, in a Rust or TOML comment.
-_ANCHOR_RE = re.compile(r"^\s*(?://|#)\s*ANCHOR(?:_END)?:")
 
 pytestmark = pytest.mark.timeout(300)
 
@@ -133,51 +131,6 @@ def _configured_routes() -> dict[str, Path]:
     for slug in slugs:
         routes[f"{site.base_path}{slug}/"] = output / slug / "index.html"
     return routes
-
-
-def _code_lines(text: str) -> list[str]:
-    """Return ``text``'s lines with anchor markers dropped, each kept verbatim."""
-    return [line for line in text.split("\n") if not _ANCHOR_RE.match(line)]
-
-
-def _common_prefix(strings: list[str]) -> str:
-    """Return the longest prefix every string in ``strings`` shares."""
-    if not strings:
-        return ""
-    shortest, longest = min(strings), max(strings)
-    for index, char in enumerate(shortest):
-        if char != longest[index]:
-            return shortest[:index]
-    return shortest
-
-
-def _dedented(lines: list[str]) -> list[str]:
-    """Remove the indentation common to ``lines``' text, keeping every line.
-
-    Unlike ``textwrap.dedent``, a whitespace-only line keeps its spaces, so a
-    panel that blanked one, as the highlighter's own dedent does, no longer
-    matches a raw string that holds them.
-    """
-    indents = [line[: len(line) - len(line.lstrip())] for line in lines if line.strip()]
-    margin = _common_prefix(indents)
-    return [line.removeprefix(margin) for line in lines]
-
-
-def _panel_is_run_of(panel: str, source: str) -> bool:
-    """Say whether a panel's code is consecutive lines of a sample, verbatim.
-
-    Only what the excerpt macro and the highlighter remove is forgiven: anchor
-    lines, the indentation common to the run, and the blank lines around it.
-    Relative indentation, trailing spaces, and internal blank lines must
-    match, so a changed space inside a raw string is a difference.
-    """
-    excerpt = _dedented(_code_lines(panel.strip("\n")))
-    lines = _code_lines(source)
-    width = len(excerpt)
-    return any(excerpt) and any(
-        _dedented(lines[start : start + width]) == excerpt
-        for start in range(len(lines) - width + 1)
-    )
 
 
 def test_every_configured_route_is_published(built_site: Path) -> None:
@@ -281,7 +234,7 @@ def test_every_sample_panel_is_a_run_of_its_sample(built_site: Path) -> None:
             assert isinstance(code, Tag), f"{page}: sample panel without code"
             excerpt = code.get_text()
             assert excerpt.strip(), f"{page}: empty panel for {sample.name}"
-            assert _panel_is_run_of(excerpt, sample.read_text(encoding="utf-8")), (
+            assert panel_is_run_of(excerpt, sample.read_text(encoding="utf-8")), (
                 f"{page}: the panel for {panel['data-wf-sample']} is not a run "
                 f"of lines from that file: {excerpt.strip().splitlines()[:3]}"
             )
@@ -292,75 +245,6 @@ def test_every_sample_panel_is_a_run_of_its_sample(built_site: Path) -> None:
     assert checked >= MIN_SAMPLE_PANELS, (
         f"expected the sample panels to be checked, saw {checked}"
     )
-
-
-#: A sample with a Rust raw string, whose leading and trailing spaces are part
-#: of the value. Written with explicit newlines so no editor trims the space.
-_RAW_STRING_SAMPLE = (
-    "fn main() {\n"
-    "    // ANCHOR: body\n"
-    '    let text = r#"first \n'
-    '  second"#;\n'
-    "\n"
-    '    println!("{text}");\n'
-    "    // ANCHOR_END: body\n"
-    "}\n"
-)
-
-
-def _rendered_panel(excerpt: str) -> str:
-    """Return the text a reader sees once ``excerpt`` is highlighted."""
-    html = highlight_code(excerpt, "rust", "wf-syntax")
-    code = BeautifulSoup(str(html), "html.parser").select_one("pre")
-    assert isinstance(code, Tag)
-    return code.get_text()
-
-
-@pytest.mark.parametrize(
-    ("excerpt", "matches"),
-    [
-        pytest.param(
-            '    let text = r#"first \n  second"#;\n\n    println!("{text}");',
-            True,
-            id="unchanged",
-        ),
-        pytest.param(
-            '    let text = r#"first \n second"#;\n\n    println!("{text}");',
-            False,
-            id="raw-string-indent",
-        ),
-        pytest.param(
-            '    let text = r#"first\n  second"#;\n\n    println!("{text}");',
-            False,
-            id="raw-string-trailing-space",
-        ),
-        pytest.param(
-            '    let text = r#"first \n  second"#;\n    println!("{text}");',
-            False,
-            id="blank-line-dropped",
-        ),
-    ],
-)
-def test_a_panel_is_held_to_its_sample_verbatim(excerpt: str, matches: bool) -> None:  # noqa: FBT001 - parametrized expectation
-    """A panel matches its sample only when the run's relative layout is kept."""
-    assert _panel_is_run_of(_rendered_panel(excerpt), _RAW_STRING_SAMPLE) is matches
-
-
-@pytest.mark.parametrize(
-    ("blank", "matches"),
-    [
-        pytest.param("", True, id="empty-line"),
-        pytest.param("  ", False, id="whitespace-only-line"),
-    ],
-)
-def test_a_blanked_line_in_a_raw_string_is_a_difference(
-    blank: str,
-    matches: bool,  # noqa: FBT001 - parametrized expectation
-) -> None:
-    """The highlighter's dedent blanks a whitespace-only line, which is lossy."""
-    body = f'    let text = r#"first\n{blank}\nsecond"#;'
-    sample = f"fn main() {{\n    // ANCHOR: body\n{body}\n    // ANCHOR_END: body\n}}\n"
-    assert _panel_is_run_of(_rendered_panel(body), sample) is matches
 
 
 def test_every_anchor_a_panel_names_exists() -> None:
@@ -716,40 +600,6 @@ def test_pages_load_their_scripts(built_site: Path) -> None:
         assert (PUBLIC_SITE / "assets" / "js" / name).is_file()
 
 
-#: A 0.x release, with any prerelease identifiers (``0.4.0-alpha1``), or its
-#: tag (``v0.4.0-alpha1``); only the version is captured. The guards keep it
-#: from starting inside a longer number, from stopping short of an
-#: identifier, and from taking a sentence's closing full stop.
-_VERSION_RE = re.compile(
-    r"(?<![\w.-])v?(0\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?)(?![\w-]|\.\w)"
-)
-
-
-def _unexpected_versions(text: str, allowed: cabc.Set[str]) -> set[str]:
-    """Return each complete version ``text`` names, or tags, that ``allowed`` lacks."""
-    return set(_VERSION_RE.findall(text)) - allowed
-
-
-@pytest.mark.parametrize(
-    ("text", "unexpected"),
-    [
-        pytest.param("Add wireframe 0.4.0-alpha1.", set(), id="documented"),
-        pytest.param(
-            "Add wireframe 0.4.0-alpha2.", {"0.4.0-alpha2"}, id="other-prerelease"
-        ),
-        pytest.param("Add wireframe 0.4.0 today.", {"0.4.0"}, id="bare-release"),
-        pytest.param("Then 0.4.0-alpha1.2 ships.", {"0.4.0-alpha1.2"}, id="dotted"),
-        pytest.param("Check out v0.4.0-alpha1 first.", set(), id="documented-tag"),
-        pytest.param(
-            "Check out v0.4.0-alpha2 first.", {"0.4.0-alpha2"}, id="other-tag"
-        ),
-    ],
-)
-def test_a_version_is_compared_whole(text: str, unexpected: set[str]) -> None:
-    """A prerelease is part of the version, so another one is not allowed."""
-    assert _unexpected_versions(text, {"0.4.0-alpha1"}) == unexpected
-
-
 def test_pages_name_only_the_documented_release(built_site: Path) -> None:
     """A version on a page is the documented release or a named exception.
 
@@ -773,5 +623,5 @@ def test_pages_name_only_the_documented_release(built_site: Path) -> None:
             continue
         main = _soup(page).select_one("main")
         assert main is not None
-        found = _unexpected_versions(main.get_text(" "), allowed)
+        found = unexpected_versions(main.get_text(" "), allowed)
         assert not found, f"{page}: names {sorted(found)}"

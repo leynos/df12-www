@@ -12,17 +12,16 @@ from bs4 import BeautifulSoup, Tag
 from df12_pages.jinja_highlight import highlight_code
 from tests.support.wireframe_checks import panel_is_run_of, unexpected_versions
 
-#: A sample with a Rust raw string, whose leading and trailing spaces are part
-#: of the value. Written with explicit newlines so no editor trims the space.
+#: A sample with a Rust raw string at the margin, whose leading and trailing
+#: spaces are part of its value. Written with explicit newlines so no editor
+#: trims the space.
 _RAW_STRING_SAMPLE = (
-    "fn main() {\n"
-    "    // ANCHOR: body\n"
-    '    let text = r#"first \n'
+    "// ANCHOR: body\n"
+    'const TEXT: &str = r#"first \n'
     '  second"#;\n'
     "\n"
-    '    println!("{text}");\n'
-    "    // ANCHOR_END: body\n"
-    "}\n"
+    "const COUNT: u8 = 1;\n"
+    "// ANCHOR_END: body\n"
 )
 
 
@@ -34,26 +33,31 @@ def _rendered_panel(excerpt: str) -> str:
     return code.get_text()
 
 
+def _in_function(body: str) -> str:
+    """Return a sample that holds ``body`` as an anchored run inside a function."""
+    return f"fn main() {{\n    // ANCHOR: body\n{body}\n    // ANCHOR_END: body\n}}\n"
+
+
 @pytest.mark.parametrize(
     ("excerpt", "matches"),
     [
         pytest.param(
-            '    let text = r#"first \n  second"#;\n\n    println!("{text}");',
+            'const TEXT: &str = r#"first \n  second"#;\n\nconst COUNT: u8 = 1;',
             True,
             id="unchanged",
         ),
         pytest.param(
-            '    let text = r#"first \n second"#;\n\n    println!("{text}");',
+            'const TEXT: &str = r#"first \n second"#;\n\nconst COUNT: u8 = 1;',
             False,
             id="raw-string-indent",
         ),
         pytest.param(
-            '    let text = r#"first\n  second"#;\n\n    println!("{text}");',
+            'const TEXT: &str = r#"first\n  second"#;\n\nconst COUNT: u8 = 1;',
             False,
             id="raw-string-trailing-space",
         ),
         pytest.param(
-            '    let text = r#"first \n  second"#;\n    println!("{text}");',
+            'const TEXT: &str = r#"first \n  second"#;\nconst COUNT: u8 = 1;',
             False,
             id="blank-line-dropped",
         ),
@@ -76,27 +80,40 @@ def test_a_blanked_line_in_a_raw_string_is_a_difference(
     matches: bool,  # noqa: FBT001 - parametrized expectation
 ) -> None:
     """The highlighter's dedent blanks a whitespace-only line, which is lossy."""
-    body = f'    let text = r#"first\n{blank}\nsecond"#;'
-    sample = f"fn main() {{\n    // ANCHOR: body\n{body}\n    // ANCHOR_END: body\n}}\n"
+    body = f'const TEXT: &str = r#"first\n{blank}\nsecond"#;'
+    sample = f"// ANCHOR: body\n{body}\n// ANCHOR_END: body\n"
     assert panel_is_run_of(_rendered_panel(body), sample) is matches
 
 
 @pytest.mark.parametrize(
-    ("blank", "matches"),
+    ("body", "matches"),
     [
-        pytest.param("", True, id="empty-line"),
-        pytest.param("    ", False, id="line-of-the-margin"),
-        pytest.param("      ", False, id="line-past-the-margin"),
+        pytest.param(
+            '    let text = r#"first\n\n    second"#;', False, id="raw-string-run"
+        ),
+        pytest.param(
+            '    let text = r#"first\n    \n    second"#;',
+            False,
+            id="raw-string-with-a-line-of-the-margin",
+        ),
+        pytest.param(
+            '    let text = r#"one line"#;\n\n    let n = 1;',
+            True,
+            id="raw-string-closed-on-its-line",
+        ),
+        pytest.param(
+            '    let app = build().expect("builder");\n\n    let n = 1;',
+            True,
+            id="ordinary-code",
+        ),
     ],
 )
-def test_a_blanked_line_is_a_difference_at_any_margin(
-    blank: str,
+def test_a_margin_cannot_be_removed_from_a_raw_string(
+    body: str,
     matches: bool,  # noqa: FBT001 - parametrized expectation
 ) -> None:
-    """A whitespace-only line equal to the run's margin still keeps its spaces."""
-    body = f'    let text = r#"first\n{blank}\n    second"#;'
-    sample = f"fn main() {{\n    // ANCHOR: body\n{body}\n    // ANCHOR_END: body\n}}\n"
-    assert panel_is_run_of(_rendered_panel(body), sample) is matches
+    """Dedenting a run changes a raw string that runs on, so it never matches."""
+    assert panel_is_run_of(_rendered_panel(body), _in_function(body)) is matches
 
 
 @pytest.mark.parametrize(

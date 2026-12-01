@@ -10,7 +10,11 @@ import pytest
 from bs4 import BeautifulSoup, Tag
 
 from df12_pages.jinja_highlight import highlight_code
-from tests.support.wireframe_checks import panel_is_run_of, unexpected_versions
+from tests.support.wireframe_checks import (
+    panel_is_run_of,
+    unexpected_page_versions,
+    unexpected_versions,
+)
 
 #: A sample with a Rust raw string at the margin, whose leading and trailing
 #: spaces are part of its value. Written with explicit newlines so no editor
@@ -112,6 +116,36 @@ def test_a_blanked_line_in_a_raw_string_is_a_difference(
             True,
             id="ordinary-code",
         ),
+        pytest.param(
+            '    // Example delimiter: r#"\n    let n = 1;',
+            True,
+            id="raw-opener-in-comment",
+        ),
+        pytest.param(
+            '    let text = "first\n    second";',
+            False,
+            id="ordinary-multiline-string",
+        ),
+        pytest.param(
+            '    let text = cr"first\n    second";',
+            False,
+            id="c-raw-without-hashes",
+        ),
+        pytest.param(
+            '    let text = r"ends with a backslash\\";\n    let n = 1;',
+            True,
+            id="raw-backslash-before-closing-quote",
+        ),
+        pytest.param(
+            "    let quote = '\"';\n    let n = 1;",
+            True,
+            id="quote-character-literal",
+        ),
+        pytest.param(
+            '    /* outer /* inner */ r#" is still a comment */\n    let n = 1;',
+            True,
+            id="nested-comment-delimiter",
+        ),
     ],
 )
 def test_a_margin_cannot_be_removed_from_a_raw_string(
@@ -120,6 +154,12 @@ def test_a_margin_cannot_be_removed_from_a_raw_string(
 ) -> None:
     """Dedenting a run changes a raw string that runs on, so it never matches."""
     assert panel_is_run_of(_rendered_panel(body), _in_function(body)) is matches
+
+
+def test_a_window_inside_a_multiline_string_keeps_its_indent() -> None:
+    """A panel cannot dedent a run that begins after the string opener."""
+    sample = 'const TEXT: &str = r#"first\n    second\n    third\n"#;\n'
+    assert not panel_is_run_of(_rendered_panel("second\nthird"), sample)
 
 
 @pytest.mark.parametrize(
@@ -135,8 +175,23 @@ def test_a_margin_cannot_be_removed_from_a_raw_string(
         pytest.param(
             "Check out v0.4.0-alpha2 first.", {"0.4.0-alpha2"}, id="other-tag"
         ),
+        pytest.param("Wireframe 1.2.3 ships.", {"1.2.3"}, id="major-release"),
+        pytest.param("Wireframe v2.0.0-rc1 ships.", {"2.0.0-rc1"}, id="major-tag"),
     ],
 )
 def test_a_version_is_compared_whole(text: str, unexpected: set[str]) -> None:
     """A prerelease is part of the version, so another one is not allowed."""
     assert unexpected_versions(text, {"0.4.0-alpha1"}) == unexpected
+
+
+def test_old_release_is_allowed_only_in_its_own_context() -> None:
+    """An installation sentence cannot borrow a migration exception nearby."""
+    release = "0.4.0-alpha1"
+    mxd_release = "0.3.0"
+    assert not unexpected_page_versions("Moving from 0.3.0?", release, mxd_release)
+    assert unexpected_page_versions(
+        "Install wireframe 0.3.0. Moving from 0.3.0?", release, mxd_release
+    ) == {"0.3.0"}
+    assert not unexpected_page_versions(
+        "mxd depends on wireframe 0.3.0.", release, mxd_release
+    )

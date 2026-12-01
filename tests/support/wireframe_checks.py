@@ -1,15 +1,19 @@
 """Text checks the wireframe build tests share, kept apart so each is tested.
 
 ``panel_is_run_of`` holds a rendered code panel to the sample lines it was cut
-from, and ``unexpected_versions`` finds a release a page names that it should
-not. Both are pure, so ``tests/test_wireframe_checks.py`` tests them without a
-build.
+from. ``unexpected_versions`` finds versions outside an explicit set, and
+``unexpected_page_versions`` applies the site's prose exceptions. The
+checks are pure, so their unit tests need no site build.
 """
 
 from __future__ import annotations
 
 import re
 import typing as typ
+
+from pygments import lex
+from pygments.lexers.rust import RustLexer
+from pygments.token import String
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -34,22 +38,25 @@ def _common_prefix(strings: list[str]) -> str:
     return shortest
 
 
-#: The start of a Rust raw string, ``r"`` or ``r#"`` and so on, possibly a
-#: byte or C string (``br"``, ``cr#"``); the guard keeps the ``r"`` ending
-#: ``"builder"`` out.
-_RAW_OPEN_RE = re.compile(r'(?<![\w"])[bc]?r(#*)"')
+#: Pygments recognises Rust raw and ordinary strings, character literals, and
+#: nested comments. Its Rust lexer does not recognise C raw strings, so turn
+#: their prefix into an equal-width ordinary raw prefix before lexing.
+_C_RAW_PREFIX_RE = re.compile(r'(?<![\w"])(?:cr|br)(?=#+"|")')
 
 
-def _opens_raw_string(line: str) -> bool:
-    """Say whether ``line`` opens a raw string that it does not close."""
-    position = 0
-    while match := _RAW_OPEN_RE.search(line, position):
-        closing = '"' + match.group(1)
-        end = line.find(closing, match.end())
-        if end == -1:
-            return True
-        position = end + len(closing)
-    return False
+def _multiline_literal_lines(lines: list[str]) -> list[bool]:
+    """Mark source lines that belong to a multiline Rust string literal."""
+    source = "\n".join(lines)
+    source = _C_RAW_PREFIX_RE.sub(" r", source)
+    marked = [False] * len(lines)
+    line = 0
+    for token, value in lex(source, RustLexer(stripnl=False, ensurenl=False)):
+        newlines = value.count("\n")
+        if newlines and token in String:
+            for index in range(line, min(line + newlines + 1, len(lines))):
+                marked[index] = True
+        line += newlines
+    return marked
 
 
 def _margin(lines: list[str]) -> str:
@@ -79,36 +86,56 @@ def panel_is_run_of(panel: str, source: str) -> bool:
     Relative indentation, trailing spaces, and internal blank lines must
     match, so a changed space inside a raw string is a difference.
 
-    Removing a margin is itself a change of value for a raw string that runs
-    over several lines, since its later lines lose their leading spaces too.
-    A run that has a margin and opens such a string therefore cannot be shown
-    verbatim, and is never a match.
+    Removing a margin changes indentation inside a multiline string. The
+    check rejects that removal when the window touches a multiline literal,
+    including a string that started before the excerpt.
     """
     excerpt = _dedented(_code_lines(panel.strip("\n")))
     lines = _code_lines(source)
+    literal_lines = _multiline_literal_lines(lines)
     width = len(excerpt)
     return any(excerpt) and any(
-        _is_verbatim_window(lines[start : start + width], excerpt)
+        _is_verbatim_window(
+            lines[start : start + width],
+            excerpt,
+            has_multiline_literal=any(literal_lines[start : start + width]),
+        )
         for start in range(len(lines) - width + 1)
     )
 
 
-def _is_verbatim_window(window: list[str], excerpt: list[str]) -> bool:
+def _is_verbatim_window(
+    window: list[str], excerpt: list[str], *, has_multiline_literal: bool
+) -> bool:
     """Say whether ``excerpt`` shows ``window`` without changing a value."""
-    if _margin(window) and any(_opens_raw_string(line) for line in window):
+    if _margin(window) and has_multiline_literal:
         return False
     return _dedented(window) == excerpt
 
 
-#: A 0.x release, with any prerelease identifiers (``0.4.0-alpha1``), or its
+#: A numeric release, with any prerelease identifiers (``0.4.0-alpha1``), or its
 #: tag (``v0.4.0-alpha1``); only the version is captured. The guards keep it
 #: from starting inside a longer number, from stopping short of an
 #: identifier, and from taking a sentence's closing full stop.
 _VERSION_RE = re.compile(
-    r"(?<![\w.-])v?(0\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?)(?![\w-]|\.\w)"
+    r"(?<![\w.-])v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?)(?![\w-]|\.\w)"
 )
 
 
 def unexpected_versions(text: str, allowed: cabc.Set[str]) -> set[str]:
     """Return each complete version ``text`` names, or tags, that ``allowed`` lacks."""
     return set(_VERSION_RE.findall(text)) - allowed
+
+
+def unexpected_page_versions(text: str, release: str, mxd_release: str) -> set[str]:
+    """Check each sentence's release references in its own context."""
+    text = re.sub(r"\bRust \d+\.\d+\.\d+\b", "Rust", text)
+    found: set[str] = set()
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        contextual = {release}
+        if "mxd" in sentence.lower():
+            contextual.add(mxd_release)
+        if re.search(r"\b(?:moving|migrating) from 0\.3\.0\b", sentence, re.IGNORECASE):
+            contextual.add("0.3.0")
+        found |= unexpected_versions(sentence, contextual)
+    return found

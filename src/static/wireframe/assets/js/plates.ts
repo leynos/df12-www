@@ -319,15 +319,19 @@
     }
 
     /* Keep keyboard focus on an available control when one disappears. */
-    function restoreFocus(plate: Plate, focused: Element | null): void {
+    function restoreFocus(plate: Plate): void {
       if (plate.state.failed) {
         plate.status.tabIndex = -1;
         plate.status.focus();
         return;
       }
-      if (focused !== plate.pause) return;
-      if (mode() === "static") toggle?.focus();
-      else if (!plate.play.hidden) plate.play.focus();
+      if (mode() === "static") {
+        toggle?.focus();
+      } else if (!plate.pause.hidden) {
+        plate.pause.focus();
+      } else if (!plate.play.hidden) {
+        plate.play.focus();
+      }
     }
 
     /* Show the controls that apply and preserve focus when one withdraws. */
@@ -342,7 +346,7 @@
       const focusedButton = [plate.play, plate.still, plate.pause].find(
         (button) => button === focused,
       );
-      if (focusedButton?.hidden) restoreFocus(plate, focused);
+      if (focusedButton?.hidden) restoreFocus(plate);
     }
 
     /* A paused scene can keep its existing frame but never remount from its

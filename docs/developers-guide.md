@@ -394,6 +394,13 @@ Everything under `public/` is build output and is git-ignored in its entirety.
 Files placed there by hand are invisible to review and are lost the moment
 anyone rebuilds from a clean tree.
 
+The minified Wireframe plate runtime is checked-in third-party build output.
+`.codescene/code-health-rules.json` sets nine authored-code rule weights to
+zero for `src/static/wireframe/assets/vendor/plates/wireframe-plate.js`.
+`biome.jsonc` excludes the vendor directories, and `typos.local.toml` excludes
+that bundle from spelling checks. Use `make check-wireframe-plates` to rebuild
+the runtime from its pin and compare the checked-in files.
+
 Every published file has a source elsewhere in the repository:
 
 | Published under `public/`                 | Comes from                                                                    |
@@ -1539,21 +1546,30 @@ rests on, and the provenance of the art. Four mechanisms are specific to it.
   `data-wf-copy` attributes and no telemetry hook. Command panels draw their
   `$` prompt in CSS, so it never reaches the clipboard.
 
+The Bun tests load `presentation`, `driven`, `createPlateController` and
+`MAX_LIVE` from `plates.ts`. `MAX_LIVE` is a soft limit on renderers. The
+controller evicts only when mounting, and it keeps every visible plate mounted.
+See [the playback rules](wireframe-site.md#playback). The copy script exposes
+`createCopyController`, `stripPrompts`, `copyLabel` and `panelText` to its
+tests.
+
 `_code.jinja` is kept apart from `components.jinja` because the shared
 legal-page renderer does not load the `highlight` extension, and the layout
 imports `components.jinja` on every page, legal notices included. The text
 checks that the wireframe build tests share live in
 `tests/support/wireframe_checks.py`, so that each can be tested without a
-build. Both are pure functions:
+build. The helpers are pure functions:
 
 - `panel_is_run_of(panel, source)` holds a rendered code panel to consecutive
   lines of its sample, verbatim. Only anchor lines, the indentation common to
-  the run, and the blank lines around it are forgiven. A run that has a margin
-  and opens a multi-line raw string is refused, because removing the margin
-  would change the string's value.
+  the run, and the blank lines around it may differ. The check refuses to
+  remove common indentation from a run that touches a multiline Rust string,
+  since doing so can change its value.
 - `unexpected_versions(text, allowed)` returns each release, or `v`-tag, that
-  `text` names and `allowed` lacks. Versions are compared whole, so
-  `0.4.0-alpha1` is not accepted for `0.4.0`.
+  `text` names and `allowed` lacks. It recognizes any numeric major version and
+  compares the full version, including its prerelease suffix.
+- `unexpected_page_versions` checks prose one sentence at a time and allows
+  earlier release references in migration and mxd discussion.
 
 The wireframe suites are these. `docs/wireframe-site.md`'s Checks section lists
 what the build suite asserts in full.
@@ -1590,18 +1606,21 @@ what the build suite asserts in full.
 Browser-side scripts under `src/static/<site>/assets/js/` are TypeScript files
 that follow one shared convention: a plain immediately invoked function
 expression (IIFE) module, guarded by the same `module.exports` hook described
-below. Loading and bootstrap otherwise differ by site. Eighteen of the
-twenty-one scripts (Netsuke, Stilyagi, Episodic, Cuprum, and rstest-bdd's
-`copy-code.ts` and `storybook.ts`) are loaded with `<script defer>` and guard
-their own initialization on `document.readyState` (running immediately if the
-document has already finished loading, or waiting for `DOMContentLoaded`
-otherwise). Three scripts are the exception: Weaver's `telemetry.ts` and
-`mobile-nav.ts`, and rstest-bdd's `telemetry.ts`. Each is loaded with a plain
-`<script>` at the end of `<body>` and runs immediately and unconditionally,
-with no `readyState`/`DOMContentLoaded` gate. Where a component's behaviour has
-a pure decision worth testing in isolation — no DOM, no timers — that function
-is exported via `module.exports` at the end of the IIFE, guarded by
-`typeof module !== "undefined"` so the same file still runs unmodified as a
+below. Loading and bootstrap otherwise differ by site. Nineteen of the
+twenty-three scripts (Netsuke, Stilyagi, Episodic, Cuprum, rstest-bdd's
+`copy-code.ts` and `storybook.ts`, and Wireframe's `copy-code.ts`) are loaded
+with `<script defer>` and guard their own initialization on
+`document.readyState` (running immediately if the document has already finished
+loading, or waiting for `DOMContentLoaded` otherwise). Weaver's `telemetry.ts`
+and `mobile-nav.ts`, and rstest-bdd's `telemetry.ts`. Each is loaded with a
+plain `<script>` at the end of `<body>` and runs immediately and
+unconditionally, with no `readyState`/`DOMContentLoaded` gate. Wireframe's
+`plates.ts` runs as a plain script in the head so it can set motion mode before
+the browser paints a poster. It waits for `DOMContentLoaded` when
+`document.readyState` says the parser is still running. Where a component's
+behaviour has a pure decision worth testing in isolation — no DOM, no timers —
+that function is exported via `module.exports` at the end of the IIFE, guarded
+by `typeof module !== "undefined"` so the same file still runs unmodified as a
 plain browser script. `docs-scrollspy.ts` exports `pickActiveIndex` (which
 heading is currently being read); `config-keys.ts` exports `nextTabIndex`
 (which tab an arrow/Home/End keypress should move to). `mobile-nav.ts` has no

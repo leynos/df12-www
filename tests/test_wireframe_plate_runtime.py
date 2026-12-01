@@ -28,6 +28,7 @@ pytestmark = pytest.mark.playwright
 
 DESKTOP = 1440
 HEIGHT = 900
+SCAN_SECONDS = 3.2
 
 # The hero plate's live element, which the home page mounts on load.
 HERO = "document.querySelector('[data-wf-plate=\"27\"] wireframe-plate')"
@@ -206,3 +207,94 @@ def test_reduced_motion_ignores_the_driven_attributes(
         assert clock == start, "reduced motion advanced the clock"
     finally:
         drive("set", "media", "dark")
+
+
+@pytest.mark.timeout(300)
+def test_reduced_motion_draw_keeps_the_scan_position(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """A still frame leaves an interrupted scan ready to resume."""
+    _open_home(drive, served)
+    assert _await_hero(drive) in PLAYING, "the runtime never loaded"
+    drive("eval", ADD_UNMANAGED.format(tempo="1", extra=""))
+    assert _await_unmanaged(drive, "scanning") == "scanning"
+    drive("eval", f"{UNMANAGED}.setAttribute('paused', '')")
+    assert _await_unmanaged(drive, "paused") == "paused"
+    progress = float(_evaluate(drive, f"JSON.stringify({UNMANAGED}.scanTime)"))
+    assert 0 < progress < SCAN_SECONDS, f"the interrupted scan was at {progress:.2f}s"
+
+    drive("set", "media", "dark", "reduced-motion")
+    try:
+        assert _await_unmanaged(drive, "still") == "still"
+        still = float(_evaluate(drive, f"JSON.stringify({UNMANAGED}.scanTime)"))
+        assert still == progress, "the reduced-motion draw advanced the stored scan"
+    finally:
+        drive("set", "media", "dark")
+
+    assert _await_unmanaged(drive, "paused") == "paused"
+    drive("eval", f"{UNMANAGED}.removeAttribute('paused')")
+    drive("wait", "700")
+    resumed = float(_evaluate(drive, f"JSON.stringify({UNMANAGED}.scanTime)"))
+    assert resumed > progress, "the interrupted scan did not resume"
+
+
+@pytest.mark.timeout(300)
+def test_state_listener_keeps_only_one_animation_frame(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """A synchronous state listener cannot orphan a second RAF loop."""
+    _open_home(drive, served)
+    assert _await_hero(drive) in PLAYING, "the runtime never loaded"
+    drive(
+        "eval",
+        """(() => {
+  const plate = document.createElement('wireframe-plate');
+  plate.id = 'wf-test-plate';
+  plate.setAttribute('plate', '27');
+  plate.style.cssText = 'position:fixed;top:0;left:0;width:480px;z-index:99';
+  const originalRequest = window.requestAnimationFrame;
+  const originalCancel = window.cancelAnimationFrame;
+  const pending = new Set();
+  const probe = { peak: 0, triggered: false };
+  window.requestAnimationFrame = (callback) => {
+    const tracked = callback === plate.tick;
+    const id = originalRequest.call(window, (now) => {
+      if (tracked) pending.delete(id);
+      callback(now);
+    });
+    if (tracked) {
+      pending.add(id);
+      probe.peak = Math.max(probe.peak, pending.size);
+    }
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    pending.delete(id);
+    originalCancel.call(window, id);
+  };
+  probe.restore = () => {
+    window.requestAnimationFrame = originalRequest;
+    window.cancelAnimationFrame = originalCancel;
+    plate.remove();
+  };
+  plate.addEventListener('plate-state', (event) => {
+    if (event.detail === 'scanning' && !probe.triggered) {
+      probe.triggered = true;
+      plate.setAttribute('low-glow', '');
+    }
+  });
+  window.__wfRafProbe = probe;
+  document.body.append(plate);
+})()""",
+    )
+    try:
+        assert _await_unmanaged(drive, "scanning") == "scanning"
+        drive("wait", "500")
+        result = _evaluate(
+            drive,
+            "JSON.stringify([window.__wfRafProbe.triggered, window.__wfRafProbe.peak])",
+        )
+        assert result[0], "the state listener did not reschedule the frame"
+        assert result[1] <= 1, f"the listener left {result[1]} frames pending"
+    finally:
+        drive("eval", "window.__wfRafProbe.restore()")

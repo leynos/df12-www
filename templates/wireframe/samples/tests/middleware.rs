@@ -94,16 +94,21 @@ where
 
     // ANCHOR: upgrade
     async fn call(&self, mut req: ServiceRequest) -> Result<ServiceResponse, Infallible> {
-        if PointV2::from_bytes(req.frame()).is_err() {
-            if let Ok((v1, _)) = PointV1::from_bytes(req.frame()) {
-                let v2 = PointV2 {
-                    id: v1.id,
-                    display_name: v1.name,
-                    intensity: 0,
-                };
-                *req.frame_mut() = v2.to_bytes().expect("encode PointV2");
-            }
+        if matches!(PointV2::from_bytes(req.frame()), Ok((_, read)) if read == req.frame().len()) {
+            return self.inner.call(req).await;
         }
+        let Ok((v1, read)) = PointV1::from_bytes(req.frame()) else {
+            return Ok(ServiceResponse::new(b"invalid point".to_vec(), None));
+        };
+        if read != req.frame().len() {
+            return Ok(ServiceResponse::new(b"invalid point".to_vec(), None));
+        }
+        let v2 = PointV2 {
+            id: v1.id,
+            display_name: v1.name,
+            intensity: 0,
+        };
+        *req.frame_mut() = v2.to_bytes().expect("encode PointV2");
         self.inner.call(req).await
     }
     // ANCHOR_END: upgrade
@@ -189,6 +194,41 @@ async fn handlers_only_ever_see_version_two() {
         1,
         "teardown received the setup state"
     );
+}
+
+#[tokio::test]
+async fn current_points_pass_through_and_invalid_points_never_reach_the_handler() {
+    let codec = LengthDelimitedFrameCodec::new(1024);
+    let chunk = NonZeroUsize::new(16).expect("non-zero");
+    let valid = PointV2 {
+        id: 8,
+        display_name: "current".into(),
+        intensity: 3,
+    };
+    let valid_payload = valid.to_bytes().expect("encode current point");
+    let valid_wire = BincodeSerializer
+        .serialize(&Envelope::new(5, Some(2), valid_payload.clone()))
+        .expect("encode envelope");
+    let tallied = Arc::new(AtomicUsize::new(0));
+    let app = scope(Arc::clone(&tallied), Arc::new(AtomicUsize::new(0))).expect("configure");
+    let replies = drive_with_partial_frames(app, &codec, vec![valid_wire], chunk)
+        .await
+        .expect("the app answers");
+    let (reply, _): (Envelope, usize) = BincodeSerializer.deserialize(&replies[0]).expect("decode");
+    assert_eq!(reply.payload_bytes(), valid_payload);
+    assert_eq!(tallied.load(Ordering::Relaxed), 1);
+
+    let invalid_wire = BincodeSerializer
+        .serialize(&Envelope::new(5, Some(3), vec![0xff]))
+        .expect("encode malformed point");
+    let tallied = Arc::new(AtomicUsize::new(0));
+    let app = scope(Arc::clone(&tallied), Arc::new(AtomicUsize::new(0))).expect("configure");
+    let replies = drive_with_partial_frames(app, &codec, vec![invalid_wire], chunk)
+        .await
+        .expect("the app rejects the malformed point");
+    assert_eq!(tallied.load(Ordering::Relaxed), 0);
+    let (reply, _): (Envelope, usize) = BincodeSerializer.deserialize(&replies[0]).expect("decode");
+    assert_eq!(reply.payload_bytes(), b"invalid point");
 }
 
 // ANCHOR: before-send

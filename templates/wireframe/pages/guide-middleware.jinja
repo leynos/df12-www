@@ -32,7 +32,7 @@
 </section>
 
 <section aria-labelledby="versions"><h2 id="versions">Accept two versions</h2>
-<p>Middleware can rewrite a request before the handler sees it. This layer upgrades a legacy message format so the handler only ever sees the current one. It tries the current format first. That test only works because version 2 added a field, so a version 1 payload is too short to decode as version 2: bincode carries no type information, and two formats with the same layout decode as each other without complaint. The sample asserts the difference before relying on it.</p>
+<p>Middleware can rewrite a request before the handler sees it. This layer upgrades a legacy message format so the handler only ever sees the current one. It tries the current format first, then the legacy format, and checks that each decoder consumed the whole payload. A payload matching neither is answered with an <code>invalid point</code> error and never reaches the handler. The version test only works because version 2 added a field, so a version 1 payload is too short to decode as version 2: bincode carries no type information, and two formats with the same layout decode as each other without complaint. The sample asserts the difference before relying on it.</p>
 {{ code.code('tests/middleware.rs', 'upgrade', title='middleware.rs · upgrade on ingress') }}
 <p>In the sample, a version 1 point goes in and the echoed reply decodes as version 2. A production version of this layer would also count legacy traffic, so the old format can be retired when the count reaches zero.</p>
 </section>

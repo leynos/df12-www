@@ -21,8 +21,9 @@ import hashlib
 import re
 import tomllib
 import typing as typ
+from collections import Counter
 from pathlib import Path
-from urllib.parse import SplitResult, unquote, urlsplit
+from urllib.parse import SplitResult, unquote, urljoin, urlsplit
 
 import pytest
 from bs4 import BeautifulSoup, Tag
@@ -30,9 +31,9 @@ from PIL import Image
 
 from df12_pages.config import load_site_config
 from df12_pages.jinja_highlight import highlight_code
-from scripts import import_wireframe_plates
+from scripts import import_wireframe_plates, render_wireframe_posters
 from scripts.generate_wireframe_pygments_css import STYLESHEET, build_css
-from tests.support.wireframe_checks import panel_is_run_of, unexpected_versions
+from tests.support.wireframe_checks import panel_is_run_of, unexpected_page_versions
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -174,8 +175,19 @@ def _local_references(soup: BeautifulSoup) -> cabc.Iterator[tuple[Tag, SplitResu
 
 def _published_target(page: Path, url: SplitResult) -> Path:
     """Return the published file a local URL on *page* resolves to."""
-    target = PUBLIC / unquote(url.path).lstrip("/") if url.path else page
+    page_url = "/" + page.relative_to(PUBLIC).as_posix()
+    resolved = urlsplit(urljoin(page_url, url.geturl()))
+    target = PUBLIC / unquote(resolved.path).lstrip("/")
     return target / "index.html" if target.is_dir() else target
+
+
+def test_relative_urls_resolve_from_the_containing_page() -> None:
+    """Relative paths and fragment-only URLs keep the page's directory."""
+    page = PUBLIC_SITE / "guides" / "index.html"
+    assert _published_target(page, urlsplit("routing/index.html")) == (
+        PUBLIC_SITE / "guides" / "routing" / "index.html"
+    )
+    assert _published_target(page, urlsplit("#intro")) == page
 
 
 def test_local_links_and_fragments_resolve(built_site: Path) -> None:
@@ -183,8 +195,9 @@ def test_local_links_and_fragments_resolve(built_site: Path) -> None:
     assert built_site.is_dir()
     for page in _pages():
         soup = _soup(page)
-        ids = [tag["id"] for tag in soup.select("[id]")]
-        assert len(ids) == len(set(ids)), f"{page}: duplicate ids"
+        counts = Counter(str(tag["id"]) for tag in soup.select("[id]"))
+        repeated = sorted(value for value, count in counts.items() if count > 1)
+        assert not repeated, f"{page}: repeated IDs {repeated}"
         for tag, url in _local_references(soup):
             target = _published_target(page, url)
             assert target.is_file(), f"{page}: {tag.name} points at {target}"
@@ -248,17 +261,21 @@ def test_every_sample_panel_is_a_run_of_its_sample(built_site: Path) -> None:
     )
 
 
-def test_every_anchor_a_panel_names_exists() -> None:
-    """Each ``code.code(file, anchor)`` call names an anchor in that file."""
-    call = re.compile(r"code\.code\('([^']+)', '([^']+)'")
-    calls = [
-        match.groups()
-        for template in TEMPLATES.rglob("*.jinja")
-        for match in call.finditer(template.read_text(encoding="utf-8"))
+def test_every_anchor_a_panel_names_exists(built_site: Path) -> None:
+    """Each rendered sample panel's named anchor opens and closes in its file."""
+    assert built_site.is_dir()
+    panels = [
+        panel
+        for page in _pages()
+        for panel in _soup(page).select("[data-wf-sample][data-wf-anchor]")
     ]
-    assert calls, "no sample panels found in the templates"
-    for file, anchor in calls:
-        text = (SAMPLES / file).read_text(encoding="utf-8")
+    assert panels, "no anchored sample panels found in the rendered pages"
+    for panel in panels:
+        file = str(panel["data-wf-sample"])
+        anchor = str(panel["data-wf-anchor"])
+        sample = SAMPLES / file
+        assert sample.is_file(), f"no sample {sample}"
+        text = sample.read_text(encoding="utf-8")
         assert f"ANCHOR: {anchor}\n" in text, f"{file} has no anchor {anchor}"
         assert f"ANCHOR_END: {anchor}\n" in text, f"{file} never closes {anchor}"
 
@@ -299,7 +316,9 @@ def test_the_logo_is_the_supplied_artwork() -> None:
             assert image.mode == "RGBA", f"{name} lost its keyed alpha"
     for page in _pages():
         soup = _soup(page)
-        for brand in soup.select(".wf-brand img"):
+        brands = soup.select(".wf-brand img")
+        assert brands, f"{page}: missing brand image"
+        for brand in brands:
             src = str(brand.get("src", ""))
             assert src.startswith("/wireframe/assets/logos/lockup-"), page
         assert not soup.select('img[src$=".svg"][src*="/logos/"]'), (
@@ -357,7 +376,9 @@ def test_redrawn_plates_carry_their_rendered_stills() -> None:
     lines = (VENDOR / "PROVENANCE.txt").read_text(encoding="utf-8").splitlines()
     stills = [line.split() for line in lines if line.startswith("poster ")]
     rendered = {path.stem for path in import_wireframe_plates.OVERRIDES.glob("*.webp")}
-    assert rendered, "no rendered stills are committed"
+    assert rendered == set(render_wireframe_posters.PATCHED), (
+        f"override stills differ from redrawn plates: {sorted(rendered)}"
+    )
     assert {Path(path).stem for _, _, path in stills} == rendered
     for _, digest, path in stills:
         still = REPO_ROOT / path
@@ -479,15 +500,6 @@ def test_the_story_tells_each_work_and_says_what_ships(built_site: Path) -> None
         assert status.select_one("a[href*='/docs/rfcs/']") is not None
 
 
-def test_element_ids_are_unique_on_every_page(built_site: Path) -> None:
-    """A plate shown twice, or a scene and its diagram, never repeat an ID."""
-    assert built_site.is_dir()
-    for page in _pages():
-        ids = [str(tag["id"]) for tag in _soup(page).select("[id]")]
-        repeated = sorted({value for value in ids if ids.count(value) > 1})
-        assert not repeated, f"{page}: repeated IDs {repeated}"
-
-
 def test_the_marque_and_tagline_are_text(built_site: Path) -> None:
     """Common Signal leads the hero; the exact tagline closes the page as text."""
     assert built_site.is_dir()
@@ -513,10 +525,15 @@ def test_a_proposal_is_labelled_where_it_is_named(built_site: Path) -> None:
     checked = 0
     for page in _pages():
         for link in _soup(page).select("a[href*='/docs/rfcs/']"):
-            holder = link.find_parent(["li", "aside", "div", "figcaption", "p"])
-            while holder is not None and "Proposed" not in holder.get_text(" "):
-                holder = holder.find_parent(["li", "aside", "div", "section", "figure"])
-            assert holder is not None, f"{page}: {link['href']} is not labelled"
+            holder = link.find_parent(["li", "p", "span", "figcaption", "aside"])
+            owns_label = holder is not None and "Proposed" in holder.get_text(" ")
+            designated = any(
+                isinstance(parent, Tag)
+                and set(parent.get_attribute_list("class"))
+                & {"wf-proposal", "wf-proposal-note", "wf-horizon--proposed"}
+                for parent in link.parents
+            )
+            assert owns_label or designated, f"{page}: {link['href']} is not labelled"
             checked += 1
     assert checked >= MIN_RFC_LINKS, f"expected the RFC links checked, saw {checked}"
 
@@ -577,7 +594,7 @@ def test_images_declare_dimensions_and_alt(built_site: Path) -> None:
             assert image.get("height"), f"{page}: {image} has no height"
             assert image.has_attr("alt"), f"{page}: {image.get('src')}"
             src = str(image["src"])
-            assert (PUBLIC / src.lstrip("/")).is_file(), f"{page}: {src}"
+            assert _published_target(page, urlsplit(src)).is_file(), f"{page}: {src}"
 
 
 @pytest.mark.parametrize("slug", LEGAL_PAGES)
@@ -642,6 +659,16 @@ def test_pages_load_their_scripts(built_site: Path) -> None:
         assert (PUBLIC_SITE / "assets" / "js" / name).is_file()
 
 
+def _version_reference_blocks(main: Tag) -> cabc.Iterator[str]:
+    """Yield visible prose outside the Rust and TOML sample panels."""
+    for sample in main.select(".wf-code"):
+        sample.decompose()  # dependency versions belong to the sample crate
+    for block in main.select("p, li, dd, h1, h2, h3, figcaption"):
+        if block.find_parent(["p", "li", "dd", "figcaption"]):
+            continue
+        yield block.get_text(" ")
+
+
 def test_pages_name_only_the_documented_release(built_site: Path) -> None:
     """A version on a page is the documented release or a named exception.
 
@@ -652,18 +679,15 @@ def test_pages_name_only_the_documented_release(built_site: Path) -> None:
     """
     assert built_site.is_dir()
     template_vars = _site().template_vars
-    allowed = {
-        template_vars["wireframe_version"],
-        template_vars["mxd_wireframe_version"],
-        "0.3.0",  # the release the migration guide starts from
-        "0.1.89",  # async-trait, in the sample crate's dependencies
-        "0.3.31",  # futures, likewise
-        "0.7.16",  # tokio-util's floor, likewise
-    }
     for page in _pages():
         if page.parent.name == "roadmap":
             continue
         main = _soup(page).select_one("main")
         assert main is not None
-        found = unexpected_versions(main.get_text(" "), allowed)
-        assert not found, f"{page}: names {sorted(found)}"
+        for text in _version_reference_blocks(main):
+            found = unexpected_page_versions(
+                text,
+                template_vars["wireframe_version"],
+                template_vars["mxd_wireframe_version"],
+            )
+            assert not found, f"{page}: names {sorted(found)} in {text[:120]!r}"

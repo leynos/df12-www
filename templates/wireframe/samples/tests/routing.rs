@@ -1,6 +1,9 @@
 //! Routes, envelopes, and handlers.
 
-use std::{num::NonZeroUsize, sync::Arc};
+use std::{
+    num::NonZeroUsize,
+    sync::{Arc, Mutex},
+};
 
 use wireframe::{
     WireframeError,
@@ -82,10 +85,14 @@ impl Packet for Stroke {
 // ANCHOR: stroke-app
 type StrokeApp = WireframeApp<BincodeSerializer, (), Stroke>;
 
-fn stroke_scope() -> wireframe::Result<StrokeApp> {
-    let draw: Handler<Stroke> = Arc::new(|stroke: &Stroke| {
-        let opcode = stroke.opcode;
-        Box::pin(async move { println!("drawing opcode {opcode}") })
+fn stroke_scope(received: Arc<Mutex<Option<Stroke>>>) -> wireframe::Result<StrokeApp> {
+    let draw: Handler<Stroke> = Arc::new(move |stroke: &Stroke| {
+        *received.lock().expect("record stroke") = Some(Stroke {
+            opcode: stroke.opcode,
+            tag: stroke.tag,
+            payload: stroke.payload.clone(),
+        });
+        Box::pin(async {})
     });
     StrokeApp::new()?.route(107, draw)
 }
@@ -93,7 +100,8 @@ fn stroke_scope() -> wireframe::Result<StrokeApp> {
 
 #[tokio::test]
 async fn a_custom_envelope_changes_what_handlers_see_not_the_wire() {
-    let app = stroke_scope().expect("a stroke route");
+    let received = Arc::new(Mutex::new(None));
+    let app = stroke_scope(Arc::clone(&received)).expect("a stroke route");
     let codec = LengthDelimitedFrameCodec::new(1024);
     let request = Envelope::new(107, Some(42), b"move".to_vec());
     let wire = BincodeSerializer
@@ -104,6 +112,15 @@ async fn a_custom_envelope_changes_what_handlers_see_not_the_wire() {
     let replies = drive_with_partial_frames(app, &codec, vec![wire], one_byte)
         .await
         .expect("the app answers");
+
+    assert_eq!(
+        *received.lock().expect("read stroke"),
+        Some(Stroke {
+            opcode: 107,
+            tag: Some(42),
+            payload: b"move".to_vec(),
+        })
+    );
 
     let (reply, _): (Envelope, usize) = BincodeSerializer
         .deserialize(&replies[0])

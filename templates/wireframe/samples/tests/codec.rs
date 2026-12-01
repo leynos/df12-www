@@ -121,7 +121,8 @@ impl FrameCodec for TagCodec {
     }
 
     fn correlation_id(frame: &TaggedFrame) -> Option<u64> {
-        Some(u64::from(frame.tag))
+        let _ = frame;
+        None
     }
 
     fn max_frame_length(&self) -> usize {
@@ -174,7 +175,9 @@ fn the_encoder_keeps_to_the_frame_limit() {
         tag: 1,
         payload: Bytes::from_static(b"four"),
     };
-    encoder.encode(at_limit, &mut dst).expect("a frame at the limit");
+    encoder
+        .encode(at_limit, &mut dst)
+        .expect("a frame at the limit");
     assert_eq!(dst.len(), HEADER_LEN + 4);
 
     let over = TaggedFrame {
@@ -183,4 +186,14 @@ fn the_encoder_keeps_to_the_frame_limit() {
     };
     assert!(encoder.encode(over, &mut dst).is_err());
     assert_eq!(dst.len(), HEADER_LEN + 4, "a refused frame writes nothing");
+}
+
+#[test]
+fn the_tag_is_not_a_correlation_id() {
+    let frame = TaggedFrame {
+        tag: 42,
+        payload: Bytes::from_static(b"payload"),
+    };
+    assert_eq!(TagCodec::correlation_id(&frame), None);
+    assert_eq!(TagCodec::new(1024).wrap_payload(frame.payload).tag, 0);
 }

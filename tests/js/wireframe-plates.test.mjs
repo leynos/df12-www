@@ -415,6 +415,24 @@ describe("header motion toggle", () => {
 });
 
 describe("a change of motion preference", () => {
+  test("a focused reduced-motion control hands focus to Pause when animation becomes automatic", async () => {
+    const page = setup(["27"], { reduced: true });
+    await page.see("27");
+    page.play("27").focus();
+    page.deps.reducedMotion.set(false);
+    await settle();
+    expect(page.pause("27").hidden).toBe(false);
+    expect(document.activeElement).toBe(page.pause("27"));
+
+    page.deps.reducedMotion.set(true);
+    page.play("27").click();
+    await settle();
+    page.still("27").focus();
+    page.deps.reducedMotion.set(false);
+    expect(page.still("27").hidden).toBe(true);
+    expect(document.activeElement).toBe(page.pause("27"));
+  });
+
   test("Play after a change to reduced motion clears a local pause", async () => {
     const page = setup(["27"]);
     await page.see("27");

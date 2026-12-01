@@ -431,6 +431,12 @@
     position: static;
   }
 
+  .wf-plate--scene .wf-plate__stage {
+    position: static;
+    z-index: auto;
+    inset: auto;
+  }
+
   .wf-plate--scene .wf-plate__stage,
   .wf-plate--interlude .wf-plate__stage {
     height: auto;

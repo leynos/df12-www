@@ -1,6 +1,10 @@
 //! Fragmentation, reassembly, and memory budgets.
 
-use std::{num::NonZeroUsize, sync::Arc, time::Duration};
+use std::{
+    num::NonZeroUsize,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use wireframe::{
     app::{BudgetBytes, Envelope, Handler, MemoryBudgets, WireframeApp},
@@ -45,7 +49,10 @@ fn the_reassembler_rejoins_in_order() {
         .push(second, [2_u8; 8])
         .expect("accepted")
         .expect("the final fragment completes the message");
-    assert_eq!(whole.payload().len(), 16);
+    assert_eq!(
+        whole.payload(),
+        &[1_u8; 8].into_iter().chain([2_u8; 8]).collect::<Vec<_>>()
+    );
     // ANCHOR_END: reassembler
 }
 
@@ -79,7 +86,12 @@ fn budgets() -> MemoryBudgets {
 #[tokio::test]
 async fn handlers_receive_the_whole_message() {
     // ANCHOR: enable
-    let echo: Handler<Envelope> = Arc::new(|_: &Envelope| Box::pin(async {}));
+    let received = Arc::new(Mutex::new(Vec::new()));
+    let handler_received = Arc::clone(&received);
+    let echo: Handler<Envelope> = Arc::new(move |env: &Envelope| {
+        *handler_received.lock().expect("record request") = env.payload_bytes().to_vec();
+        Box::pin(async {})
+    });
     let app: WireframeApp = WireframeApp::new()
         .expect("builder")
         .enable_fragmentation()
@@ -93,8 +105,12 @@ async fn handlers_receive_the_whole_message() {
     let fragmenter = Fragmenter::new(NonZeroUsize::new(256).expect("non-zero"));
 
     let codec = LengthDelimitedFrameCodec::new(1024);
-    let replies = drive_with_fragments(app, &codec, &fragmenter, wire)
+    let replies = drive_with_fragments(app, &codec, &fragmenter, wire.clone())
         .await
         .expect("the app answers");
+    assert!(
+        received.lock().expect("read request").as_slice() == wire,
+        "the handler receives the exact reassembled message"
+    );
     assert!(!replies.is_empty());
 }

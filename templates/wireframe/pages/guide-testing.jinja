@@ -24,7 +24,7 @@
 </section>
 
 <section aria-labelledby="slow"><h2 id="slow">Slow readers and writers</h2>
-<p>Back-pressure only shows up when something is slow. <code>SlowIoPacing</code> sets a chunk size and a delay between chunks, and <code>SlowIoConfig</code> applies one pacing to the writer, another to the reader, and a duplex capacity small enough to fill:</p>
+<p>Slow reads and writes expose timing assumptions. <code>SlowIoPacing</code> sets a chunk size and a delay between chunks, while <code>SlowIoConfig</code> applies separate pacing to the writer and reader and sets the duplex capacity. This short exchange exercises pacing; it does not fill the 64-byte buffer or prove back-pressure:</p>
 {{ code.code('tests/testing.rs', 'slow', title='testing.rs · paced I/O under paused time') }}
 <p>The test runs with <code>#[tokio::test(start_paused = true)]</code>, so the delays advance virtual time and the test finishes at once. A small capacity and a paced reader are what make the application&rsquo;s writes wait.</p>
 </section>

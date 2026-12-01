@@ -244,39 +244,52 @@
       plate.figure.dataset.wfPlateLive = "true";
     }
 
+    /* The words a plate's status line shows. An element's own report wins;
+       a scene about to mount is loading; one waiting to scroll into view is
+       neither playing nor still yet. */
+    function statusWords(plate: Plate, shown: Presentation, wantMount: boolean): string {
+      const reported = plate.element
+        ? ELEMENT_STATUS[plate.element.dataset.state ?? ""]
+        : undefined;
+      if (reported) return reported;
+      if (wantMount) return "Loading";
+      return shown.live ? "" : shown.status;
+    }
+
+    function showControls(plate: Plate, shown: Presentation): void {
+      plate.controls.hidden = !shown.showControls;
+      plate.play.hidden = !shown.showPlay;
+      plate.still.hidden = !shown.showStill;
+    }
+
+    /* Once the runtime has loaded, mount the scene if it is still wanted
+       and set the attributes the current preferences ask for. */
+    function attach(plate: Plate): void {
+      const now = presentation(mode(), plate.state);
+      if (!now.live) return;
+      if (!plate.element && !plate.state.visible) return;
+      mount(plate);
+      const element = plate.element as HTMLElement | null;
+      if (!element) return;
+      element.toggleAttribute("allow-motion", now.allowMotion);
+      element.toggleAttribute("low-glow", deps.moreContrast.matches);
+    }
+
     /* Apply a plate's presentation: mount or unmount the scene, set its
        attributes, and show the controls that apply. */
     function render(plate: Plate): void {
       const shown = presentation(mode(), plate.state);
       const wantMount = shown.live && (plate.element !== null || plate.state.visible);
       if (!wantMount) unmount(plate);
-      plate.controls.hidden = !shown.showControls;
-      plate.play.hidden = !shown.showPlay;
-      plate.still.hidden = !shown.showStill;
-      const reported = plate.element
-        ? ELEMENT_STATUS[plate.element.dataset.state ?? ""]
-        : undefined;
-      let words = reported ?? shown.status;
-      if (!reported && wantMount) words = "Loading";
-      // A plate waiting to scroll into view is neither playing nor still yet.
-      if (!wantMount && shown.live) words = "";
+      showControls(plate, shown);
+      const words = statusWords(plate, shown, wantMount);
       plate.status.textContent = words;
       plate.figure.dataset.wfPlateState = plate.state.failed
         ? "fallback"
         : (words || "waiting").toLowerCase();
       if (!wantMount) return;
-      const url = plate.figure.dataset.wfPlateRuntime ?? "";
-      load(url).then(
-        () => {
-          const now = presentation(mode(), plate.state);
-          if (!now.live) return;
-          if (!plate.element && !plate.state.visible) return;
-          mount(plate);
-          const element = plate.element as HTMLElement | null;
-          if (!element) return;
-          element.toggleAttribute("allow-motion", now.allowMotion);
-          element.toggleAttribute("low-glow", deps.moreContrast.matches);
-        },
+      load(plate.figure.dataset.wfPlateRuntime ?? "").then(
+        () => attach(plate),
         () => {
           plate.state.failed = true;
           render(plate);
@@ -288,22 +301,29 @@
       for (const plate of plates) render(plate);
     }
 
-    /* Tie each mounted, driven plate to the scroll position. Under reduced
+    /* Tie one mounted, driven plate to the scroll position. Under reduced
        motion every driven attribute is cleared instead. */
+    function drivePlate(
+      plate: Plate,
+      element: HTMLElement,
+      spec: string,
+      viewHeight: number,
+    ): void {
+      if (mode() === "reduced") {
+        for (const name of DRIVEN_ATTRIBUTES) element.removeAttribute(name);
+        return;
+      }
+      const box = plate.figure.getBoundingClientRect();
+      const progress = (viewHeight - box.top) / (viewHeight + box.height || 1);
+      for (const [name, value] of Object.entries(driven(spec, progress))) {
+        element.setAttribute(name, value);
+      }
+    }
+
     function drive(viewHeight: number): void {
       for (const plate of plates) {
         const spec = plate.figure.dataset.wfDrive;
-        const element = plate.element;
-        if (!spec || !element) continue;
-        if (mode() === "reduced") {
-          for (const name of DRIVEN_ATTRIBUTES) element.removeAttribute(name);
-          continue;
-        }
-        const box = plate.figure.getBoundingClientRect();
-        const progress = (viewHeight - box.top) / (viewHeight + box.height || 1);
-        for (const [name, value] of Object.entries(driven(spec, progress))) {
-          element.setAttribute(name, value);
-        }
+        if (spec && plate.element) drivePlate(plate, plate.element, spec, viewHeight);
       }
     }
 

@@ -21,8 +21,9 @@ import hashlib
 import re
 import textwrap
 import tomllib
+import typing as typ
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import SplitResult, unquote, urlsplit
 
 import pytest
 from bs4 import BeautifulSoup, Tag
@@ -31,6 +32,9 @@ from PIL import Image
 from df12_pages.config import load_site_config
 from scripts import import_wireframe_plates
 from scripts.generate_wireframe_pygments_css import STYLESHEET, build_css
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = REPO_ROOT / "public"
@@ -179,6 +183,22 @@ def test_every_page_links_the_compiled_stylesheet(built_site: Path) -> None:
         assert hrefs == [STYLESHEET_HREF], f"{page}: {hrefs}"
 
 
+def _local_references(soup: BeautifulSoup) -> cabc.Iterator[tuple[Tag, SplitResult]]:
+    """Yield each tag whose href or src stays on the site, with its parsed URL."""
+    for tag in soup.select("[href], [src]"):
+        if tag.name == "use":
+            continue
+        url = urlsplit(str(tag.get("href") or tag.get("src")))
+        if not (url.scheme or url.netloc):
+            yield tag, url
+
+
+def _published_target(page: Path, url: SplitResult) -> Path:
+    """Return the published file a local URL on *page* resolves to."""
+    target = PUBLIC / unquote(url.path).lstrip("/") if url.path else page
+    return target / "index.html" if target.is_dir() else target
+
+
 def test_local_links_and_fragments_resolve(built_site: Path) -> None:
     """Every local href and src exists, and every fragment names an id."""
     assert built_site.is_dir()
@@ -186,19 +206,11 @@ def test_local_links_and_fragments_resolve(built_site: Path) -> None:
         soup = _soup(page)
         ids = [tag["id"] for tag in soup.select("[id]")]
         assert len(ids) == len(set(ids)), f"{page}: duplicate ids"
-        for tag in soup.select("[href], [src]"):
-            if tag.name == "use":
-                continue
-            url = urlsplit(str(tag.get("href") or tag.get("src")))
-            if url.scheme or url.netloc:
-                continue
-            target = PUBLIC / unquote(url.path).lstrip("/") if url.path else page
-            if target.is_dir():
-                target /= "index.html"
+        for tag, url in _local_references(soup):
+            target = _published_target(page, url)
             assert target.is_file(), f"{page}: {tag.name} points at {target}"
             if url.fragment and target.suffix == ".html":
-                destination = _soup(target)
-                assert destination.find(id=unquote(url.fragment)), (
+                assert _soup(target).find(id=unquote(url.fragment)), (
                     f"{page}: no #{url.fragment} in {target}"
                 )
 

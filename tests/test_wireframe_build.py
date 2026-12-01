@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-import textwrap
 import tomllib
 import typing as typ
 from pathlib import Path
@@ -141,9 +140,27 @@ def _code_lines(text: str) -> list[str]:
     return [line for line in text.split("\n") if not _ANCHOR_RE.match(line)]
 
 
+def _common_prefix(strings: list[str]) -> str:
+    """Return the longest prefix every string in ``strings`` shares."""
+    if not strings:
+        return ""
+    shortest, longest = min(strings), max(strings)
+    for index, char in enumerate(shortest):
+        if char != longest[index]:
+            return shortest[:index]
+    return shortest
+
+
 def _dedented(lines: list[str]) -> list[str]:
-    """Remove the indentation common to ``lines``, keeping every line."""
-    return textwrap.dedent("\n".join(lines)).split("\n")
+    """Remove the indentation common to ``lines``' text, keeping every line.
+
+    Unlike ``textwrap.dedent``, a whitespace-only line keeps its spaces, so a
+    panel that blanked one, as the highlighter's own dedent does, no longer
+    matches a raw string that holds them.
+    """
+    indents = [line[: len(line) - len(line.lstrip())] for line in lines if line.strip()]
+    margin = _common_prefix(indents)
+    return [line.removeprefix(margin) for line in lines]
 
 
 def _panel_is_run_of(panel: str, source: str) -> bool:
@@ -327,6 +344,23 @@ def _rendered_panel(excerpt: str) -> str:
 def test_a_panel_is_held_to_its_sample_verbatim(excerpt: str, matches: bool) -> None:  # noqa: FBT001 - parametrized expectation
     """A panel matches its sample only when the run's relative layout is kept."""
     assert _panel_is_run_of(_rendered_panel(excerpt), _RAW_STRING_SAMPLE) is matches
+
+
+@pytest.mark.parametrize(
+    ("blank", "matches"),
+    [
+        pytest.param("", True, id="empty-line"),
+        pytest.param("  ", False, id="whitespace-only-line"),
+    ],
+)
+def test_a_blanked_line_in_a_raw_string_is_a_difference(
+    blank: str,
+    matches: bool,  # noqa: FBT001 - parametrized expectation
+) -> None:
+    """The highlighter's dedent blanks a whitespace-only line, which is lossy."""
+    body = f'    let text = r#"first\n{blank}\nsecond"#;'
+    sample = f"fn main() {{\n    // ANCHOR: body\n{body}\n    // ANCHOR_END: body\n}}\n"
+    assert _panel_is_run_of(_rendered_panel(body), sample) is matches
 
 
 def test_every_anchor_a_panel_names_exists() -> None:

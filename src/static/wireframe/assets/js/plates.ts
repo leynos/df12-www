@@ -29,10 +29,12 @@
  * the poster's `alt` and the caption are the plate's one accessible
  * description, and the buttons stay in the light DOM beside them.
  *
- * At most `MAX_LIVE` plates keep a renderer. Mounting one more evicts the
- * least recently seen plate that is out of view, which remounts when it
- * returns; a plate in view is never evicted, so the cap cannot turn a
- * visible plate into a poster.
+ * `MAX_LIVE` is a soft cap on renderers. Eviction happens only on mounting:
+ * it releases the least recently seen plate that is out of view, which
+ * remounts when it returns, and never a plate in view, so the cap cannot
+ * turn a visible plate into a poster. With more than `MAX_LIVE` plates in
+ * view there are more renderers, and they stay until a later mount evicts
+ * them, even after their plates leave view.
  *
  * A figure may also ask to be driven by the reader's scroll, through
  * `data-wf-drive`: `approach` dollies the camera in as the plate rises

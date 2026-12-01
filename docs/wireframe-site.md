@@ -436,9 +436,11 @@ a plate may render, and never under reduced motion until Play.
 | `prefers-contrast: more` or forced colours   | Live scenes draw with low glow                                                               |
 | Print                                        | The poster and caption; no controls                                                          |
 
-At most four plates keep a renderer. Mounting one more releases the least
-recently seen plate that is out of view; a plate in view is never released, so
-the cap bounds the contexts kept by plates that have scrolled away.
+Four renderers is a soft cap. Eviction happens only when a plate mounts: it
+releases the least recently seen plate that is out of view, and never one in
+view. So more than four plates in view keep more than four renderers, and once
+that has happened the extra renderers stay until later mounts evict them, even
+after their plates leave view.
 
 A figure with `data-wf-drive` follows the reader's scroll under ordinary motion.
 `approach` dollies the camera in as the plate rises through the viewport;

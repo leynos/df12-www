@@ -12,9 +12,11 @@
  * checked in a browser; here it is an undefined element whose attributes and
  * presence are the observable result.
  *
- * Two fast-check properties close the gaps between the examples: the renderer
- * cap holds over arbitrary sequences of plates entering and leaving the
- * viewport, and `driven` stays within its documented ranges for any progress.
+ * Fast-check properties close the gaps between the examples. The soft
+ * renderer cap holds over sequences in which no more than `MAX_LIVE` plates
+ * are in view at any step; over unrestricted sequences, every plate in view
+ * keeps its renderer. `driven` stays within its documented ranges for any
+ * progress.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { createRequire } from "node:module";

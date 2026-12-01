@@ -301,7 +301,16 @@
     return shown.live ? "" : shown.status;
   }
 
-  function restoreFocus(plate: Plate, mode: Mode, toggle: HTMLButtonElement | null): void {
+  function restoreFocus(
+    plate: Plate,
+    focused: Element | null,
+    mode: Mode,
+    toggle: HTMLButtonElement | null,
+  ): void {
+    const focusedButton = [plate.play, plate.still, plate.pause].find(
+      (button) => button === focused,
+    );
+    if (!focusedButton?.hidden) return;
     if (plate.state.failed) {
       plate.status.tabIndex = -1;
       plate.status.focus();
@@ -320,11 +329,10 @@
     plate: Plate,
     shown: Presentation,
     wantMount: boolean,
-    context: { doc: Document; mode: Mode; toggle: HTMLButtonElement | null },
+    context: { focused: Element | null; mode: Mode; toggle: HTMLButtonElement | null },
   ): void {
     const words = statusWords(plate, shown, wantMount);
     plate.status.textContent = words;
-    const focused = context.doc.activeElement;
     plate.controls.hidden = !shown.showControls;
     plate.play.hidden = !shown.showPlay;
     plate.still.hidden = !shown.showStill;
@@ -334,10 +342,7 @@
     plate.figure.dataset.wfPlateState = plate.state.failed
       ? "fallback"
       : (words || "waiting").toLowerCase();
-    const focusedButton = [plate.play, plate.still, plate.pause].find(
-      (button) => button === focused,
-    );
-    if (focusedButton?.hidden) restoreFocus(plate, context.mode, context.toggle);
+    restoreFocus(plate, context.focused, context.mode, context.toggle);
   }
 
   function drivePlate(
@@ -423,7 +428,11 @@
       const shown = presentation(mode(), plate.state);
       const wantMount = canMount(plate, shown);
       if (!wantMount) unmount(plate);
-      showPresentation(plate, shown, wantMount, { doc, mode: mode(), toggle });
+      showPresentation(plate, shown, wantMount, {
+        focused: doc.activeElement,
+        mode: mode(),
+        toggle,
+      });
       if (!wantMount) return;
       load(plate.figure.dataset.wfPlateRuntime ?? "").then(
         () => attach(plate),

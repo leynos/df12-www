@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import binascii
 import contextlib
 import functools
 import http.server
@@ -29,6 +30,7 @@ import json
 import shutil
 import socketserver
 import subprocess
+import sys
 import tempfile
 import threading
 import typing as typ
@@ -62,6 +64,10 @@ EXPORT = """(async () => {
 })()"""
 
 
+class PosterRenderError(RuntimeError):
+    """A browser command or still export failed while rendering a plate."""
+
+
 class _Quiet(http.server.SimpleHTTPRequestHandler):
     """Serve files without logging each request."""
 
@@ -82,21 +88,29 @@ def _serve(root: Path) -> cabc.Iterator[int]:
             server.shutdown()
 
 
-def _browser(*argv: str) -> str:
+def _browser(
+    *argv: str,
+    tool_lookup: cabc.Callable[[str], str | None] = shutil.which,
+    runner: cabc.Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> str:
     """Run one agent-browser command in this script's session."""
-    tool = shutil.which("agent-browser")
+    tool = tool_lookup("agent-browser")
     if tool is None:
         message = "agent-browser is not on PATH"
-        raise SystemExit(message)
-    completed = subprocess.run(  # noqa: S603 - fixed argv built in this module
-        [tool, "--session", SESSION, *argv],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+        raise PosterRenderError(message)
+    try:
+        completed = runner(
+            [tool, "--session", SESSION, *argv],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as error:
+        message = f"agent-browser {argv[0]} could not run: {error}"
+        raise PosterRenderError(message) from error
     if completed.returncode != 0:
         message = f"agent-browser {argv[0]} failed: {completed.stderr.strip()}"
-        raise SystemExit(message)
+        raise PosterRenderError(message)
     return completed.stdout.strip()
 
 
@@ -104,12 +118,20 @@ def _render(port: int, plate: str) -> bytes:
     """Return the WebP still of one plate from the served build."""
     _browser("open", f"http://127.0.0.1:{port}/poster-stage.html?plate={plate}")
     raw = _browser("eval", EXPORT)
-    url = json.loads(raw) if raw.startswith('"') else raw
+    try:
+        url = json.loads(raw) if raw.startswith('"') else raw
+    except json.JSONDecodeError as error:
+        message = f"plate {plate} returned an invalid browser export"
+        raise PosterRenderError(message) from error
     prefix = "data:image/webp;base64,"
-    if not url.startswith(prefix):
+    if not isinstance(url, str) or not url.startswith(prefix):
         message = f"plate {plate} did not export a WebP still"
-        raise SystemExit(message)
-    return base64.b64decode(url.removeprefix(prefix))
+        raise PosterRenderError(message)
+    try:
+        return base64.b64decode(url.removeprefix(prefix), validate=True)
+    except binascii.Error as error:
+        message = f"plate {plate} returned invalid WebP data"
+        raise PosterRenderError(message) from error
 
 
 def main() -> None:
@@ -118,21 +140,27 @@ def main() -> None:
     parser.add_argument("source", type=Path, help="a wireframe-3js checkout")
     parser.add_argument("plates", nargs="*", default=PATCHED, help="plate IDs")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="wireframe-posters-") as name:
-        scratch = Path(name)
-        built = plates.build_sources(args.source, scratch)
-        dist = built.parent
-        (dist / "poster-stage.html").write_text(STAGE, encoding="utf-8")
-        OUTPUT.mkdir(parents=True, exist_ok=True)
-        with _serve(dist) as port:
-            _browser("set", "viewport", "1440", "1000")
-            _browser("set", "media", "dark", "reduced-motion")
-            try:
-                for plate in args.plates:
-                    (OUTPUT / f"{plate}.webp").write_bytes(_render(port, plate))
-                    print(f"rendered plate {plate}")
-            finally:
-                _browser("close")
+    try:
+        with tempfile.TemporaryDirectory(prefix="wireframe-posters-") as name:
+            scratch = Path(name)
+            built = plates.build_sources(args.source, scratch)
+            dist = built.parent
+            (dist / "poster-stage.html").write_text(STAGE, encoding="utf-8")
+            OUTPUT.mkdir(parents=True, exist_ok=True)
+            with _serve(dist) as port:
+                _browser("set", "viewport", "1440", "1000")
+                _browser("set", "media", "dark", "reduced-motion")
+                try:
+                    for plate in args.plates:
+                        (OUTPUT / f"{plate}.webp").write_bytes(_render(port, plate))
+                        print(f"rendered plate {plate}")
+                finally:
+                    _browser("close")
+    except (plates.PlateBuildError, PosterRenderError) as error:
+        if isinstance(error, plates.PlateBuildError):
+            sys.stderr.write(error.stdout)
+            sys.stderr.write(error.stderr)
+        raise SystemExit(str(error)) from error
 
 
 if __name__ == "__main__":

@@ -32,7 +32,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import typing as typ
 from pathlib import Path
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 PIN = "57be19c6183be36f5d4b811d31ea29bae3fdf251"
 REPOSITORY = "https://github.com/leynos/wireframe-3js"
@@ -48,6 +52,16 @@ OVERRIDES = PATCHES / "posters"
 DESTINATION = Path("src/static/wireframe/assets/vendor/plates")
 
 
+class PlateBuildError(RuntimeError):
+    """A required tool or source build failed before vendoring could finish."""
+
+    def __init__(self, message: str, stdout: str = "", stderr: str = "") -> None:
+        """Keep subprocess output for the command-line error report."""
+        super().__init__(message)
+        self.stdout = stdout
+        self.stderr = stderr
+
+
 def _sha256(path: Path) -> str:
     """Return the hex SHA-256 of a file's bytes."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -55,14 +69,20 @@ def _sha256(path: Path) -> str:
 
 def _run(argv: list[str], cwd: Path, stdin: bytes | None = None) -> bytes:
     """Run a fixed command, failing loudly with its output if it fails."""
-    completed = subprocess.run(  # noqa: S603 - fixed argv built in this module
-        argv, cwd=cwd, input=stdin, capture_output=True, check=False
-    )
+    try:
+        completed = subprocess.run(  # noqa: S603 - fixed argv built in this module
+            argv, cwd=cwd, input=stdin, capture_output=True, check=False
+        )
+    except OSError as error:
+        message = f"{' '.join(argv)} could not run: {error}"
+        raise PlateBuildError(message) from error
     if completed.returncode != 0:
-        sys.stderr.write(completed.stdout.decode(errors="replace"))
-        sys.stderr.write(completed.stderr.decode(errors="replace"))
         message = f"{' '.join(argv)} exited {completed.returncode}"
-        raise SystemExit(message)
+        raise PlateBuildError(
+            message,
+            completed.stdout.decode(errors="replace"),
+            completed.stderr.decode(errors="replace"),
+        )
     return completed.stdout
 
 
@@ -71,18 +91,46 @@ def _tool(name: str) -> str:
     found = shutil.which(name)
     if found is None:
         message = f"{name} is not on PATH"
-        raise SystemExit(message)
+        raise PlateBuildError(message)
     return found
 
 
-def build_sources(source: Path, scratch: Path) -> Path:
-    """Export, patch, and build the pin in ``scratch``; return the module."""
-    git, tar, make = _tool("git"), _tool("tar"), _tool("make")
-    archive = _run([git, "-C", str(source.resolve()), "archive", PIN], cwd=scratch)
-    _run([tar, "-x"], cwd=scratch, stdin=archive)
+def build_sources(
+    source: Path,
+    scratch: Path,
+    *,
+    runner: cabc.Callable[[list[str], Path, bytes | None], bytes] = _run,
+    tool_lookup: cabc.Callable[[str], str] = _tool,
+) -> Path:
+    """Export, patch, and build the pinned source in ``scratch``.
+
+    Parameters
+    ----------
+    source : Path
+        Local checkout containing the pinned commit.
+    scratch : Path
+        Disposable directory for the exported source and build output.
+    runner : Callable
+        Command runner; defaults to the subprocess-backed runner.
+    tool_lookup : Callable
+        Resolver for ``git``, ``tar``, and ``make`` executables.
+
+    Returns
+    -------
+    Path
+        Built ES module in ``scratch/dist``.
+
+    Raises
+    ------
+    PlateBuildError
+        A required tool is absent or an export, patch, or build command fails.
+    """
+    git, tar, make = (tool_lookup(name) for name in ("git", "tar", "make"))
+    archive = runner([git, "-C", str(source.resolve()), "archive", PIN], scratch, None)
+    runner([tar, "-x"], scratch, archive)
     for patch in sorted(PATCHES.resolve().glob("*.patch")):
-        _run([git, "apply", "--verbose", str(patch)], cwd=scratch)
-    _run([make, "build"], cwd=scratch)
+        runner([git, "apply", "--verbose", str(patch)], scratch, None)
+    runner([make, "build"], scratch, None)
     return scratch / "dist" / "wireframe-plate.js"
 
 
@@ -153,20 +201,32 @@ def main() -> None:
     """Build the pinned plates and vendor them, or check the vendored copy."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("source", type=Path, help="a wireframe-3js checkout")
-    parser.add_argument("--check", action="store_true", help="compare only")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help=(
+            "export and apply patches in scratch, run npm ci and build "
+            "(may use network), then compare vendored bytes"
+        ),
+    )
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="wireframe-plates-") as name:
-        scratch = Path(name)
-        files = _build(args.source, scratch)
-        record = _provenance(files)
-        if args.check:
-            drift = _differences(files, record)
-            if drift:
-                message = f"vendored plates differ from {PIN[:7]}: {drift}"
-                raise SystemExit(message)
-            print(f"vendored plates match {PIN[:7]}")
-            return
-        _write(files, record)
+    try:
+        with tempfile.TemporaryDirectory(prefix="wireframe-plates-") as name:
+            scratch = Path(name)
+            files = _build(args.source, scratch)
+            record = _provenance(files)
+            if args.check:
+                drift = _differences(files, record)
+                if drift:
+                    message = f"vendored plates differ from {PIN[:7]}: {drift}"
+                    raise SystemExit(message)
+                print(f"vendored plates match {PIN[:7]}")
+                return
+            _write(files, record)
+    except PlateBuildError as error:
+        sys.stderr.write(error.stdout)
+        sys.stderr.write(error.stderr)
+        raise SystemExit(str(error)) from error
     print(f"vendored {len(files)} files from {PIN[:7]} into {DESTINATION}")
 
 

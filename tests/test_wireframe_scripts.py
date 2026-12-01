@@ -19,9 +19,11 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import typing as typ
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -33,7 +35,6 @@ from scripts import render_wireframe_posters as posters
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
 #: The width each published logo asset is scaled to, by file name.
 LOGO_WIDTHS = {
@@ -229,6 +230,84 @@ def test_the_plate_check_names_each_differing_file(vendored: dict[str, Path]) ->
     assert "wireframe-plate.js" not in message, "an unchanged file was reported"
 
 
+def test_precomputed_plate_comparison_never_runs_a_build(
+    vendored: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The byte comparison consumes built files without invoking tools."""
+
+    def refuse_build(*_args: object) -> None:
+        """Fail if comparison tries to rebuild the source."""
+        pytest.fail("precomputed comparison invoked the build")
+
+    monkeypatch.setattr(plates, "_build", refuse_build)
+    assert plates._differences(vendored, plates._provenance(vendored)) == []
+
+
+def test_build_sources_accepts_a_runner_and_tool_lookup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The library build can expose its commands without starting processes."""
+    calls: list[tuple[list[str], bytes | None]] = []
+    patches = tmp_path / "patches"
+    patches.mkdir()
+    (patches / "one.patch").write_text("patch", encoding="utf-8")
+    monkeypatch.setattr(plates, "PATCHES", patches)
+
+    def runner(argv: list[str], _cwd: Path, stdin: bytes | None) -> bytes:
+        """Record the command and fake a pinned archive."""
+        calls.append((argv, stdin))
+        return b"archive" if "archive" in argv else b""
+
+    built = plates.build_sources(
+        tmp_path,
+        tmp_path,
+        runner=runner,
+        tool_lookup=lambda name: f"/fake/{name}",
+    )
+    assert built == tmp_path / "dist" / "wireframe-plate.js"
+    assert [args[0][0] for args in calls] == [
+        "/fake/git",
+        "/fake/tar",
+        "/fake/git",
+        "/fake/make",
+    ]
+    assert calls[1][1] == b"archive"
+
+
+def test_plate_tool_and_process_failures_are_typed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Library callers receive a build error rather than process exit."""
+    monkeypatch.setattr(plates.shutil, "which", lambda _name: None)
+    with pytest.raises(plates.PlateBuildError, match="git is not on PATH"):
+        plates._tool("git")
+    failed = subprocess.CompletedProcess(["git"], 3, b"out", b"bad")
+    monkeypatch.setattr(plates.subprocess, "run", lambda *_args, **_kwargs: failed)
+    with pytest.raises(plates.PlateBuildError, match="git exited 3") as excinfo:
+        plates._run(["git"], Path())
+    assert excinfo.value.stdout == "out"
+    assert excinfo.value.stderr == "bad"
+
+
+def test_plate_cli_reports_a_typed_build_failure(
+    vendored: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The CLI prints subprocess details and exits nonzero on build failure."""
+    assert vendored
+
+    def fail_build(_source: Path, _scratch: Path) -> dict[str, Path]:
+        """Simulate a failed process behind the build helper."""
+        message = "make build exited 2"
+        raise plates.PlateBuildError(message, "build output\n", "failed\n")
+
+    monkeypatch.setattr(plates, "_build", fail_build)
+    with pytest.raises(SystemExit, match="make build exited 2"):
+        plates.main()
+    assert capsys.readouterr().err == "build output\nfailed\n"
+
+
 #: A stand-in for agent-browser: it logs each argv and answers ``eval`` with
 #: whatever data URL the test puts in ``FAKE_AGENT_BROWSER_EXPORT``.
 FAKE_AGENT_BROWSER = """
@@ -295,12 +374,34 @@ def test_render_returns_the_webp_still_the_browser_exports(browser_log: Path) ->
     assert calls[0][3] == "http://127.0.0.1:8080/poster-stage.html?plate=10"
 
 
+def test_browser_tool_and_runner_can_be_injected() -> None:
+    """A library caller can run browser commands without ambient tool lookup."""
+    calls: list[list[str]] = []
+
+    def runner(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        """Record a browser command and supply a successful response."""
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, "ready\n", "")
+
+    assert (
+        posters._browser(
+            "close", tool_lookup=lambda _name: "/fake/browser", runner=runner
+        )
+        == "ready"
+    )
+    assert calls == [["/fake/browser", "--session", posters.SESSION, "close"]]
+    with pytest.raises(posters.PosterRenderError, match="not on PATH"):
+        posters._browser("close", tool_lookup=lambda _name: None, runner=runner)
+
+
 def test_render_refuses_a_still_that_is_not_webp(
     browser_log: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A browser that exports anything but WebP stops the run with an error."""
     monkeypatch.setenv("FAKE_AGENT_BROWSER_EXPORT", PNG_STILL)
-    with pytest.raises(SystemExit, match="plate 10 did not export a WebP still"):
+    with pytest.raises(
+        posters.PosterRenderError, match="plate 10 did not export a WebP still"
+    ):
         posters._render(8080, "10")
     assert _browser_calls(browser_log), "the fake agent-browser was never run"
 

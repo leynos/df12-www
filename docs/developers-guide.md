@@ -1508,7 +1508,10 @@ rests on, and the provenance of the art. Four mechanisms are specific to it.
   `scripts/wireframe-plates/*.patch`, builds it with the source's own
   `make build`, and vendors the self-contained module and the chosen posters
   under `src/static/wireframe/assets/vendor/plates/` with a `PROVENANCE.txt` of
-  hashes. `make check-wireframe-plates` rebuilds and compares.
+  hashes. `make check-wireframe-plates` exports the pin and applies the patches
+  in a scratch directory, then runs the upstream build there. The build uses
+  `npm ci`, which can need network access. The check compares this fresh output
+  with the vendored files and leaves them untouched.
   `templates/wireframe/data/plates.jinja` catalogues each plate's title, alt
   text, caption, and status, and the `plate` macro renders the poster, hidden
   controls, and caption. `plates.ts` sets the initial motion mode in the head

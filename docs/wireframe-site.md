@@ -10,7 +10,7 @@ taught, how the identity was applied, and how the code and art were made.
 
 ## Sources and release status
 
-Every claim describes wireframe 0.4.0-alpha1, targeted for 15 November 2026,
+Every claim describes wireframe 0.4.0-alpha1, to be tagged on 2 December 2026,
 unless the page labels it as history. The sources are, in order of authority:
 
 1. The library's source, which settles any disagreement.
@@ -31,25 +31,29 @@ rustdoc is generated from the release and cannot drift from it.
 
 ### Before the release is published
 
-The site was updated ahead of publication. On 7 November 2026, the crate was
-not on crates.io, the `v0.4.0-alpha1` tag did not exist, and the library's
-stack (PRs #869, #870, #873, and #880) was unmerged. So:
+The site was updated ahead of publication. On 1 December 2026 the crate was not
+on crates.io and the `v0.4.0-alpha1` tag did not exist. The release is cut from
+wireframe PR #873 (`v0-4-0-alpha1-docs-audit`), whose head was `8f8d7851`: main
+at `7351347` plus 66 commits. The site's copy was written first against an
+earlier candidate, `cd634074`, on a side branch the release does not contain;
+on 1 December it was audited against `8f8d7851` and that framing was removed.
+So:
 
-- The samples ran against the library's source at commit `cd634074` through a
+- The samples ran against the library's source at `8f8d7851` through a
   `[patch.crates-io]` entry in a scratch copy. No path dependency is committed,
   because the `deps` anchor renders on two pages.
 - `samples/Cargo.lock` comes from that run, so its `wireframe` entry has no
   registry source. `make wireframe-samples` fails until the crate is published.
 - `source_base` and `docs_url` point at the release, so those links 404 until
   it exists. **Do not deploy this site before the tag and crates are
-  published.**
+  published.** Merging is safe: nothing deploys on a merge to `main`.
 - `wireframe_published: false` makes pages call the date a target.
 
 At publication, in this order:
 
 1. Confirm the published crates: `wireframe` and `wireframe_testing`, both at
-   the same version, since the testing page names the latter. If the library
-   stack changed after `cd634074`, re-read the claims it touched.
+   the same version, since the testing page names the latter. If PR #873
+   changed after `8f8d7851` before it merged, re-read the claims it touched.
 2. Run `cargo update -p wireframe` in `templates/wireframe/samples/`, then
    `make wireframe-samples`.
 3. Set `wireframe_published: true`, the true release date, and
@@ -64,38 +68,43 @@ At publication, in this order:
 The site follows these, and states each plainly where it matters:
 
 - **Inbound order.** Codec decode, deserialize envelope, reassemble, assemble,
-  route. Outbound: fragment, serialize, wrap, `before_send`, encode. Earlier
-  copy had reassembly before deserialization and serializing before
-  fragmenting, which was wrong for 0.3.0 too.
+  route. Outbound, through the connection's actor: fragment, serialize, wrap,
+  `before_send`, encode. Earlier copy had reassembly before deserialization and
+  serializing before fragmenting, which was wrong for 0.3.0 too.
 - **The factory runs once per server run**, and the prepared application is
   shared by every connection.
-- **The server reads first.** Even without `with_preamble` it reads a first
-  byte under a 10-second deadline, so it never speaks first.
+- **Without a preamble, nothing is read.** A preamble that encodes to no bytes,
+  including the default `()`, decodes without reading, so the connection goes
+  straight to the application and the server may speak first. The 10-second
+  deadline applies only to a configured preamble.
 - **An error from the preamble success handler closes the connection.**
 - **`middleware::from_fn` cannot be passed to `WireframeApp::wrap`.** `wrap`
   accepts only a `Transform` whose output is a `HandlerService`.
-- **Routed handlers return nothing.** The default `HandlerService` echoes the
-  request payload, and middleware writes replies through
-  `ServiceResponse::frame_mut()`.
-- **One reply per request.** `PushQueues`, `ConnectionActor`,
-  `Response::Stream`, `Response::MultiPacket`, `SessionRegistry`, extractors,
-  and recovery policies ship and are tested, but `WireframeServer` does not
-  drive them. Of the protocol hooks, only `before_send` runs on a server
-  connection. The client's `call_streaming` works, so its sample uses a plain
-  Tokio server.
+- **Two kinds of handler.** A `route` handler returns nothing; the default
+  `HandlerService` echoes the request payload, and middleware writes replies
+  through `ServiceResponse::frame_mut()`. A `route_response` handler returns a
+  `Response`, which may stream, and middleware around it sees an empty frame.
+- **Every connection runs an actor.** Streamed and multi-packet replies, pushes
+  through `with_push_queues`, and the session registry all reach the wire, and
+  all six `WireframeProtocol` hooks run. A connection dispatches one request at
+  a time. Request bodies still never reach a handler.
 - **A custom `Packet` changes what handlers see, not the wire.** The sample
   sends and receives `Envelope` and shows the handler a `Stroke`.
-- **The read timeout is a housekeeping tick, and shutdown has no deadline.** An
-  idle connection stays open, and it holds up `drained`.
+- **The read timeout is a housekeeping tick.** An idle connection stays open
+  while the server runs. `stop()` closes connections waiting for input, but
+  shutdown waits for running handlers with no deadline.
+- **Pushes reserve room, then a rate permit.** `try_push` shares the limiter and
+  refuses with `RateLimited`; a drop without a dead-letter queue is counted in
+  `wireframe_push_drops_total`.
 - **Pool sockets open on first use.** Measured in the sample: against a port
   with nothing listening, `acquire` returns at once, and the first `call` takes
   30 seconds and fails with `pooled connection checkout timed out`, from bb8's
-  default checkout timeout. The library's documents do not yet mention this.
-- **`wireframe_connections_active` counts actors**, so it stays flat on
-  `WireframeServer`, and only an application's own `inc_codec_error` calls
-  record `wireframe_codec_errors_total`.
-- **`SessionRegistry::default()` needs a `Default` frame type**, which
-  `Envelope` is not.
+  default checkout timeout.
+- **`wireframe_connections_active` counts accepted connections**, from accept
+  until the task ends, and the server records `wireframe_codec_errors_total`
+  itself, consulting a `RecoveryPolicyHook` if one is installed.
+- **Extractors and `app_data` are gone** (ADR 0017). Shared state travels in
+  closures.
 
 Two facts the reference mockup got wrong are absent: there are no derive macros
 for protocol definition and no string routes. The mockup's illustrative Rust is
@@ -215,16 +224,16 @@ proposed). Each chapter is a `scene`: a civic plate full-bleed behind the
 words, fading into the void at its top and bottom, fog across the words' side,
 the words on a frosted panel, and, where one helps, a diagram plate projected
 beside them. Every chapter after the prologue ends with a status line saying
-what ships in the candidate, what main has since, or that the work is only
-proposed, with the proposal linked; a test holds each chapter to that.
+what ships in the release or that the work is only proposed, with the proposal
+linked; a test holds each chapter to that.
 
 The conceit stops where it would mislead. The city's queues, gauges, and
 barriers map to named wireframe types and RFC sections, and every number in the
 copy (eight high-priority frames before a low one, 100 pushes a second, 80% and
-5 ms, 16, 64, and 64 KiB, 30 seconds) was read from the candidate's source or
-the guides that cite it. The duplex chapter's claim that a routed connection
-reads a frame and handles it before reading the next is `process_stream` in
-`src/app/inbound_handler/core.rs` at `cd634074`.
+5 ms, 16, 64, and 64 KiB, 30 seconds) was read from the release's source or the
+guides that cite it. The duplex chapter's claim that a routed connection
+finishes one reply before it dispatches the next request is the release's
+users' guide ("Replies are serial") and its changelog entry for #874.
 
 ## Templates
 
@@ -239,10 +248,9 @@ reads a frame and handles it before reading the next is `process_stream` in
   and status line, with a source link where it has one. The `plate` macro
   renders the poster, the hidden controls, and the caption.
 - `components.jinja` holds the macros that need no highlighting. `_code.jinja`
-  holds the code panels, because they use the build-time `highlight` tag that
-  the shared legal-page renderer does not load.
-- `main_note` marks, at the point of use, what the library's main branch has
-  changed since the candidate; `proposal` names an RFC with its status and link.
+  holds the code panels, because they use the build-time `highlight` filter
+  that the shared legal-page renderer does not load.
+- `proposal` names an RFC at the point of use, with its status and link.
 
 ## Code panels and verification
 
@@ -266,18 +274,21 @@ It needs a Rust toolchain and the network, so it is not a commit gate, and it
 fails until the release is published; see
 [Before the release is published](#before-the-release-is-published). On
 7 November 2026 all 13 test binaries passed with Rust 1.99.1 against the
-library's source at `cd634074`, with tokio-util 0.7.20. On 19 November 2026
-they passed again, 29 tests in 13 binaries, with Rust 1.100.0, in a scratch
-copy whose `[patch.crates-io]` points `wireframe` and `wireframe_testing` at an
-export of `cd634074`; the `wireframe` lock entry was unchanged. When the
-release moves, bump the crate and `template_vars` together, rerun the samples,
-re-read each "In 0.4.0-alpha1" callout against the new release, and update the
-verification date.
+library's source at the candidate `cd634074`, with tokio-util 0.7.20. On
+1 December 2026, retargeted at the release, 30 tests in 13 binaries passed with
+Rust 1.100.1, in a scratch copy whose `[patch.crates-io]` points `wireframe` at
+the release's source at `8f8d7851`; the lockfile was unchanged. Two samples
+were rewritten for the release (`production.rs`'s shutdown and preamble tests,
+and `streaming_client.rs`'s server, now a `route_response` handler), and
+`streaming.rs` gained a server push. When the release moves, bump the crate and
+`template_vars` together, rerun the samples, re-read each "In 0.4.0-alpha1"
+callout against the new release, and update the verification date.
 
 Some samples are not rendered at all, and exist to hold a page's claim to code
-that ran: a rejected preamble closes, a silent client is disconnected, a
-trailing byte fails decoding, `before_send` sees routed replies, an open
-connection holds up the drain, and a pool opens its sockets on first use.
+that ran: a rejected preamble closes, a client that never sends its preamble is
+disconnected at the deadline, a trailing byte fails decoding, `before_send`
+sees routed replies, an idle connection survives the read timeout but not
+`stop()`, and a pool opens its sockets on first use.
 
 `SignalStyle` in `df12_pages/wireframe_highlighting.py` owns syntax colours, and
 `scripts/generate_wireframe_pygments_css.py` writes
@@ -331,15 +342,15 @@ the capacity colour, which would misstate what middleware is. Plate 07's tag
 reads `DATA-ID` and `ROUTE`; its caption says those are the artwork's labels,
 not wireframe's field names.
 
-Plate 27's labels were checked against the candidate's inbound path:
-`FrameCodec` cuts frames, the envelope carries message ID 2 and correlation ID
-7, the router selects one handler through middleware, and the reply keeps the
-correlation ID. It omits optional reassembly and assembly, and says so. Its
-reply path is violet (`#C9A2FF`, the source's civic-sphere colour), not
-capacity magenta, and is labelled. Plates 09 and 16, whose payloads travel in
-red, and Plate 11, which would imply datagram support, were at first left out;
-the local patches below made them fit to use. The old gpt-image-2 rasters drew
-the retired palette's meanings and were removed.
+Plate 27's labels were checked against the release's inbound path: `FrameCodec`
+cuts frames, the envelope carries message ID 2 and correlation ID 7, the router
+selects one handler through middleware, and the reply keeps the correlation ID.
+It omits optional reassembly and assembly, and says so. Its reply path is violet
+(`#C9A2FF`, the source's civic-sphere colour), not capacity magenta, and is
+labelled. Plates 09 and 16, whose payloads travel in red, and Plate 11, which
+would imply datagram support, were at first left out; the local patches below
+made them fit to use. The old gpt-image-2 rasters drew the retired palette's
+meanings and were removed.
 
 Rebuild the vendored copy with:
 
@@ -352,7 +363,7 @@ The first exports the pin, applies `scripts/wireframe-plates/*.patch`, runs the
 source's `make build` (Node.js 22 or later; `npm ci` against its lockfile,
 Three.js 0.182.0, esbuild 0.28.2), and writes the module, the posters, the
 licence, and `PROVENANCE.txt`; the second rebuilds and compares. Two builds
-matched byte for byte. The module is 605,889 bytes (about 166 KB gzipped),
+matched byte for byte. The module is 605,998 bytes (about 166 KB gzipped),
 because it bundles Three.js and all 33 scenes. The 25 posters total about 1.7
 MB, 17 to 177 KB each, and only the plates on a page are fetched.
 
@@ -452,35 +463,20 @@ WCAG 2.2 AA conformance for the plates.
 
 ## Release evidence
 
-The copy distinguishes four targets, and each claim names its own:
+The copy distinguishes three targets, and each claim names its own:
 
-| Target                       | Evidence                                                                                       | Used for                                                   |
-| ---------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| 0.3.0, released              | crates.io                                                                                      | mxd's dependency; the migration starting point             |
-| 0.4.0-alpha1 candidate       | Library source at `cd634074`; the samples ran against it on 7 November 2026                    | Every guide and working example                            |
-| main at `7351347`            | Read on 18 November 2026 (README, ADR 0017, roadmap, source); not compiled against the samples | `main_note` asides and the roadmap's "Since the candidate" |
-| Proposals, RFCs 0003 to 0009 | `docs/rfcs/rfc-000N-*.md` at `7351347`, each "Status: proposed"; roadmap phase 21 unticked     | Proposal labels, links, and concept-artwork captions       |
+| Target                       | Evidence                                                                                        | Used for                                             |
+| ---------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 0.3.0, released              | crates.io                                                                                       | mxd's dependency; the migration starting point       |
+| 0.4.0-alpha1                 | Library source at `8f8d7851` (wireframe PR #873); the samples ran against it on 1 December 2026 | Every guide, working example, and roadmap entry      |
+| Proposals, RFCs 0003 to 0009 | `docs/rfcs/rfc-000N-*.md` at `8f8d7851`, each "Status: proposed"; roadmap phase 21 unticked     | Proposal labels, links, and concept-artwork captions |
 
-On 18 November 2026 the `v0.4.0-alpha1` tag still did not exist, crates.io
-listed 0.3.0 as the newest release, and `cd634074` was not an ancestor of the
-library's main branch: it sits on a recovered side branch, and main's
-`Cargo.toml` still says 0.3.0. So the candidate's guides remain the site's
-evidence, labelled as unpublished, and where main has since diverged the page
-says so at the point of use:
-
-- `route_response` handlers return a `Response`, and every server connection
-  runs a `ConnectionActor`, so streamed replies reach the wire (#888).
-- ADR 0017 removes the extractor building blocks and `app_data` (#902).
-- `stop()` ends idle connections at their read boundary, so an idle peer no
-  longer holds up `drained`; `production.rs`'s shutdown sample would fail
-  against main.
-- Teardown runs once on a connection-local runtime (#886), and the
-  active-connection gauge counts accepted sockets.
-
-Push queues, `SessionRegistry`, request bodies, `on_eof`, recovery policies,
-and the codec error metric remain unwired on main. When a release is cut from
-main, retarget the samples, recheck every guide, and remove the notes that no
-longer apply.
+Until 1 December 2026 the copy described a candidate, `cd634074`, with asides
+for what main at `7351347` had changed since. The release contains `7351347`
+but not `cd634074`, so on 1 December every page was audited against `8f8d7851`,
+the asides were folded into the text or removed, and the `main_revision`,
+`main_source_base`, and `main_checked_on` variables were retired. Plate 32 was
+redrawn, because the release reserves queue room before it draws a rate permit.
 
 ## Checks
 

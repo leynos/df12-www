@@ -27,15 +27,14 @@
 {{ code.code('tests/streaming_client.rs', 'envelope', title='streaming_client.rs · an envelope with a terminator') }}
 {{ code.code('tests/streaming_client.rs', 'call', title='streaming_client.rs · reading the rows') }}
 <p>The stream checks every frame&rsquo;s correlation ID and ends with <code>ClientError::StreamCorrelationMismatch</code> on the first that does not match. It borrows the client mutably, so no other request can go out until it is drained or dropped. <code>StreamingResponseExt::typed_with</code> maps frames to domain values and can skip control frames along the way.</p>
-<p>The server in this sample is a few lines of plain Tokio, because a {{ wireframe_version }} <code>WireframeServer</code> answers each routed request with one reply. See <a href="/wireframe/guides/streaming/#scope">what the server wires up</a>.</p>
-{% call ui.main_note() %}A <code>route_response</code> handler can return a streamed reply from <code>WireframeServer</code> itself.{% endcall %}
+<p>The server in this sample is a <code>WireframeServer</code> with one <code>route_response</code> handler and a protocol that supplies the terminator. See <a href="/wireframe/guides/streaming/#response">responses that stream</a>.</p>
 </section>
 
 <section aria-labelledby="hooks"><h2 id="hooks">Hooks and tracing</h2>
 <ul>
   <li><strong>Lifecycle.</strong> <code>on_connection_setup</code> returns per-connection state after the connection, and any preamble, succeeds; <code>on_connection_teardown</code> receives it on <code>close()</code>; <code>on_error</code> sees failed sends, receives, and calls, but not failures from connecting or the preamble, because the client does not exist yet, nor errors yielded by a <code>ResponseStream</code>.</li>
   <li><strong>Per frame.</strong> <code>before_send</code> receives each serialized frame&rsquo;s bytes before they are written, and <code>after_receive</code> each raw frame before it is decoded. Several may be registered; they run in order. The sample counts frames with <code>before_send</code>. Frames from <code>send_streaming</code>, which sends a large body as many frames, bypass it.</li>
-  <li><strong>Tracing.</strong> The client emits <code>tracing</code> spans around every operation, at <code>INFO</code> for connect and close and <code>DEBUG</code> for data. <code>tracing_config</code> changes the levels and can time each operation.</li>
+  <li><strong>Tracing.</strong> The client emits <code>tracing</code> spans around connection and message operations, at <code>INFO</code> for connect and close and <code>DEBUG</code> for <code>send</code>, <code>receive</code>, <code>call</code>, and <code>call_streaming</code>; <code>send_streaming</code> and <code>receive_streaming</code> create none. <code>tracing_config</code> changes the levels and can time each operation.</li>
 </ul>
 </section>
 

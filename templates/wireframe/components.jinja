@@ -64,16 +64,9 @@
 <aside class="wf-callout wf-callout--{{ kind }}" aria-label="{{ title }}"><p class="wf-callout__kind">{{ {'note': 'Note', 'warning': 'Warning', 'fact': 'In ' ~ wireframe_version}[kind] }}</p><p class="wf-callout__title">{{ title }}</p>{{ caller() }}</aside>
 {%- endmacro %}
 
-{#- A note at the point of use on what the library's main branch has done
-    since the candidate the samples run against. The page's claim stays true
-    of the candidate; the note says where main differs. -#}
-{% macro main_note() -%}
-<aside class="wf-main-note" aria-label="On main since the candidate"><p><span class="wf-main-note__label">On main since the candidate</span> {{ caller() }} <a href="/wireframe/roadmap/#main">What main has changed</a></p></aside>
-{%- endmacro %}
-
 {#- A proposal at the point of use: what it says, its status, and its source. -#}
 {% macro proposal(number, slug, title) -%}
-<aside class="wf-proposal-note" aria-label="Proposed: RFC {{ number }}"><p class="wf-proposal__label">Proposed · RFC {{ number }}</p><p><strong>{{ title }}</strong> {{ caller() }} <a href="{{ main_source_base }}/docs/rfcs/{{ slug }}.md">Review the proposal</a></p></aside>
+<aside class="wf-proposal-note" aria-label="Proposed: RFC {{ number }}"><p class="wf-proposal__label">Proposed · RFC {{ number }}</p><p><strong>{{ title }}</strong> {{ caller() }} <a href="{{ source_base }}/docs/rfcs/{{ slug }}.md">Review the proposal</a></p></aside>
 {%- endmacro %}
 
 {#- The head of an article page. -#}

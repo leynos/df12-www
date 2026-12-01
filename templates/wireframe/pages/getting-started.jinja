@@ -20,10 +20,10 @@
 </section>
 
 <section aria-labelledby="answer"><h2 id="answer">Route and answer</h2>
-<p>A route maps a message ID to a handler. A handler is an <code>Arc</code>&rsquo;d closure that receives a reference to the envelope and returns a boxed future of <code>()</code>. It can inspect the request, log it, or hand work elsewhere, but it does not return the reply.</p>
+<p>A route maps a message ID to a handler. A handler is an <code>Arc</code>&rsquo;d closure that receives a reference to the envelope and returns a boxed future of <code>()</code>. It can inspect the request, log it, or hand work elsewhere, but it does not return the reply. A handler registered with <code>route_response</code> does; <a href="/wireframe/guides/streaming/#response">the streaming guide</a> covers it.</p>
 <p>Replies are written in middleware. Each route&rsquo;s handler is wrapped in a <code>HandlerService</code>, and the default service answers with the request&rsquo;s own payload, so an unwrapped route is an echo. A middleware layer calls the inner service, then replaces the reply&rsquo;s bytes.</p>
 {{ code.code('tests/first_server.rs', 'middleware', title='first_server.rs · the reply') }}
-<p>With the middleware in place, the application is a route and a wrap. <code>WireframeApp::new()</code> is fallible, as is each builder step, so the whole chain returns <code>wireframe::Result</code>.</p>
+<p>With the middleware in place, the application is a route and a wrap. <code>WireframeApp::new()</code> is fallible, as are <code>route</code> and <code>wrap</code>, so the whole chain returns <code>wireframe::Result</code>.</p>
 {{ code.code('tests/first_server.rs', 'app', title='first_server.rs · the application') }}
 {% call ui.callout('fact', 'middleware::from_fn does not fit WireframeApp::wrap') %}<p><code>wrap</code> accepts only a <code>Transform</code> whose output is a <code>HandlerService</code>, and <code>from_fn</code> produces a different service type. The <code>Transform</code> above is the pattern the upstream <code>ping_pong</code> example uses.</p>{% endcall %}
 </section>
@@ -34,10 +34,9 @@
 </section>
 
 <section aria-labelledby="call"><h2 id="call">Call it</h2>
-<p>The client shares the server&rsquo;s defaults: the same length-delimited framing, the same bincode serializer, the same envelope. <code>call_correlated</code> stamps a fresh correlation ID on the request, sends it, reads the reply, and fails with <code>ClientError::CorrelationMismatch</code> if the reply carries a different one.</p>
+<p>The client shares the server&rsquo;s defaults: the same length-delimited framing, the same bincode serializer, the same envelope. <code>call_correlated</code> stamps a correlation ID on a request that has none, sends it, reads the reply, and fails with <code>ClientError::CorrelationMismatch</code> if the reply carries a different one.</p>
 {{ code.code('tests/first_server.rs', 'call', title='first_server.rs · the client') }}
-<p>The server reads before it writes, so it never speaks first, and a client that connects and says nothing is disconnected after 10 seconds. Once the client has closed, the test stops the server. <code>stop</code> requests shutdown, and <code>drained</code> waits for it to finish. Shutdown waits for open connections and does not tell them to close, which is why the client goes first.</p>
-{% call ui.main_note() %}<code>stop()</code> ends idle connections at their read boundary, so <code>drained</code> no longer waits for a quiet client.{% endcall %}
+<p>Without a preamble, the connection goes straight to the application, and a quiet client stays connected until it leaves. This server only answers; one with <a href="/wireframe/guides/streaming/#push">push queues</a> can speak first. Once the client has closed, the test stops the server. <code>stop</code> requests shutdown, and <code>drained</code> waits for it to finish. Shutdown closes a connection that is waiting for input at once and lets a running handler finish, so only a handler that never returns holds up <code>drained</code>.</p>
 {{ code.code('tests/first_server.rs', 'stop', title='first_server.rs · stopping') }}
 <p>Run the program with the rest of the sample crate:</p>
 {% call code.command('Run the samples') %}cargo test --test first_server{% endcall %}

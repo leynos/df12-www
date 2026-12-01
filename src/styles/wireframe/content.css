@@ -397,41 +397,23 @@
   margin-top: 1.5rem;
 }
 
-/* A note on what main has changed since the candidate, and a proposal
-   named where it is relevant. Each says what it is in words; the rule's
-   style tells them apart without colour. */
-.wf-main-note,
+/* A proposal named where it is relevant. It says what it is in words; the
+   dashed rule marks it without colour. */
 .wf-proposal-note {
   max-width: 72ch;
   margin-top: 1rem;
   padding: 0.6rem 0 0.6rem 1rem;
   color: var(--color-ink-muted);
   font-size: 0.9375rem;
-}
-
-.wf-main-note {
-  border-left: 4px double var(--color-signal);
-}
-
-.wf-proposal-note {
   border-left: 2px dashed var(--color-notice);
 }
 
-.wf-main-note p,
 .wf-proposal-note p {
   margin: 0;
 }
 
 .wf-proposal-note p + p {
   margin-top: 0.25rem;
-}
-
-.wf-main-note__label {
-  margin-right: 0.35rem;
-  color: var(--color-signal);
-  font: 700 0.75rem / 1.45 var(--font-sans);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
 }
 
 /* A list of routes: the guide index and section landing pages. */
@@ -683,11 +665,6 @@
 
 .wf-horizon--later {
   border-left: 3px dotted var(--color-cobalt);
-}
-
-/* What main has done since the candidate: a doubled signal rule. */
-.wf-horizon--main {
-  border-left: 4px double var(--color-signal);
 }
 
 /* Proposals: the notice colour, dotted, with "Proposed" in the label. */

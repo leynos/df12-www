@@ -7,9 +7,9 @@
 {% set plate_key = '07' %}
 {% block article_body %}
 <section aria-labelledby="register"><h2 id="register">Register routes</h2>
-<p>A route is a <code>u32</code> message ID and the handler that receives messages carrying it. <code>WireframeApp::route</code> takes both and returns the builder, so routes chain. A handler&rsquo;s type is <code>Handler&lt;Envelope&gt;</code>: an <code>Arc</code> around a closure that takes <code>&amp;Envelope</code> and returns a pinned, boxed future of <code>()</code>.</p>
+<p>A route is a <code>u32</code> message ID and the handler that receives messages carrying it. <code>WireframeApp::route</code> takes both and returns the builder, so routes chain. A handler&rsquo;s type is <code>Handler&lt;Envelope&gt;</code>: an <code>Arc</code> around a closure that takes <code>&amp;Envelope</code> and returns a pinned, boxed future of <code>()</code>. <code>WireframeApp::route_response</code> registers a handler that returns its reply instead, as a <code>Response</code>; see <a href="/wireframe/guides/streaming/#response">responses that stream</a>.</p>
 {{ code.code('tests/routing.rs', 'routes', title='routing.rs · two routes') }}
-<p>Each ID has one handler. Registering an ID a second time is an error at setup, not a silent replacement, so a dispatch table can never be ambiguous:</p>
+<p>Each ID has one handler, whether registered with <code>route</code> or <code>route_response</code>. Registering an ID a second time is an error at setup, not a silent replacement, so a dispatch table can never be ambiguous:</p>
 {{ code.code('tests/routing.rs', 'duplicate', title='routing.rs · one handler per ID') }}
 </section>
 
@@ -35,13 +35,13 @@
 </section>
 
 <section aria-labelledby="correlation"><h2 id="correlation">Correlation IDs</h2>
-<p>The correlation ID ties a reply to its request. In {{ wireframe_version }} the reply is rebuilt with the request&rsquo;s message ID and passed through <code>PacketParts::inherit_correlation</code>: if middleware left the correlation ID unset, the request&rsquo;s is copied across, and if middleware set a different one, the request&rsquo;s wins and a warning is logged. When an envelope arrives without a correlation ID, a codec that carries one in its frame header supplies it instead.</p>
+<p>The correlation ID ties a reply to its request. A <code>route</code> reply is rebuilt with the request&rsquo;s message ID and passed through <code>PacketParts::inherit_correlation</code>: if middleware left the correlation ID unset, the request&rsquo;s is copied across, and if middleware set a different one, the request&rsquo;s wins and a warning is logged. A <code>route_response</code> handler keeps its own message IDs, but every frame it sends, streamed or not, takes the request&rsquo;s correlation ID on the same terms; if the request carried none, frames keep their own. When an envelope arrives without a correlation ID, a codec that carries one in its frame header supplies it instead.</p>
 <p>A <code>None</code> correlation ID means an unsolicited frame, such as a server push. Use <code>None</code> rather than <code>Some(0)</code>.</p>
 <p>On the client, <code>call_correlated</code> generates the ID and rejects a reply that does not carry it back. See <a href="/wireframe/guides/client/">the client runtime</a>.</p>
 </section>
 
 <section aria-labelledby="unrouted"><h2 id="unrouted">Unrouted and malformed traffic</h2>
-<p>The router answers only what it can route. In {{ wireframe_version }}:</p>
+<p>The router answers only what it can route:</p>
 <ul>
   <li>A message whose ID has no route is logged at warning level and dropped. The peer gets no reply.</li>
   <li>A frame that does not decode as an envelope counts as a deserialization failure. Ten failures with no message dispatched in between close the connection: the count resets only once decoding, reassembly, and assembly have all succeeded.</li>

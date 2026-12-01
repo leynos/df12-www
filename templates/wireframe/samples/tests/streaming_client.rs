@@ -1,19 +1,24 @@
-//! The client reading a multi-frame reply that ends in a terminator.
-//!
-//! wireframe's routed server sends one reply per request, so the server
-//! here is a few lines of plain Tokio that speak the same framing.
+//! A streamed reply end to end: a `route_response` handler on a
+//! `WireframeServer`, a protocol that ends the stream, and a client that
+//! reads rows until the terminator.
 
-use std::net::SocketAddr;
+use std::sync::Arc;
 
-use futures::{SinkExt, StreamExt};
-use tokio::net::TcpListener;
-use tokio_util::codec::{Framed, LengthDelimitedCodec};
+use bytes::Bytes;
+use futures::{StreamExt, stream};
 use wireframe::{
-    app::{Packet, PacketParts},
+    app::{Envelope, Packet, PacketParts, ResponseHandler, WireframeApp},
     client::WireframeClient,
+    codec::{FrameCodec, LengthDelimitedFrameCodec},
     correlation::CorrelatableFrame,
-    message::Message,
+    hooks::{ConnectionContext, WireframeProtocol},
+    response::{FrameStream, Response},
+    serializer::{BincodeSerializer, Serializer},
+    server::WireframeServer,
 };
+
+const PLOT: u32 = 1;
+const END_OF_STREAM: u32 = 0;
 
 // ANCHOR: envelope
 /// An envelope whose message ID 0 means "end of stream".
@@ -57,38 +62,46 @@ impl Packet for Row {
 }
 // ANCHOR_END: envelope
 
-/// Answer one request with three rows and a terminator, all correlated.
-async fn streaming_server() -> SocketAddr {
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let addr = listener.local_addr().expect("an address");
-    tokio::spawn(async move {
-        let (socket, _) = listener.accept().await.expect("accept");
-        let mut framed = Framed::new(socket, LengthDelimitedCodec::new());
-        let bytes = framed.next().await.expect("a request").expect("a frame");
-        let (request, _) = Row::from_bytes(&bytes).expect("decode");
-        for (id, body) in [(1, "move"), (1, "draw"), (1, "blank"), (0, "")] {
-            let row = Row {
-                id,
-                correlation_id: request.correlation_id,
-                payload: body.as_bytes().to_vec(),
-            };
-            let encoded = row.to_bytes().expect("encode");
-            framed
-                .send(bytes::Bytes::from(encoded))
-                .await
-                .expect("send");
-        }
-    });
-    addr
+// ANCHOR: protocol
+/// Ends every streamed reply with an envelope whose ID is 0.
+struct Plotter;
+
+impl WireframeProtocol for Plotter {
+    type Frame = Bytes;
+    type ProtocolError = ();
+
+    fn stream_end_frame(&self, _context: &mut ConnectionContext) -> Option<Bytes> {
+        // The terminator is written as it is, so it must be a whole codec frame.
+        let end = Envelope::new(END_OF_STREAM, None, vec![]);
+        let payload = BincodeSerializer.serialize(&end).ok()?;
+        Some(LengthDelimitedFrameCodec::new(1024).wrap_payload(Bytes::from(payload)))
+    }
 }
+// ANCHOR_END: protocol
+
+// ANCHOR: handler
+/// Answer a plot request with three rows.
+fn plot() -> ResponseHandler<Envelope> {
+    Arc::new(|_request: &Envelope| {
+        Box::pin(async {
+            let ops = ["move", "draw", "blank"]
+                .map(|op| Ok(Envelope::new(PLOT, None, op.as_bytes().to_vec())));
+            let frames: FrameStream<Envelope, ()> = stream::iter(ops).boxed();
+            Response::Stream(frames)
+        })
+    })
+}
+// ANCHOR_END: handler
 
 #[tokio::test]
-async fn the_client_reads_rows_until_the_terminator() {
-    let addr = streaming_server().await;
-    let mut client = WireframeClient::builder()
-        .connect(addr)
-        .await
-        .expect("connect");
+async fn the_client_reads_rows_until_the_terminator() -> Result<(), Box<dyn std::error::Error>> {
+    let app: WireframeApp = WireframeApp::new()?
+        .route_response(PLOT, plot())?
+        .with_protocol(Plotter);
+    let server = WireframeServer::from_app(app).bind("127.0.0.1:0".parse()?)?;
+    let addr = server.local_addr().expect("a bound address");
+    let shutdown = server.spawn().await?;
+    let mut client = WireframeClient::builder().connect(addr).await?;
 
     // ANCHOR: call
     let request = Row {
@@ -106,4 +119,8 @@ async fn the_client_reads_rows_until_the_terminator() {
     // ANCHOR_END: call
 
     assert_eq!(ops, ["move", "draw", "blank"]);
+    client.close().await;
+    shutdown.stop();
+    shutdown.drained().await?;
+    Ok(())
 }

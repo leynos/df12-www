@@ -14,8 +14,8 @@
   {'name': 'metadata_routing', 'layer': 'Routing', 'note': 'Routing from a small frame header that carries the message ID and flags.'},
   {'name': 'hotline_codec', 'layer': 'Codec', 'note': 'Hotline framing: a 20-byte header with big-endian lengths and a transaction ID. The protocol mxd speaks.'},
   {'name': 'mysql_codec', 'layer': 'Codec', 'note': 'MySQL framing: a 3-byte little-endian payload length and a 1-byte sequence number.'},
-  {'name': 'resp_codec', 'layer': 'Codec', 'note': 'A minimal parser and encoder for a subset of the Redis serialization protocol: simple strings, integers, and bulk strings.'},
-  {'name': 'async_stream', 'layer': 'Streaming', 'note': 'Builds a Response::Stream of five frames with the async-stream crate, ready for a ConnectionActor to consume.', 'walkthrough': true},
+  {'name': 'resp_codec', 'layer': 'Codec', 'note': 'A minimal parser and encoder for a subset of the Redis serialization protocol: simple strings, integers, bulk strings, and arrays. Payloads travel in bulk strings.'},
+  {'name': 'async_stream', 'layer': 'Streaming', 'note': 'Builds a Response::Stream of five frames with the async-stream crate: the shape a route_response handler returns. The example consumes it by hand.', 'walkthrough': true},
   {'name': 'multi_packet', 'layer': 'Streaming', 'note': 'Splits a transcript across frames sent through a bounded channel by two producer tasks, with back-pressure keeping them in step with the consumer.', 'walkthrough': true},
 ] %}
 {{ ui.page_head([], 'Worked examples', 'The wireframe repository ships ten runnable examples at ' ~ wireframe_tag ~ '. mxd, a complete Hotline server, is the full-size one.', '30') }}

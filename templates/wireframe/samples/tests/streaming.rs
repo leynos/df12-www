@@ -1,14 +1,23 @@
-//! Streaming responses, push queues, the connection actor, and sessions.
+//! Streaming responses, server pushes, sessions, and the connection actor.
 
+use std::{sync::Arc, time::Duration};
+
+use bytes::Bytes;
 use futures::{StreamExt, TryStreamExt, stream};
 use tokio_util::sync::CancellationToken;
 use wireframe::{
-    app::{Envelope, Packet},
+    app::{Envelope, Packet, WireframeApp},
+    client::WireframeClient,
+    codec::{FrameCodec, LengthDelimitedFrameCodec},
     connection::ConnectionActor,
     push::PushQueues,
     response::Response,
+    serializer::{BincodeSerializer, Serializer},
+    server::WireframeServer,
     session::{ConnectionId, SessionRegistry},
 };
+
+const NEWS: u32 = 7;
 
 #[derive(Debug, Clone, PartialEq)]
 struct Vertex(u32);
@@ -43,6 +52,48 @@ async fn a_multi_packet_sender_waits_for_room() {
     producer.await.expect("the producer finished");
     assert_eq!(frames.len(), 5);
     // ANCHOR_END: multi-packet
+}
+
+#[tokio::test]
+async fn a_server_pushes_to_a_silent_client() -> Result<(), Box<dyn std::error::Error>> {
+    // ANCHOR: server-push
+    let registry = Arc::new(SessionRegistry::<Bytes>::new());
+    let app: WireframeApp = WireframeApp::new()?
+        .with_push_queues(
+            PushQueues::<Bytes>::builder()
+                .high_capacity(8)
+                .low_capacity(32),
+        )
+        .with_session_registry(Arc::clone(&registry));
+    let server = WireframeServer::from_app(app).bind("127.0.0.1:0".parse()?)?;
+    let addr = server.local_addr().expect("a bound address");
+    let shutdown = server.spawn().await?;
+
+    // The client sends nothing. It waits to be told.
+    let mut client = WireframeClient::builder().connect(addr).await?;
+    while registry.active_ids().is_empty() {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+
+    // A push is a codec frame, so serialize the envelope and wrap it.
+    let news = Envelope::new(NEWS, None, b"plot ready".to_vec());
+    let payload = Bytes::from(
+        BincodeSerializer
+            .serialize(&news)
+            .expect("an envelope encodes"),
+    );
+    let frame = LengthDelimitedFrameCodec::new(1024).wrap_payload(payload);
+    for (_id, handle) in registry.active_handles() {
+        handle.push_low_priority(frame.clone()).await?;
+    }
+
+    let received: Envelope = client.receive_envelope().await?;
+    assert_eq!(received.payload_bytes(), b"plot ready");
+    // ANCHOR_END: server-push
+    client.close().await;
+    shutdown.stop();
+    shutdown.drained().await?;
+    Ok(())
 }
 
 #[tokio::test]
@@ -87,7 +138,7 @@ async fn the_registry_holds_handles_weakly() {
     // ANCHOR: registry
     let registry: SessionRegistry<u8> = SessionRegistry::default();
     let id = ConnectionId::new(42);
-    registry.insert(id, &handle);
+    assert!(registry.insert(id, &handle), "the identifier was free");
     assert!(registry.get(&id).is_some());
 
     drop((queues, handle));

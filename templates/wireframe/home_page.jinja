@@ -9,7 +9,7 @@
     journey section. -#}
 {% set stations = [
   {'id': 'input', 'name': 'Input', 'line': 'Bytes off the socket',
-   'detail': 'A Tokio TCP stream. The server reads first, under a 10-second deadline by default: a preamble if it expects one, otherwise the first byte.'},
+   'detail': 'A Tokio TCP stream. A server that expects a preamble reads it first, under a 10-second deadline by default; without one, the connection goes straight to the application.'},
   {'id': 'framing', 'name': 'Framing', 'line': 'Cut at the length prefix',
    'detail': 'A FrameCodec decodes frames. The default reads a 4-byte big-endian length prefix and refuses frames over 1,024 bytes.'},
   {'id': 'envelope', 'name': 'Envelope', 'line': 'Read the envelope',
@@ -21,9 +21,9 @@
   {'id': 'modulation', 'name': 'Modulation', 'line': 'Wrap the handler',
    'detail': 'The route’s middleware wraps its handler, so it sees the request on the way in and the reply on the way out.'},
   {'id': 'dwell', 'name': 'Dwell', 'line': 'Handle the message',
-   'detail': 'The handler runs with the envelope it was sent. It returns nothing; the default reply echoes the payload.'},
+   'detail': 'The handler runs with the envelope it was sent. A route handler returns nothing, and the default reply echoes the payload; a route_response handler returns the reply itself.'},
   {'id': 'retrace', 'name': 'Retrace', 'line': 'Serialize, frame, send',
-   'detail': 'The reply keeps the request’s correlation ID and leaves through optional fragmentation, the serializer, the codec’s wrapper, the before_send hook, and the encoder.'},
+   'detail': 'Every reply, streamed or not, keeps the request’s correlation ID and leaves through the connection’s actor: optional fragmentation, the serializer, the codec’s wrapper, the before_send hook, and the encoder.'},
 ] %}
 {% set capabilities = [
   {'icon': 'route', 'name': 'Routing', 'line': 'By message ID, one handler each', 'href': '/wireframe/guides/routing/'},
@@ -77,7 +77,7 @@
         {{ ui.plate('28') }}
       </li>
     </ol>
-    <p class="wf-steps__proof">Both panels are cut from <a href="/wireframe/getting-started/">the getting-started program</a>, compiled and run against {{ samples_verified_against }} on {{ samples_verified_on }}. A routed handler returns nothing; the program&rsquo;s middleware writes the <code>Pong</code>.</p>
+    <p class="wf-steps__proof">Both panels are cut from <a href="/wireframe/getting-started/">the getting-started program</a>, compiled and run against {{ samples_verified_against }} on {{ samples_verified_on }}. A <code>route</code> handler returns nothing; the program&rsquo;s middleware writes the <code>Pong</code>.</p>
   </div>
 </section>
 
@@ -113,7 +113,7 @@
         <ul class="wf-bento__list">
           <li><strong>Hotline</strong><span>20-byte header, big-endian lengths, a transaction ID</span></li>
           <li><strong>MySQL</strong><span>3-byte little-endian length, 1-byte sequence number</span></li>
-          <li><strong>RESP</strong><span>Typed lines: simple strings, integers, bulk strings</span></li>
+          <li><strong>RESP</strong><span>Simple strings, integers, bulk strings, and arrays</span></li>
         </ul>
         <div class="wf-frame-diagram" aria-hidden="true"><span class="wf-frame-diagram__len">00 00 00 0c</span><span class="wf-frame-diagram__body">12 payload bytes &hellip;</span></div>
         <p class="wf-bento__caption">The default frame: a 4-byte big-endian length, then the payload. The three codecs above ship as worked examples.</p>
@@ -125,8 +125,8 @@
       </a>
       <a class="wf-bento__cell wf-bento__cell--raised" href="/wireframe/guides/streaming/">
         <span class="wf-bento__icon">{{ ui.icon('pulses') }}</span>
-        <h3>Push and streams, as parts</h3>
-        <p>Priority push queues, a fair connection actor, and multi-frame responses. Tested, and not driven by <code>WireframeServer</code> in this alpha; main has since wired streaming responses.</p>
+        <h3>Push and streams, wired</h3>
+        <p>Priority push queues, a session registry, and streamed or multi-packet replies, driven by the connection actor every <code>WireframeServer</code> connection owns.</p>
       </a>
       <a class="wf-bento__cell" href="/wireframe/guides/client/">
         <span class="wf-bento__icon">{{ ui.icon('outbound') }}</span>
@@ -146,7 +146,7 @@
           <p>Fragmentation, message assembly, and per-connection memory budgets that count fragment and assembly bytes together, slow reads at 80%, and close the connection past the cap.</p>
           <div class="wf-proposal">
             <p class="wf-proposal__label">Proposed · RFC 0007</p>
-            <p><strong>Capacity is part of the design.</strong> A message leaving a queue has not necessarily left memory. The proposed budget contract accounts for retained data and admitted work by scope. <a href="{{ main_source_base }}/docs/rfcs/rfc-0007-budgets-scheduling-and-assembly.md">Review the proposal</a></p>
+            <p><strong>Capacity is part of the design.</strong> A message leaving a queue has not necessarily left memory. The proposed budget contract accounts for retained data and admitted work by scope. <a href="{{ source_base }}/docs/rfcs/rfc-0007-budgets-scheduling-and-assembly.md">Review the proposal</a></p>
           </div>
         </div>
       </div>

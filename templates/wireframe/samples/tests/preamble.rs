@@ -1,6 +1,6 @@
 //! A connection preamble, validated before any frame is read.
 
-use std::{net::SocketAddr, time::Duration};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use futures::FutureExt;
 use tokio::{
@@ -8,7 +8,11 @@ use tokio::{
     net::TcpStream,
     sync::oneshot,
 };
-use wireframe::{app::WireframeApp, client::WireframeClient, server::WireframeServer};
+use wireframe::{
+    app::{Envelope, Handler, WireframeApp},
+    client::WireframeClient,
+    server::WireframeServer,
+};
 
 // ANCHOR: hello
 #[derive(bincode::Encode, bincode::BorrowDecode, Debug, Clone, PartialEq)]
@@ -25,7 +29,10 @@ async fn serve() -> std::io::Result<(SocketAddr, oneshot::Receiver<Hello>)> {
     let seen_tx = std::sync::Mutex::new(Some(seen_tx));
 
     // ANCHOR: server
-    let server = WireframeServer::new(|| -> WireframeApp { WireframeApp::default() })
+    let server = WireframeServer::new(|| -> WireframeApp {
+        let echo: Handler<Envelope> = Arc::new(|_: &Envelope| Box::pin(async {}));
+        WireframeApp::default().route(1, echo).expect("route 1")
+    })
         .with_preamble::<Hello>()
         .preamble_timeout(Duration::from_secs(2))
         .on_preamble_decode_success(move |hello: &Hello, stream| {
@@ -57,15 +64,38 @@ async fn the_server_reads_the_preamble_first() {
     let (addr, seen) = serve().await.expect("server starts");
 
     // ANCHOR: client
-    let client = WireframeClient::builder()
+    let mut client = WireframeClient::builder()
         .with_preamble(Hello {
             magic: MAGIC,
             version: 3,
+        })
+        .on_preamble_success(|_hello, stream| {
+            async move {
+                // The server answers with one byte before any frame.
+                let mut answer = [0; 1];
+                stream.read_exact(&mut answer).await?;
+                if answer != [1] {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::ConnectionRefused,
+                        "the server refused the preamble",
+                    ));
+                }
+                // Nothing was read past the answer, so nothing to replay.
+                Ok(Vec::new())
+            }
+            .boxed()
         })
         .connect(addr)
         .await
         .expect("connect");
     // ANCHOR_END: client
+
+    // Framing starts cleanly after the answer: a request comes back whole.
+    let reply: Envelope = client
+        .call_correlated(Envelope::new(1, None, b"ping".to_vec()))
+        .await
+        .expect("a framed round trip");
+    assert_eq!(reply.payload_bytes(), b"ping");
 
     let hello = seen.await.expect("the server saw a preamble");
     assert_eq!(

@@ -11,10 +11,15 @@
  * `<wireframe-plate>` element is the vendored runtime's business and is
  * checked in a browser; here it is an undefined element whose attributes and
  * presence are the observable result.
+ *
+ * Two fast-check properties close the gaps between the examples: the renderer
+ * cap holds over arbitrary sequences of plates entering and leaving the
+ * viewport, and `driven` stays within its documented ranges for any progress.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import fc from "fast-check";
 
 const require = createRequire(import.meta.url);
 const SCRIPT = join("public", "wireframe", "assets", "js", "plates.js");
@@ -100,6 +105,37 @@ afterEach(() => {
 });
 
 const base = { optIn: false, visible: true, failed: false };
+
+/* More plates than the cap, so the cap has to choose. */
+const CAP_IDS = ["06", "09", "15", "21", "26", "27", "29"];
+
+/* A sequence of plates entering (`true`) or leaving (`false`) the viewport. */
+const viewEventsArb = fc.array(fc.tuple(fc.constantFrom(...CAP_IDS), fc.boolean()), {
+  maxLength: 16,
+});
+
+/* How many `<wireframe-plate>` renderers the page holds. */
+function mountedCount() {
+  return document.querySelectorAll("wireframe-plate").length;
+}
+
+/* Scroll progress, in and far out of the viewport. `driven` clamps, so the
+   infinities are in range of its contract; NaN is not, as no box yields it. */
+const progressArb = fc.double({ noNaN: true });
+
+/* A drive spec of known words and one the script does not know. */
+const specArb = fc
+  .array(fc.constantFrom("approach", "hold", "strain", "sparkle"), { minLength: 1, maxLength: 4 })
+  .map((words) => words.join(" "));
+
+/* Each attribute `driven` sets, the word that asks for it, and its range:
+   approach eases from 0 to 1, hold slows the tempo to no less than 0.06, and
+   strain bends the glass by no more than 0.7. */
+const DRIVEN_RANGES = {
+  approach: { word: "approach", min: 0, max: 1 },
+  tempo: { word: "hold", min: 0.06, max: 1 },
+  warp: { word: "strain", min: 0, max: 0.7 },
+};
 
 describe("presentation", () => {
   test("ordinary motion plays with no controls at all", () => {
@@ -188,6 +224,17 @@ describe("ordinary motion", () => {
     await page.see("27");
     expect(page.live("27").hasAttribute("low-glow")).toBe(true);
   });
+
+  test("a change of contrast preference re-sets the glow on live plates", async () => {
+    const page = setup(["27", "29"]);
+    await page.see("27");
+    await page.see("29");
+    expect(page.live("27").hasAttribute("low-glow")).toBe(false);
+    page.deps.moreContrast.set(true);
+    for (const id of ["27", "29"]) expect(page.live(id).hasAttribute("low-glow")).toBe(true);
+    page.deps.moreContrast.set(false);
+    for (const id of ["27", "29"]) expect(page.live(id).hasAttribute("low-glow")).toBe(false);
+  });
 });
 
 describe("reduced motion", () => {
@@ -263,6 +310,32 @@ describe("fallback", () => {
     expect(page.fig("27").dataset.wfPlateState).toBe("fallback");
   });
 
+  test("a failure that withdraws the focused Show still moves focus to the reason", async () => {
+    const page = setup(["27"], { reduced: true, load: () => Promise.reject(new Error("offline")) });
+    await page.see("27");
+    page.play("27").click();
+    expect(document.activeElement).toBe(page.still("27"));
+    await settle();
+    await settle();
+    expect(page.still("27").hidden).toBe(true);
+    const status = page.fig("27").querySelector("[data-wf-plate-status]");
+    expect(document.activeElement).toBe(status);
+    expect(status.getAttribute("tabindex")).toBe("-1");
+  });
+
+  test("a failure leaves focus alone when it is not on a withdrawn control", async () => {
+    const outside = document.createElement("button");
+    const page = setup(["27"], { reduced: true, load: () => Promise.reject(new Error("offline")) });
+    document.body.append(outside);
+    await page.see("27");
+    page.play("27").click();
+    outside.focus();
+    await settle();
+    await settle();
+    expect(page.still("27").hidden).toBe(true);
+    expect(document.activeElement).toBe(outside);
+  });
+
   test("a runtime that cannot load marks every plate on the page", async () => {
     const page = setup(["27", "29"], { load: () => Promise.reject(new Error("offline")) });
     await settle();
@@ -307,6 +380,41 @@ describe("the renderer cap", () => {
     for (const id of ids) await page.see(id);
     for (const id of ids) expect(page.live(id)).not.toBeNull();
   });
+
+  test(`holds at most ${MAX_LIVE} renderers while no more than ${MAX_LIVE} plates are in view`, async () => {
+    await fc.assert(
+      fc.asyncProperty(viewEventsArb, async (events) => {
+        const page = setup(CAP_IDS);
+        const inView = new Set();
+        for (const [id, visible] of events) {
+          // Skip a step that would put more plates in view than the cap.
+          if (visible && !inView.has(id) && inView.size === MAX_LIVE) continue;
+          await page.see(id, visible);
+          if (visible) inView.add(id);
+          else inView.delete(id);
+          expect(mountedCount()).toBeLessThanOrEqual(MAX_LIVE);
+          for (const shown of inView) expect(page.live(shown)).not.toBeNull();
+        }
+      }),
+      { numRuns: 40 },
+    );
+  }, 30_000);
+
+  test("keeps every plate in view live, however many there are", async () => {
+    await fc.assert(
+      fc.asyncProperty(viewEventsArb, async (events) => {
+        const page = setup(CAP_IDS);
+        const inView = new Set();
+        for (const [id, visible] of events) {
+          await page.see(id, visible);
+          if (visible) inView.add(id);
+          else inView.delete(id);
+          for (const shown of inView) expect(page.live(shown)).not.toBeNull();
+        }
+      }),
+      { numRuns: 40 },
+    );
+  }, 30_000);
 });
 
 describe("driven", () => {
@@ -335,6 +443,45 @@ describe("driven", () => {
   test("progress outside the viewport is clamped", () => {
     expect(driven("approach hold", -3)).toEqual(driven("approach hold", 0));
     expect(driven("approach hold", 7)).toEqual(driven("approach hold", 1));
+  });
+
+  test("every output stays within its range for any progress", () => {
+    fc.assert(
+      fc.property(specArb, progressArb, (spec, progress) => {
+        const out = driven(spec, progress);
+        const words = spec.split(" ");
+        expect(Object.keys(out).sort()).toEqual(
+          Object.entries(DRIVEN_RANGES)
+            .filter(([, { word }]) => words.includes(word))
+            .map(([name]) => name)
+            .sort(),
+        );
+        for (const [name, value] of Object.entries(out)) {
+          const { min, max } = DRIVEN_RANGES[name];
+          expect(Number(value)).toBeGreaterThanOrEqual(min);
+          expect(Number(value)).toBeLessThanOrEqual(max);
+        }
+      }),
+    );
+  });
+
+  test("approach never falls as the plate rises", () => {
+    fc.assert(
+      fc.property(progressArb, progressArb, (a, b) => {
+        const [low, high] = a <= b ? [a, b] : [b, a];
+        expect(Number(driven("approach", low).approach)).toBeLessThanOrEqual(
+          Number(driven("approach", high).approach),
+        );
+      }),
+    );
+  });
+
+  test("any progress reads as its clamp into the viewport", () => {
+    fc.assert(
+      fc.property(specArb, progressArb, (spec, progress) => {
+        expect(driven(spec, progress)).toEqual(driven(spec, Math.min(1, Math.max(0, progress))));
+      }),
+    );
   });
 });
 

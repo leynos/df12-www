@@ -64,12 +64,21 @@ impl Decoder for TagDecoder {
     }
 }
 
-pub struct TagEncoder;
+pub struct TagEncoder {
+    max_frame_length: usize,
+}
 
 impl Encoder<TaggedFrame> for TagEncoder {
     type Error = io::Error;
 
     fn encode(&mut self, frame: TaggedFrame, dst: &mut BytesMut) -> io::Result<()> {
+        // The decoder refuses anything longer, so never write it.
+        if frame.payload.len() > self.max_frame_length {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "frame too large",
+            ));
+        }
         let len = u16::try_from(frame.payload.len())
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "payload too large"))?;
         dst.reserve(HEADER_LEN + frame.payload.len());
@@ -94,7 +103,9 @@ impl FrameCodec for TagCodec {
     }
 
     fn encoder(&self) -> TagEncoder {
-        TagEncoder
+        TagEncoder {
+            max_frame_length: self.max_frame_length,
+        }
     }
 
     fn frame_payload(frame: &TaggedFrame) -> &[u8] {
@@ -152,4 +163,24 @@ async fn a_custom_codec_survives_one_byte_reads() {
         .await
         .expect("the app answers");
     assert_eq!(replies, vec![wire]);
+}
+
+#[test]
+fn the_encoder_keeps_to_the_frame_limit() {
+    let codec = TagCodec::new(4);
+    let mut encoder = codec.encoder();
+    let mut dst = BytesMut::new();
+    let at_limit = TaggedFrame {
+        tag: 1,
+        payload: Bytes::from_static(b"four"),
+    };
+    encoder.encode(at_limit, &mut dst).expect("a frame at the limit");
+    assert_eq!(dst.len(), HEADER_LEN + 4);
+
+    let over = TaggedFrame {
+        tag: 2,
+        payload: Bytes::from_static(b"five!"),
+    };
+    assert!(encoder.encode(over, &mut dst).is_err());
+    assert_eq!(dst.len(), HEADER_LEN + 4, "a refused frame writes nothing");
 }

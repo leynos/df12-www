@@ -393,7 +393,10 @@ The patches in `scripts/wireframe-plates/` apply in name order.
   scroll: `tempo` scales the scene's clock (0 holds the traffic still),
   `approach` dollies the camera towards its target, and `warp` bends the glass
   and splits the beams into their primaries. The element ignores all three
-  while it honours reduced motion.
+  while it honours reduced motion. A page sets them on every scroll frame, so a
+  change is read by the frame already pending rather than rescheduling one;
+  rescheduling restarts the frame timer, and the first version of the patch
+  held the clock still for as long as the reader scrolled.
 
 A patch that redraws a scene makes the source's poster wrong, so
 `make wireframe-posters WIREFRAME_3JS_SOURCE=../wireframe-3js` renders the
@@ -488,7 +491,14 @@ the protected logo bytes, the vendored plates against their provenance, plates
 that stand without script, the home page's section order and station anchors,
 the marque and tagline, proposal labels beside every RFC link, release
 boundaries, and legal pages. `tests/js/wireframe-plates.test.mjs` drives the
-playback table above with fakes. `tests/test_wireframe_browser.py`, marked
-`playwright`, runs axe over every page at 390 and 1440 pixels, checks that
-nothing but a code or table region scrolls sideways at 320, and runs the real
-runtime in both motion modes.
+playback table above with fakes, and adds fast-check properties: the renderer
+cap and live plates in view under any sequence of visibility events, and
+`driven`'s ranges, monotonic approach, and clamping for any progress.
+`tests/js/wireframe-copy-code.test.mjs` holds `stripPrompts` to a line-wise
+oracle. `tests/test_wireframe_browser.py`, marked `playwright`, runs axe over
+every page at 390 and 1440 pixels, checks that nothing but a code or table
+region scrolls sideways at 320, and runs the real runtime in both motion modes.
+`tests/test_wireframe_plate_runtime.py` drives the vendored runtime's `tempo`,
+`approach`, and `warp`, including attribute updates on every frame, and
+`tests/test_wireframe_scripts.py` covers the logo build and the plates'
+`--check` mismatch report.

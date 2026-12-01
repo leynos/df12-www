@@ -193,14 +193,15 @@
   color: var(--color-ink);
 }
 
-.wf-scene__lede {
-  color: var(--color-ink) !important;
+/* Scoped to the copy panel so they outrank `.wf-scene__copy p`. */
+.wf-scene__copy .wf-scene__lede {
+  color: var(--color-ink);
   font-size: 1.1875rem;
 }
 
-.wf-scene__chapter {
-  margin: 0 !important;
-  color: var(--color-signal) !important;
+.wf-scene__copy .wf-scene__chapter {
+  margin: 0;
+  color: var(--color-signal);
   font: 700 0.8125rem / 1.4 var(--font-sans);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;

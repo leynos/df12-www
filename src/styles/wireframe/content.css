@@ -535,11 +535,11 @@
   color: var(--color-ink-muted);
 }
 
-.wf-article .wf-steps {
+.wf-article .wf-article-steps {
   padding-left: 1.75rem;
 }
 
-.wf-steps li::marker {
+.wf-article .wf-article-steps li::marker {
   color: var(--color-signal);
   font-weight: 700;
 }

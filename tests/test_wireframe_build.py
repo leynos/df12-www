@@ -30,6 +30,7 @@ from bs4 import BeautifulSoup, Tag
 from PIL import Image
 
 from df12_pages.config import load_site_config
+from df12_pages.jinja_highlight import highlight_code
 from scripts import import_wireframe_plates
 from scripts.generate_wireframe_pygments_css import STYLESHEET, build_css
 
@@ -135,23 +136,30 @@ def _configured_routes() -> dict[str, Path]:
     return routes
 
 
-def _stripped_lines(text: str) -> list[str]:
-    """Return ``text``'s non-blank, non-anchor lines, dedented and stripped."""
-    return [
-        line.rstrip()
-        for line in textwrap.dedent(text).splitlines()
-        if line.strip() and not _ANCHOR_RE.match(line)
-    ]
+def _code_lines(text: str) -> list[str]:
+    """Return ``text``'s lines, anchor markers dropped and line ends trimmed."""
+    return [line.rstrip() for line in text.split("\n") if not _ANCHOR_RE.match(line)]
 
 
-def _is_contiguous_run(excerpt: list[str], source: list[str]) -> bool:
-    """Say whether ``excerpt`` appears in ``source`` as consecutive lines."""
-    needle = [line.strip() for line in excerpt]
-    haystack = [line.strip() for line in source]
-    width = len(needle)
-    return any(
-        haystack[start : start + width] == needle
-        for start in range(len(haystack) - width + 1)
+def _dedented(lines: list[str]) -> list[str]:
+    """Remove the indentation common to ``lines``, keeping every line."""
+    return textwrap.dedent("\n".join(lines)).split("\n")
+
+
+def _panel_is_run_of(panel: str, source: str) -> bool:
+    """Say whether a panel's code is consecutive lines of a sample, verbatim.
+
+    Only what the excerpt macro and the highlighter remove is forgiven: anchor
+    lines, the indentation common to the run, the blank lines around it, and
+    trailing whitespace. Relative indentation and internal blank lines must
+    match, so a changed leading space inside a raw string is a difference.
+    """
+    excerpt = _dedented(_code_lines(panel.strip("\n")))
+    lines = _code_lines(source)
+    width = len(excerpt)
+    return any(excerpt) and any(
+        _dedented(lines[start : start + width]) == excerpt
+        for start in range(len(lines) - width + 1)
     )
 
 
@@ -254,12 +262,11 @@ def test_every_sample_panel_is_a_run_of_its_sample(built_site: Path) -> None:
             assert sample.is_file(), f"{page}: no sample {sample}"
             code = panel.select_one("pre")
             assert isinstance(code, Tag), f"{page}: sample panel without code"
-            excerpt = _stripped_lines(code.get_text())
-            source = _stripped_lines(sample.read_text(encoding="utf-8"))
-            assert excerpt, f"{page}: empty panel for {sample.name}"
-            assert _is_contiguous_run(excerpt, source), (
+            excerpt = code.get_text()
+            assert excerpt.strip(), f"{page}: empty panel for {sample.name}"
+            assert _panel_is_run_of(excerpt, sample.read_text(encoding="utf-8")), (
                 f"{page}: the panel for {panel['data-wf-sample']} is not a run "
-                f"of lines from that file: {excerpt[:3]}"
+                f"of lines from that file: {excerpt.strip().splitlines()[:3]}"
             )
             kind = panel.select_one(".wf-code__kind")
             assert kind is not None, f"{page}: unlabelled sample panel"
@@ -268,6 +275,51 @@ def test_every_sample_panel_is_a_run_of_its_sample(built_site: Path) -> None:
     assert checked >= MIN_SAMPLE_PANELS, (
         f"expected the sample panels to be checked, saw {checked}"
     )
+
+
+#: A sample with a Rust raw string, whose leading spaces are part of the value.
+_RAW_STRING_SAMPLE = """fn main() {
+    // ANCHOR: body
+    let text = r#"first
+  second"#;
+
+    println!("{text}");
+    // ANCHOR_END: body
+}
+"""
+
+
+def _rendered_panel(excerpt: str) -> str:
+    """Return the text a reader sees once ``excerpt`` is highlighted."""
+    html = highlight_code(excerpt, "rust", "wf-syntax")
+    code = BeautifulSoup(str(html), "html.parser").select_one("pre")
+    assert isinstance(code, Tag)
+    return code.get_text()
+
+
+@pytest.mark.parametrize(
+    ("excerpt", "matches"),
+    [
+        pytest.param(
+            '    let text = r#"first\n  second"#;\n\n    println!("{text}");',
+            True,
+            id="unchanged",
+        ),
+        pytest.param(
+            '    let text = r#"first\n second"#;\n\n    println!("{text}");',
+            False,
+            id="raw-string-indent",
+        ),
+        pytest.param(
+            '    let text = r#"first\n  second"#;\n    println!("{text}");',
+            False,
+            id="blank-line-dropped",
+        ),
+    ],
+)
+def test_a_panel_is_held_to_its_sample_verbatim(excerpt: str, matches: bool) -> None:  # noqa: FBT001 - parametrized expectation
+    """A panel matches its sample only when the run's relative layout is kept."""
+    assert _panel_is_run_of(_rendered_panel(excerpt), _RAW_STRING_SAMPLE) is matches
 
 
 def test_every_anchor_a_panel_names_exists() -> None:
@@ -623,7 +675,33 @@ def test_pages_load_their_scripts(built_site: Path) -> None:
         assert (PUBLIC_SITE / "assets" / "js" / name).is_file()
 
 
-_VERSION_RE = re.compile(r"(?<![\d.])0\.\d+\.\d+(?![\d.])")
+#: A 0.x release, with any prerelease identifiers (``0.4.0-alpha1``). The
+#: guards keep it from starting inside a longer number, from stopping short
+#: of an identifier, and from taking a sentence's closing full stop.
+_VERSION_RE = re.compile(
+    r"(?<![\w.-])0\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?![\w-]|\.\w)"
+)
+
+
+def _unexpected_versions(text: str, allowed: cabc.Set[str]) -> set[str]:
+    """Return each complete version ``text`` names that ``allowed`` lacks."""
+    return set(_VERSION_RE.findall(text)) - allowed
+
+
+@pytest.mark.parametrize(
+    ("text", "unexpected"),
+    [
+        pytest.param("Add wireframe 0.4.0-alpha1.", set(), id="documented"),
+        pytest.param(
+            "Add wireframe 0.4.0-alpha2.", {"0.4.0-alpha2"}, id="other-prerelease"
+        ),
+        pytest.param("Add wireframe 0.4.0 today.", {"0.4.0"}, id="bare-release"),
+        pytest.param("Then 0.4.0-alpha1.2 ships.", {"0.4.0-alpha1.2"}, id="dotted"),
+    ],
+)
+def test_a_version_is_compared_whole(text: str, unexpected: set[str]) -> None:
+    """A prerelease is part of the version, so another one is not allowed."""
+    assert _unexpected_versions(text, {"0.4.0-alpha1"}) == unexpected
 
 
 def test_pages_name_only_the_documented_release(built_site: Path) -> None:
@@ -631,7 +709,8 @@ def test_pages_name_only_the_documented_release(built_site: Path) -> None:
 
     The roadmap is skipped, since it names other releases throughout. Elsewhere
     0.3.0 appears where a page speaks of migrating from it or of mxd, which
-    moves on its own schedule.
+    moves on its own schedule. Versions are compared whole, prerelease
+    included, so ``0.4.0-alpha2`` is not mistaken for ``0.4.0-alpha1``.
     """
     assert built_site.is_dir()
     template_vars = _site().template_vars
@@ -642,12 +721,11 @@ def test_pages_name_only_the_documented_release(built_site: Path) -> None:
         "0.1.89",  # async-trait, in the sample crate's dependencies
         "0.3.31",  # futures, likewise
         "0.7.16",  # tokio-util's floor, likewise
-        "0.4.0",  # _VERSION_RE stops at the hyphen in 0.4.0-alpha1
     }
     for page in _pages():
         if page.parent.name == "roadmap":
             continue
         main = _soup(page).select_one("main")
         assert main is not None
-        found = set(_VERSION_RE.findall(main.get_text(" ")))
-        assert found <= allowed, f"{page}: names {sorted(found - allowed)}"
+        found = _unexpected_versions(main.get_text(" "), allowed)
+        assert not found, f"{page}: names {sorted(found)}"

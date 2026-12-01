@@ -150,14 +150,25 @@ HERO_PLAY = (
 PLAYING = ("scanning", "stable")
 
 
-def _plates(drive: cabc.Callable[..., str]) -> dict[str, dict[str, typ.Any]]:
+class PlateState(typ.TypedDict):
+    """One plate's state, as the ``PLATES`` snippet reports it."""
+
+    id: str
+    live: str | None
+    motion: bool
+    play: bool
+    still: bool
+    hidden: bool
+
+
+def _plates(drive: cabc.Callable[..., str]) -> dict[str, PlateState]:
     """Read every plate's state from the current page, keyed by plate id."""
     return {plate["id"]: plate for plate in _evaluate(drive, PLATES)}
 
 
 def _await_plate(
     drive: cabc.Callable[..., str], plate: str, states: tuple[str, ...]
-) -> dict[str, typ.Any]:
+) -> PlateState:
     """Wait up to 20 seconds for a plate's live element to report a state."""
     deadline = time.monotonic() + 20
     while True:

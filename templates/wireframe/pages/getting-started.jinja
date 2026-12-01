@@ -36,10 +36,12 @@
 <section aria-labelledby="call"><h2 id="call">Call it</h2>
 <p>The client shares the server&rsquo;s defaults: the same length-delimited framing, the same bincode serializer, the same envelope. <code>call_correlated</code> stamps a correlation ID on a request that has none, sends it, reads the reply, and fails with <code>ClientError::CorrelationMismatch</code> if the reply carries a different one.</p>
 {{ code.code('tests/first_server.rs', 'call', title='first_server.rs · the client') }}
-<p>Without a preamble, the connection goes straight to the application, and a quiet client stays connected until it leaves. This server only answers; one with <a href="/wireframe/guides/streaming/#push">push queues</a> can speak first. Once the client has closed, the test stops the server. <code>stop</code> requests shutdown, and <code>drained</code> waits for it to finish. Shutdown closes a connection that is waiting for input at once and lets a running handler finish, so only a handler that never returns holds up <code>drained</code>.</p>
+<p>Without a preamble, the connection goes straight to the application, and a quiet client stays connected until it leaves. This server only answers; one with <a href="/wireframe/guides/streaming/#push">push queues</a> can speak first. Once the client has closed, the test stops the server. <code>stop</code> requests shutdown, and <code>drained</code> waits for it to finish. Shutdown closes a connection that is waiting for input at once. It lets a running handler finish, and a streamed reply keep going while its producer and the peer make progress, with no overall deadline, so put a timeout around <code>drained</code> where that matters.</p>
 {{ code.code('tests/first_server.rs', 'stop', title='first_server.rs · stopping') }}
-<p>Run the program with the rest of the sample crate:</p>
-{% call code.command('Run the samples') %}cargo test --test first_server{% endcall %}
+<p>The panels above are excerpts. <a href="https://github.com/leynos/df12-www/blob/main/templates/wireframe/samples/tests/first_server.rs">The whole program</a>, with its imports and the test that calls each part, is in the site&rsquo;s sample crate at <code>templates/wireframe/samples/</code> in the <a href="https://github.com/leynos/df12-www">df12-www repository</a>. Clone the repository, change into that directory, and run it with the rest of the crate:</p>
+{% call code.command('Run the samples') %}git clone https://github.com/leynos/df12-www.git
+cd df12-www/templates/wireframe/samples
+cargo test --test first_server{% endcall %}
 </section>
 
 <section aria-labelledby="next"><h2 id="next">Where next</h2>

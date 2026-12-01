@@ -49,10 +49,10 @@ index 22e4604..13f50de 100644
        this.camera.top = half;
        this.camera.bottom = -half;
 diff --git a/src/wireframe-plate.js b/src/wireframe-plate.js
-index bd4b983..3899c6e 100644
+index bd4b983..8d770ed 100644
 --- a/src/wireframe-plate.js
 +++ b/src/wireframe-plate.js
-@@ -7,9 +7,20 @@ const SCAN_SECONDS = 3.2;
+@@ -7,9 +7,25 @@ const SCAN_SECONDS = 3.2;
  // plate animate while the browser asks for reduced motion. The host page sets
  // it only in response to a visitor's direct Play action and removes it when
  // the preference changes. Without it the element honours the media query.
@@ -62,6 +62,11 @@ index bd4b983..3899c6e 100644
 +// (0 holds the traffic still, 1 is normal speed); `approach` dollies the
 +// camera towards its target (0 to 1); `warp` bends and splits the glass
 +// (0 to 1). All three are ignored while the element honours reduced motion.
++// A host updates them on every scroll frame, so a change to one is read by
++// the frame already pending rather than rescheduling, which would restart
++// the frame timer and hold the clock still for as long as the reader scrolls.
++
++const DRIVEN = new Set(["tempo", "approach", "warp"]);
 +
 +const level = (element, name, low, high, fallback) => {
 +  const value = Number.parseFloat(element.getAttribute(name) ?? "");
@@ -74,7 +79,32 @@ index bd4b983..3899c6e 100644
    constructor() {
      super();
      const root = this.attachShadow({ mode: "open" });
-@@ -124,10 +135,12 @@ class WireframePlate extends HTMLElement {
+@@ -67,7 +83,7 @@ class WireframePlate extends HTMLElement {
+   attributeChangedCallback(name) {
+     if (!this.isConnected) return;
+     if (name === "plate") this.setPlate();
+-    else this.schedule();
++    else if (!(DRIVEN.has(name) && this.frame)) this.schedule();
+   }
+   replay() {
+     this.scanTime = 0;
+@@ -81,6 +97,7 @@ class WireframePlate extends HTMLElement {
+   }
+   schedule = () => {
+     cancelAnimationFrame(this.frame);
++    this.frame = 0;
+     this.last = null;
+     if (!this.plate || this.failed) {
+       this.state("fallback");
+@@ -90,6 +107,7 @@ class WireframePlate extends HTMLElement {
+       this.frame = requestAnimationFrame(this.tick);
+   };
+   tick = (now) => {
++    this.frame = 0;
+     const w = this.clientWidth,
+       h = this.clientHeight;
+     if (!w || !h) return;
+@@ -124,10 +142,12 @@ class WireframePlate extends HTMLElement {
        reduced = this.reduced.matches && !this.hasAttribute("allow-motion");
      if (reduced) this.scanTime = SCAN_SECONDS;
      else if (!paused) {
@@ -88,3 +118,11 @@ index bd4b983..3899c6e 100644
      this.renderer.draw(
        reduced ? 0 : this.clock,
        progress === 1 ? 1.02 : progress,
+@@ -149,6 +169,7 @@ class WireframePlate extends HTMLElement {
+   };
+   disconnectedCallback() {
+     cancelAnimationFrame(this.frame);
++    this.frame = 0;
+     this.visible = false;
+     this.intersection.disconnect();
+     this.resize.disconnect();

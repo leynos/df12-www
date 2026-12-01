@@ -1,0 +1,177 @@
+"""Browser checks for the scroll-response attributes of the vendored plates.
+
+``scripts/wireframe-plates/scroll-response.patch`` gives the pinned
+``<wireframe-plate>`` element three attributes a host page can tie to the
+reader's scroll position: ``tempo`` scales the scene clock, and ``approach``
+and ``warp`` move the camera and bend the glass. These tests drive the real
+vendored runtime in the headless browser's software WebGL, on the home
+page's hero plate, which the page itself does not drive, and read the
+element's own ``clock`` and its renderer's ``approach`` and ``warp`` back.
+
+The runtime advances its clock only on frames it draws, at most thirty a
+second, so every measurement spans whole seconds rather than single frames.
+"""
+
+from __future__ import annotations
+
+import time
+import typing as typ
+
+import pytest
+
+from tests.support.weaver_browser import _evaluate
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+pytestmark = pytest.mark.playwright
+
+DESKTOP = 1440
+HEIGHT = 900
+
+# The hero plate's live element, which the home page mounts on load.
+HERO = "document.querySelector('[data-wf-plate=\"27\"] wireframe-plate')"
+
+# Press the hero plate's playback button, as a visitor would.
+HERO_PLAY = (
+    "document.querySelector('[data-wf-plate=\"27\"] [data-wf-plate-play]').click()"
+)
+
+# A plate the renderer is drawing and animating.
+PLAYING = ("scanning", "stable")
+
+# How long each clock measurement runs, in milliseconds.
+SPAN_MS = 1500
+
+# The least a measurement span at tempo 1 must move the clock, in seconds:
+# a third of the span, well clear of a held clock's zero.
+MOVING = SPAN_MS / 1000 / 3
+
+
+def _open_home(drive: cabc.Callable[..., str], served: str) -> None:
+    """Load the home page at desktop width, sizing the viewport first."""
+    drive("set", "viewport", str(DESKTOP), str(HEIGHT))
+    drive("open", f"{served}/wireframe/")
+
+
+def _await_hero(drive: cabc.Callable[..., str]) -> str:
+    """Wait up to 20 seconds for the hero to animate; return its last state."""
+    deadline = time.monotonic() + 20
+    while True:
+        state = _evaluate(
+            drive,
+            f"JSON.stringify((({HERO}) || {{dataset: {{}}}}).dataset.state || null)",
+        )
+        if state in PLAYING or time.monotonic() > deadline:
+            return state
+        drive("wait", "250")
+
+
+def _clock(drive: cabc.Callable[..., str]) -> float:
+    """Return the hero element's scene clock, in seconds."""
+    return float(_evaluate(drive, f"JSON.stringify({HERO}.clock)"))
+
+
+def _advance(drive: cabc.Callable[..., str], tempo: str | None) -> float:
+    """Set the hero's tempo, or remove it, and return how far its clock moves."""
+    if tempo is None:
+        drive("eval", f"{HERO}.removeAttribute('tempo')")
+    else:
+        drive("eval", f"{HERO}.setAttribute('tempo', '{tempo}')")
+    drive("wait", "200")
+    start = _clock(drive)
+    drive("wait", str(SPAN_MS))
+    return _clock(drive) - start
+
+
+@pytest.mark.timeout(300)
+def test_tempo_scales_the_scene_clock(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """Tempo 0 holds the clock, and tempo 2 runs it faster than the default."""
+    _open_home(drive, served)
+    assert _await_hero(drive) in PLAYING, "the hero never started"
+    assert _advance(drive, "0") == 0, "tempo 0 still advanced the clock"
+    normal = _advance(drive, None)
+    double = _advance(drive, "2")
+    assert normal > 0, "the default tempo did not advance the clock"
+    assert double > 1.5 * normal, f"tempo 2 ran at {double:.2f}s against {normal:.2f}s"
+
+
+@pytest.mark.timeout(300)
+def test_scroll_updates_do_not_hold_the_clock_still(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """Setting tempo on every animation frame, as scrolling does, keeps time."""
+    _open_home(drive, served)
+    assert _await_hero(drive) in PLAYING, "the hero never started"
+    # Alternate two spellings of one tempo so every frame is a real change.
+    drive(
+        "eval",
+        f"""(() => {{
+  const plate = {HERO};
+  let flip = false;
+  const update = () => {{
+    flip = !flip;
+    plate.setAttribute('tempo', flip ? '1' : '1.0');
+    window.__wfScroll = requestAnimationFrame(update);
+  }};
+  update();
+}})()""",
+    )
+    try:
+        start = _clock(drive)
+        drive("wait", str(SPAN_MS))
+        moved = _clock(drive) - start
+    finally:
+        drive("eval", "cancelAnimationFrame(window.__wfScroll)")
+    assert moved > MOVING, f"the clock moved {moved:.2f}s in {SPAN_MS}ms of updates"
+
+
+# A plate of the test's own, outside the page's controller, which would
+# otherwise restore the opted-in hero's `allow-motion` on its next render.
+UNMANAGED = "document.getElementById('wf-test-plate')"
+
+
+@pytest.mark.timeout(300)
+def test_reduced_motion_ignores_the_driven_attributes(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """Without allow-motion, reduced motion keeps the camera and clock still."""
+    drive("set", "media", "dark", "reduced-motion")
+    try:
+        _open_home(drive, served)
+        # Play loads the runtime, which defines the element.
+        drive("eval", HERO_PLAY)
+        assert _await_hero(drive) in PLAYING, "Play did not load the runtime"
+        drive(
+            "eval",
+            """(() => {
+  const plate = document.createElement('wireframe-plate');
+  plate.id = 'wf-test-plate';
+  plate.setAttribute('plate', '27');
+  plate.setAttribute('tempo', '2');
+  plate.setAttribute('approach', '1');
+  plate.setAttribute('warp', '1');
+  plate.style.cssText = 'position:fixed;top:0;left:0;width:480px;z-index:99';
+  document.body.append(plate);
+})()""",
+        )
+        deadline = time.monotonic() + 20
+        while (
+            _evaluate(drive, f"JSON.stringify({UNMANAGED}.dataset.state || null)")
+            != "still"
+            and time.monotonic() < deadline
+        ):
+            drive("wait", "250")
+        start = _evaluate(drive, f"JSON.stringify({UNMANAGED}.clock)")
+        drive("wait", str(SPAN_MS))
+        camera = _evaluate(
+            drive,
+            f"JSON.stringify(['approach', 'warp'].map((k) => {UNMANAGED}.renderer[k]))",
+        )
+        assert camera == [0, 0], f"reduced motion moved the camera: {camera}"
+        clock = _evaluate(drive, f"JSON.stringify({UNMANAGED}.clock)")
+        assert clock == start, "reduced motion advanced the clock"
+    finally:
+        drive("set", "media", "dark")

@@ -17,9 +17,11 @@
  * - If the preference changes to reduce, every live plate stops at once and
  *   every opt-in is forgotten. If it changes back, plates in view play.
  * - If the runtime cannot load or a plate loses WebGL, the poster stays and
- *   says so; no control is offered that could not work.
+ *   says so; no control is offered that could not work. A withdrawn button
+ *   that had focus hands it to the status line that explains why.
  * - Under `prefers-contrast: more` or forced colours, live plates draw with
- *   the element's `low-glow` attribute.
+ *   the element's `low-glow` attribute, and follow the preference if it
+ *   changes.
  *
  * The scene itself is `<wireframe-plate>`, loaded on demand as an ES module
  * by dynamic `import()`; this file stays a classic script. The element owns
@@ -256,10 +258,21 @@
       return shown.live ? "" : shown.status;
     }
 
+    /* Show the controls that apply. If a failure withdraws the button that
+       has focus (Show still, when the runtime fails after Play), focus moves
+       to the status line that says why, rather than falling to the body. */
     function showControls(plate: Plate, shown: Presentation): void {
+      const focused = doc.activeElement;
       plate.controls.hidden = !shown.showControls;
       plate.play.hidden = !shown.showPlay;
       plate.still.hidden = !shown.showStill;
+      const withdrawn =
+        (focused === plate.play && plate.play.hidden) ||
+        (focused === plate.still && plate.still.hidden);
+      if (plate.state.failed && withdrawn) {
+        plate.status.tabIndex = -1;
+        plate.status.focus();
+      }
     }
 
     /* Once the runtime has loaded, mount the scene if it is still wanted
@@ -389,6 +402,14 @@
         }
       }
       renderAll();
+    });
+
+    /* A change of contrast preference re-sets the glow on every live plate;
+       a plate mounted later reads the current answer in `attach`. */
+    deps.moreContrast.addEventListener("change", () => {
+      for (const plate of plates) {
+        plate.element?.toggleAttribute("low-glow", deps.moreContrast.matches);
+      }
     });
 
     /* The hero starts loading the runtime at once rather than at first

@@ -16,7 +16,7 @@
 </section>
 
 <section aria-labelledby="inbound"><h2 id="inbound">Inbound</h2>
-<ol class="wf-steps">
+<ol class="wf-article-steps">
   <li><strong>Accept.</strong> A worker accepts a TCP connection. The application was prepared once, before the server reported readiness, and every connection shares it.</li>
   <li><strong>Preamble.</strong> If one is configured, the server reads it first, up to 1&nbsp;KiB under a 10-second deadline by default. Bytes read past it are replayed. Without one, nothing is read, and the connection goes straight to the application, which may speak first.</li>
   <li><strong>Decode frames.</strong> The codec cuts frames from the stream.</li>

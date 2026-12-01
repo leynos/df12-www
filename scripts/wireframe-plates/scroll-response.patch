@@ -49,7 +49,7 @@ index 22e4604..13f50de 100644
        this.camera.top = half;
        this.camera.bottom = -half;
 diff --git a/src/wireframe-plate.js b/src/wireframe-plate.js
-index bd4b983..8d770ed 100644
+index bd4b983..cf09387 100644
 --- a/src/wireframe-plate.js
 +++ b/src/wireframe-plate.js
 @@ -7,9 +7,25 @@ const SCAN_SECONDS = 3.2;
@@ -79,7 +79,15 @@ index bd4b983..8d770ed 100644
    constructor() {
      super();
      const root = this.attachShadow({ mode: "open" });
-@@ -67,7 +83,7 @@ class WireframePlate extends HTMLElement {
+@@ -19,6 +35,7 @@ class WireframePlate extends HTMLElement {
+     this.reduced = matchMedia("(prefers-reduced-motion: reduce)");
+     this.clock = 0;
+     this.scanTime = 0;
++    this.settled = 0;
+   }
+   connectedCallback() {
+     this.canvas.addEventListener("webglcontextlost", this.lost);
+@@ -67,11 +84,12 @@ class WireframePlate extends HTMLElement {
    attributeChangedCallback(name) {
      if (!this.isConnected) return;
      if (name === "plate") this.setPlate();
@@ -88,7 +96,12 @@ index bd4b983..8d770ed 100644
    }
    replay() {
      this.scanTime = 0;
-@@ -81,6 +97,7 @@ class WireframePlate extends HTMLElement {
+     this.clock = 0;
++    this.settled = 0;
+     this.schedule();
+   }
+   state(value) {
+@@ -81,6 +99,7 @@ class WireframePlate extends HTMLElement {
    }
    schedule = () => {
      cancelAnimationFrame(this.frame);
@@ -96,7 +109,7 @@ index bd4b983..8d770ed 100644
      this.last = null;
      if (!this.plate || this.failed) {
        this.state("fallback");
-@@ -90,6 +107,7 @@ class WireframePlate extends HTMLElement {
+@@ -90,6 +109,7 @@ class WireframePlate extends HTMLElement {
        this.frame = requestAnimationFrame(this.tick);
    };
    tick = (now) => {
@@ -104,13 +117,19 @@ index bd4b983..8d770ed 100644
      const w = this.clientWidth,
        h = this.clientHeight;
      if (!w || !h) return;
-@@ -124,10 +142,12 @@ class WireframePlate extends HTMLElement {
+@@ -124,15 +144,23 @@ class WireframePlate extends HTMLElement {
        reduced = this.reduced.matches && !this.hasAttribute("allow-motion");
      if (reduced) this.scanTime = SCAN_SECONDS;
      else if (!paused) {
 -      this.clock += dt;
-+      this.clock += dt * level(this, "tempo", 0, 2, 1);
++      // The scan runs in real time; the settled scene's time starts when the
++      // scan ends and runs at the tempo, which at 1 is the original
++      // `clock - SCAN_SECONDS`.
++      const tempo = level(this, "tempo", 0, 2, 1);
++      const unscanned = Math.max(0, SCAN_SECONDS - this.scanTime);
++      this.clock += dt * tempo;
        this.scanTime += dt;
++      this.settled += Math.max(0, dt - unscanned) * tempo;
      }
      const progress = Math.min(1, this.scanTime / SCAN_SECONDS);
 +    this.renderer.approach = reduced ? 0 : level(this, "approach", 0, 1, 0);
@@ -118,7 +137,13 @@ index bd4b983..8d770ed 100644
      this.renderer.draw(
        reduced ? 0 : this.clock,
        progress === 1 ? 1.02 : progress,
-@@ -149,6 +169,7 @@ class WireframePlate extends HTMLElement {
+       this.hasAttribute("low-glow") === false,
+-      reduced ? Infinity : Math.max(0, this.clock - SCAN_SECONDS),
++      reduced ? Infinity : this.settled,
+     );
+     this.canvas.hidden = false;
+     this.state(
+@@ -149,6 +177,7 @@ class WireframePlate extends HTMLElement {
    };
    disconnectedCallback() {
      cancelAnimationFrame(this.frame);

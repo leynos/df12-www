@@ -1514,13 +1514,20 @@ rests on, and the provenance of the art. Four mechanisms are specific to it.
   them, and `interlude` breaks a plate out of a guide's column; both live in
   `src/styles/wireframe/scenes.css`. `data-wf-drive` ties a plate's camera,
   clock, or glass to the scroll under ordinary motion. A patch that redraws a
-  scene needs its still re-rendered with `make wireframe-posters`.
+  scene needs its still re-rendered with `make wireframe-posters`, which runs
+  `scripts/render_wireframe_posters.py`. That target needs `agent-browser` on
+  `PATH` and the local GPU stack. It writes the stills to
+  `scripts/wireframe-plates/posters/`, which the importer copies over the
+  source's posters. It is not a commit gate, and `make check-wireframe-plates`
+  (`--check`) does not re-render the stills. A newly redrawn plate also needs
+  its ID added to `PATCHED` in the script.
 - **Anchored samples.** `_code.jinja`'s `code(file, anchor)` macro includes a
   file from the Cargo package under `templates/wireframe/samples/` and keeps
   the lines between `// ANCHOR: name` and `// ANCHOR_END: name`.
   `test_every_sample_panel_is_a_run_of_its_sample` and
   `test_every_anchor_a_panel_names_exists` hold panels and anchors to the
-  files, and `make wireframe-samples` compiles and runs the package. Until
+  files, and `make wireframe-samples` compiles and runs the package. It needs a
+  Rust toolchain and the network, so it is not one of the commit gates. Until
   0.4.0-alpha1 is published that target fails, and the samples run through a
   scratch patch instead; see [wireframe sub-site](wireframe-site.md).
 - **Copy controls.** `copy-code.ts` is rstest-bdd's copy button with
@@ -1529,10 +1536,49 @@ rests on, and the provenance of the art. Four mechanisms are specific to it.
 
 `_code.jinja` is kept apart from `components.jinja` because the shared
 legal-page renderer does not load the `highlight` extension, and the layout
-imports `components.jinja` on every page, legal notices included.
-`tests/test_wireframe_browser.py`, marked `playwright`, runs axe over every
-page at 390 and 1440 pixels, checks that no page scrolls sideways at 320, and
-drives the plate runtime in both motion modes.
+imports `components.jinja` on every page, legal notices included. The text
+checks that the wireframe build tests share live in
+`tests/support/wireframe_checks.py`, so that each can be tested without a
+build. Both are pure functions:
+
+- `panel_is_run_of(panel, source)` holds a rendered code panel to consecutive
+  lines of its sample, verbatim. Only anchor lines, the indentation common to
+  the run, and the blank lines around it are forgiven. A run that has a margin
+  and opens a multi-line raw string is refused, because removing the margin
+  would change the string's value.
+- `unexpected_versions(text, allowed)` returns each release, or `v`-tag, that
+  `text` names and `allowed` lacks. Versions are compared whole, so
+  `0.4.0-alpha1` is not accepted for `0.4.0`.
+
+The wireframe suites are these. `docs/wireframe-site.md`'s Checks section lists
+what the build suite asserts in full.
+
+- `tests/test_wireframe_build.py` runs against the built `public/` tree, through
+  the `built_site` fixture that runs `bun run build`. It covers routes, local
+  links and fragments, sample parity, the generated syntax partial and keyed
+  logotype, the protected logo bytes, the vendored plates, the home page's
+  section order, and the legal pages.
+- `tests/test_wireframe_browser.py`, marked `playwright`, runs axe over every
+  page at 390 and 1440 pixels, checks that at 320 only a code or table region
+  scrolls sideways, and drives the plate runtime in both motion modes.
+- `tests/test_wireframe_plate_runtime.py`, also marked `playwright`, drives the
+  vendored `<wireframe-plate>` runtime's `tempo`, `approach`, and `warp`
+  attributes on the home page's hero plate, and reads back the element's clock
+  and the renderer's `approach` and `warp`.
+- `tests/test_wireframe_scripts.py` unit-tests the logo build, the plates'
+  `--check` mismatch report, and the poster renderer.
+- `tests/test_wireframe_checks.py` unit-tests `panel_is_run_of` and
+  `unexpected_versions`, rendering the panel cases through the real highlight
+  filter.
+- `tests/js/wireframe-plates.test.mjs` holds plate playback to the motion table
+  in the identity specification, with fake media queries, observers, and
+  runtime loaders. It also property-tests the live-plate cap and `driven`'s
+  ranges with fast-check.
+- `tests/js/wireframe-copy-code.test.mjs` covers the copy controls' DOM, their
+  controller under a manual clock, and the clipboard behaviour, and holds
+  `stripPrompts` to a line-wise oracle.
+
+`SKIP_PLAYWRIGHT=1` deselects the `playwright`-marked suites from `make test`.
 
 ## 6. Browser-side components
 

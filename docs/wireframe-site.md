@@ -396,7 +396,10 @@ The patches in `scripts/wireframe-plates/` apply in name order.
   while it honours reduced motion. A page sets them on every scroll frame, so a
   change is read by the frame already pending rather than rescheduling one;
   rescheduling restarts the frame timer, and the first version of the patch
-  held the clock still for as long as the reader scrolled.
+  held the clock still for as long as the reader scrolled. The opening scan
+  runs in real time, and the settled scene's time starts when it ends and runs
+  at the tempo; measuring it from the tempo-scaled clock, as the second version
+  did, held it at zero for as long again as the scan at tempo 0.5.
 
 A patch that redraws a scene makes the source's poster wrong, so
 `make wireframe-posters WIREFRAME_3JS_SOURCE=../wireframe-3js` renders the
@@ -504,6 +507,10 @@ line-wise oracle. `tests/test_wireframe_browser.py`, marked `playwright`, runs
 axe over every page at 390 and 1440 pixels, checks that nothing but a code or
 table region scrolls sideways at 320, and runs the real runtime in both motion
 modes. `tests/test_wireframe_plate_runtime.py` drives the vendored runtime's
-`tempo`, `approach`, and `warp`, including attribute updates on every frame, and
-`tests/test_wireframe_scripts.py` covers the logo build and the plates'
-`--check` mismatch report.
+`tempo`, `approach`, and `warp`, including attribute updates on every frame and
+when settled time starts. `tests/test_wireframe_scripts.py` covers the logo
+build (crops, feathered edges, and the icons' ground), the plates' `--check`
+mismatch report, and the poster renderer against a fake `agent-browser`,
+including that `PATCHED` names exactly the plates the patches redraw or add.
+The pure panel and version checks live in `tests/support/wireframe_checks.py`,
+tested by `tests/test_wireframe_checks.py`.

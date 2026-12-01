@@ -132,6 +132,47 @@ def test_scroll_updates_do_not_hold_the_clock_still(
 # otherwise restore the opted-in hero's `allow-motion` on its next render.
 UNMANAGED = "document.getElementById('wf-test-plate')"
 
+# Add an unmanaged Plate 27 at the given tempo, for the runtime, once loaded,
+# to draw.
+ADD_UNMANAGED = """(() => {{
+  const plate = document.createElement('wireframe-plate');
+  plate.id = 'wf-test-plate';
+  plate.setAttribute('plate', '27');
+  plate.setAttribute('tempo', '{tempo}');{extra}
+  plate.style.cssText = 'position:fixed;top:0;left:0;width:480px;z-index:99';
+  document.body.append(plate);
+}})()"""
+
+
+def _await_unmanaged(drive: cabc.Callable[..., str], state: str) -> str:
+    """Wait up to 20 seconds for the unmanaged plate to report ``state``."""
+    deadline = time.monotonic() + 20
+    while True:
+        current = _evaluate(drive, f"JSON.stringify({UNMANAGED}.dataset.state || null)")
+        if current == state or time.monotonic() > deadline:
+            return current
+        drive("wait", "100")
+
+
+@pytest.mark.timeout(300)
+def test_settled_time_starts_when_the_scan_ends(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """At a slow tempo the settled scene's clock starts with the scan's end.
+
+    The scan runs in real time. Measuring settled time from a tempo-scaled
+    clock would hold it at zero for as long again as the scan, at tempo 0.5.
+    """
+    _open_home(drive, served)
+    assert _await_hero(drive) in PLAYING, "the runtime never loaded"
+    drive("eval", ADD_UNMANAGED.format(tempo="0.5", extra=""))
+    assert _await_unmanaged(drive, "stable") == "stable", "the scan never ended"
+    drive("wait", "1000")
+    settled = float(_evaluate(drive, f"JSON.stringify({UNMANAGED}.settled)"))
+    assert settled > MOVING / 2, (
+        f"settled time was {settled:.2f}s a second after the scan"
+    )
+
 
 @pytest.mark.timeout(300)
 def test_reduced_motion_ignores_the_driven_attributes(
@@ -146,24 +187,14 @@ def test_reduced_motion_ignores_the_driven_attributes(
         assert _await_hero(drive) in PLAYING, "Play did not load the runtime"
         drive(
             "eval",
-            """(() => {
-  const plate = document.createElement('wireframe-plate');
-  plate.id = 'wf-test-plate';
-  plate.setAttribute('plate', '27');
-  plate.setAttribute('tempo', '2');
-  plate.setAttribute('approach', '1');
-  plate.setAttribute('warp', '1');
-  plate.style.cssText = 'position:fixed;top:0;left:0;width:480px;z-index:99';
-  document.body.append(plate);
-})()""",
+            ADD_UNMANAGED.format(
+                tempo="2",
+                extra="\n  plate.setAttribute('approach', '1');"
+                "\n  plate.setAttribute('warp', '1');",
+            ),
         )
-        deadline = time.monotonic() + 20
-        while (
-            _evaluate(drive, f"JSON.stringify({UNMANAGED}.dataset.state || null)")
-            != "still"
-            and time.monotonic() < deadline
-        ):
-            drive("wait", "250")
+        state = _await_unmanaged(drive, "still")
+        assert state == "still", f"the unmanaged plate never drew a still: {state}"
         start = _evaluate(drive, f"JSON.stringify({UNMANAGED}.clock)")
         drive("wait", str(SPAN_MS))
         camera = _evaluate(

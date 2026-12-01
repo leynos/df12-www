@@ -29,6 +29,7 @@ from bs4 import BeautifulSoup, Tag
 from PIL import Image
 
 from df12_pages.config import load_site_config
+from df12_pages.jinja_highlight import highlight_code
 from scripts import import_wireframe_plates
 from scripts.generate_wireframe_pygments_css import STYLESHEET, build_css
 from tests.support.wireframe_checks import panel_is_run_of, unexpected_versions
@@ -527,6 +528,37 @@ def test_the_syntax_partial_is_generated() -> None:
     """The committed syntax colours match SignalStyle."""
     assert STYLESHEET.read_text(encoding="utf-8") == build_css(), (
         f"{STYLESHEET} is stale; rerun scripts/generate_wireframe_pygments_css.py"
+    )
+
+
+@pytest.mark.parametrize(
+    ("word", "token_class", "variable"),
+    [
+        ("fn", "k", "--wf-syntax-keyword"),
+        ("main", "nf", "--wf-syntax-name-function"),
+        ("42", "mi", "--wf-syntax-literal-number"),
+    ],
+)
+def test_highlighted_rust_takes_its_colours_from_the_syntax_partial(
+    word: str, token_class: str, variable: str
+) -> None:
+    """A Rust token gets a class the partial colours with its own variable."""
+    html = highlight_code("fn main() -> u8 {\n    42\n}\n", "rust", "wf-syntax")
+    wrapper = BeautifulSoup(str(html), "html.parser").select_one("div.wf-syntax")
+    assert wrapper is not None, "the code is not wrapped in .wf-syntax"
+    classes = {
+        span.get_text(): span.get("class") for span in wrapper.select("code span")
+    }
+    assert classes.get(word) == [token_class], f"{word!r} got {classes.get(word)}"
+    css = STYLESHEET.read_text(encoding="utf-8")
+    colours = {
+        selector.strip(): declaration.strip()
+        for selectors, declaration in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+        for selector in selectors.split(",")
+    }
+    assert colours.get(f".wf-syntax .{token_class}") == f"color: var({variable});"
+    assert re.search(rf"^\s*{variable}: #[0-9a-f]{{6}};$", css, re.MULTILINE), (
+        f"{variable} is not defined in the partial"
     )
 
 

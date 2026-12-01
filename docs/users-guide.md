@@ -239,8 +239,9 @@ described above for the equivalent Netsuke and Weaver surfaces.
 ### 6.1. The main home page's Libraries group
 
 The df12 Productions home page carries a short Libraries list beneath its
-product grid. It links to [femtologging](/femtologging/), [Cuprum](/cuprum/),
-[rstest-bdd](/rstest-bdd/) and [wireframe](/wireframe/).
+product grid. It links to
+[femtologging](/femtologging/), [Cuprum](/cuprum/), [rstest-bdd](/rstest-bdd/)
+and [wireframe](/wireframe/).
 
 ## 7. rstest-bdd
 

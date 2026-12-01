@@ -326,12 +326,17 @@ that crate, so the target fails until the release is published.
 
 ### 8.3. Plate playback
 
-Each illustration is a Three.js scene with a poster image and a caption. What
-it does depends on the browser's motion setting.
+Each illustration is a Three.js scene with a poster image and a caption. The
+header's **Static / Animate** toggle sets the mode for the current tab. Choose
+**Static** to show the posters and stop the journey rail. Choose **Animate** to
+play illustrations and run the rail. Before you choose a mode, the site follows
+your browser's motion setting.
 
-- Under ordinary motion settings, plates play without controls. The hero plate
-  starts loading as the page does, and other plates start as they scroll near
-  the viewport. A plate stops drawing when it is off screen.
+- When illustrations play automatically, the hero loads with the page and
+  other plates start near the viewport. Hover over a plate or focus its **Pause
+  illustration** button to reveal the control in its top-right corner. On
+  touchscreens the button stays visible. Use **Resume illustration** to
+  continue. An off-screen plate stops drawing.
 - Under reduced motion, every plate shows its poster with a **Play
   illustration** button. Pressing it plays that plate alone, and a **Show
   still** button returns it to the poster. Scroll-linked movement does not run
@@ -339,13 +344,6 @@ it does depends on the browser's motion setting.
 - Without script, the poster and caption are the whole plate. Where the browser
   has no WebGL 2 support or the scene fails to load, the poster stays and the
   plate says "Live illustration unavailable; showing the still."
-
-The identity asked for a Pause control on every plate that plays by itself. The
-owner removed it, and the decision is recorded in the
-[wireframe sub-site notes](wireframe-site.md). Under ordinary motion settings
-the plates therefore do not meet WCAG 2.2 success criterion 2.2.2 (Pause, Stop,
-Hide). Readers who need the plates to stand still can set the browser's
-reduced-motion preference, which the site honours.
 
 ### 8.4. Copying code
 

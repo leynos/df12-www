@@ -4,18 +4,20 @@
  * Every plate is server-rendered as a complete poster with an HTML caption,
  * so the page is whole without this script, without WebGL, and in print. The
  * script adds the live scene, following section 10 of the Common Signal
- * identity (v0.4), with the owner's choice of no Pause or glow controls:
+ * identity (v0.4), with playback controls:
  *
- * - Under ordinary motion settings a plate plays without being asked and
- *   without controls: the hero as the page loads, the others as they scroll
- *   into view. Off screen or in a hidden tab, the element stops drawing.
+ * - Under ordinary motion settings a plate plays without being asked, with
+ *   a Pause control over the artwork. Off screen or in a hidden tab, the
+ *   element stops drawing.
  * - When the browser asks for reduced motion, every plate is a poster with a
  *   "Play illustration" button, and no renderer or WebGL context exists until
  *   that button is pressed. Pressing it plays that one plate, through the
  *   vendored element's `allow-motion` attribute, and offers "Show still",
  *   which returns it to the poster.
- * - If the preference changes to reduce, every live plate stops at once and
- *   every opt-in is forgotten. If it changes back, plates in view play.
+ * - The header toggle selects Static or Animate for this tab. Static removes
+ *   live scenes and stops the rail animation; Animate plays plates even if
+ *   the browser prefers reduced motion. Without a choice, the browser's
+ *   motion preference controls playback.
  * - If the runtime cannot load or a plate loses WebGL, the poster stays and
  *   says so; no control is offered that could not work. A withdrawn button
  *   that had focus hands it to the status line that explains why.
@@ -26,7 +28,7 @@
  * The scene itself is `<wireframe-plate>`, loaded on demand as an ES module
  * by dynamic `import()`; this file stays a classic script. The element owns
  * its canvas inside a shadow root and is hidden from assistive technology:
- * the poster's `alt` and the caption are the plate's one accessible
+ * the original poster's `alt` and the caption are the plate's accessible
  * description, and the buttons stay in the light DOM beside them.
  *
  * `MAX_LIVE` is a soft cap on renderers. Eviction happens only on mounting:
@@ -66,7 +68,41 @@
 
   const UNAVAILABLE = "Live illustration unavailable; showing the still.";
 
-  type Mode = "normal" | "reduced";
+  type Mode = "normal" | "reduced" | "static";
+  type MotionChoice = "static" | "animate" | null;
+  const MOTION_KEY = "wireframe-motion";
+
+  function readChoice(storage: Pick<Storage, "getItem"> | undefined): MotionChoice {
+    try {
+      const choice = storage?.getItem(MOTION_KEY);
+      if (choice === "static" || choice === "animate") return choice;
+    } catch {
+      // Playback remains usable when storage is blocked.
+    }
+    return null;
+  }
+
+  function browserStorage(): Storage | undefined {
+    try {
+      return window.sessionStorage;
+    } catch {
+      return undefined;
+    }
+  }
+
+  function selectedMode(choice: MotionChoice, reduced: boolean): Mode {
+    if (choice === "static") return "static";
+    if (choice === "animate") return "normal";
+    return reduced ? "reduced" : "normal";
+  }
+
+  /* This script loads in the head. Set the CSS motion state before the body
+     paints, while plate wiring still waits for the server-rendered markup. */
+  function applyInitialMotion(): void {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mode = selectedMode(readChoice(browserStorage()), reduced);
+    document.documentElement.dataset.wfMotion = mode === "normal" ? "animate" : "static";
+  }
 
   /* What the controller remembers about one plate between events. */
   interface PlateState {
@@ -76,6 +112,7 @@
     visible: boolean;
     /** The runtime or WebGL is unavailable for this plate. */
     failed: boolean;
+    paused: boolean;
   }
 
   /* What a plate should look like for a state: whether a live scene may be
@@ -86,6 +123,7 @@
     showControls: boolean;
     showPlay: boolean;
     showStill: boolean;
+    showPause: boolean;
     status: string;
   }
 
@@ -110,16 +148,17 @@
     loadRuntime(url: string): Promise<void>;
     /** Whether the browser can create the WebGL 2 context the runtime needs. */
     webgl: boolean;
+    storage?: Pick<Storage, "getItem" | "setItem"> | undefined;
   }
 
   /* One wired figure and its live element, if mounted. */
   interface Plate {
     figure: HTMLElement;
     stage: HTMLElement;
-    poster: HTMLImageElement;
     controls: HTMLElement;
     play: HTMLButtonElement;
     still: HTMLButtonElement;
+    pause: HTMLButtonElement;
     status: HTMLElement;
     state: PlateState;
     element: HTMLElement | null;
@@ -129,7 +168,7 @@
   /* Decide how a plate presents. A failed plate is a poster with a note;
      under reduced motion only an explicit opt-in mounts a scene, and the
      controls offer Play or Show still; under ordinary motion a plate is
-     live and has no controls. */
+     live and has a Pause overlay. */
   function presentation(mode: Mode, state: PlateState): Presentation {
     if (state.failed) {
       return {
@@ -138,7 +177,19 @@
         showControls: true,
         showPlay: false,
         showStill: false,
+        showPause: false,
         status: UNAVAILABLE,
+      };
+    }
+    if (mode === "static") {
+      return {
+        live: false,
+        allowMotion: false,
+        showControls: false,
+        showPlay: false,
+        showStill: false,
+        showPause: false,
+        status: "Still",
       };
     }
     if (mode === "normal") {
@@ -148,7 +199,8 @@
         showControls: false,
         showPlay: false,
         showStill: false,
-        status: "Playing",
+        showPause: true,
+        status: state.paused ? "Paused" : "Playing",
       };
     }
     return {
@@ -157,6 +209,7 @@
       showControls: true,
       showPlay: !state.optIn,
       showStill: state.optIn,
+      showPause: false,
       status: state.optIn ? "Playing" : "Still",
     };
   }
@@ -191,8 +244,18 @@
     const plates: Plate[] = [];
     let clock = 0;
     let runtime: Promise<void> | null = null;
+    const toggle = doc.querySelector<HTMLButtonElement>("[data-wf-motion-toggle]");
+    let choice = readChoice(deps.storage);
+    const mode = (): Mode => selectedMode(choice, deps.reducedMotion.matches);
 
-    const mode = (): Mode => (deps.reducedMotion.matches ? "reduced" : "normal");
+    function updateMotion(): void {
+      const active = mode() === "normal";
+      doc.documentElement.dataset.wfMotion = active ? "animate" : "static";
+      if (toggle) {
+        toggle.hidden = false;
+        toggle.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+    }
 
     /* Load the runtime once. If it cannot load, no plate on the page can
        play, so every plate says so at once rather than when it is reached. */
@@ -232,11 +295,6 @@
       element.setAttribute("plate", plate.figure.dataset.wfPlate ?? "");
       element.setAttribute("aria-hidden", "true");
       element.className = "wf-plate__live";
-      const still = plate.poster.cloneNode(false) as HTMLImageElement;
-      still.alt = "";
-      still.removeAttribute("class");
-      still.removeAttribute("id");
-      element.append(still);
       // `plate-state` does not bubble, so it is heard on the element itself.
       element.addEventListener("plate-state", (event) => {
         const detail = (event as CustomEvent<string>).detail;
@@ -260,33 +318,54 @@
       return shown.live ? "" : shown.status;
     }
 
-    /* Show the controls that apply. If a failure withdraws the button that
-       has focus (Show still, when the runtime fails after Play), focus moves
-       to the status line that says why, rather than falling to the body. */
+    /* Keep keyboard focus on an available control when one disappears. */
+    function restoreFocus(plate: Plate, focused: Element | null): void {
+      if (plate.state.failed) {
+        plate.status.tabIndex = -1;
+        plate.status.focus();
+        return;
+      }
+      if (focused !== plate.pause) return;
+      if (mode() === "static") toggle?.focus();
+      else if (!plate.play.hidden) plate.play.focus();
+    }
+
+    /* Show the controls that apply and preserve focus when one withdraws. */
     function showControls(plate: Plate, shown: Presentation): void {
       const focused = doc.activeElement;
       plate.controls.hidden = !shown.showControls;
       plate.play.hidden = !shown.showPlay;
       plate.still.hidden = !shown.showStill;
-      const withdrawn =
-        (focused === plate.play && plate.play.hidden) ||
-        (focused === plate.still && plate.still.hidden);
-      if (plate.state.failed && withdrawn) {
-        plate.status.tabIndex = -1;
-        plate.status.focus();
-      }
+      plate.pause.hidden = !shown.showPause;
+      plate.pause.textContent = plate.state.paused ? "Resume illustration" : "Pause illustration";
+      plate.figure.toggleAttribute("data-wf-plate-paused", plate.state.paused && shown.showPause);
+      const focusedButton = [plate.play, plate.still, plate.pause].find(
+        (button) => button === focused,
+      );
+      if (focusedButton?.hidden) restoreFocus(plate, focused);
+    }
+
+    /* A paused scene can keep its existing frame but never remount from its
+       beginning until the visitor resumes it. */
+    function canMount(plate: Plate, shown: Presentation): boolean {
+      if (!shown.live) return false;
+      if (plate.element) return true;
+      return plate.state.visible && !plate.state.paused;
     }
 
     /* Once the runtime has loaded, mount the scene if it is still wanted
        and set the attributes the current preferences ask for. */
     function attach(plate: Plate): void {
       const now = presentation(mode(), plate.state);
-      if (!now.live) return;
-      if (!plate.element && !plate.state.visible) return;
+      if (!canMount(plate, now)) return;
       mount(plate);
       const element = plate.element as HTMLElement | null;
       if (!element) return;
-      element.toggleAttribute("allow-motion", now.allowMotion);
+      element.toggleAttribute(
+        "allow-motion",
+        now.allowMotion || (choice === "animate" && deps.reducedMotion.matches),
+      );
+      element.toggleAttribute("paused", plate.state.paused);
       element.toggleAttribute("low-glow", deps.moreContrast.matches);
     }
 
@@ -294,10 +373,11 @@
        attributes, and show the controls that apply. */
     function render(plate: Plate): void {
       const shown = presentation(mode(), plate.state);
-      const wantMount = shown.live && (plate.element !== null || plate.state.visible);
+      const wantMount = canMount(plate, shown);
       if (!wantMount) unmount(plate);
       // The words go in first: a failure may move focus to them next.
-      const words = statusWords(plate, shown, wantMount);
+      const words =
+        plate.state.paused && shown.live ? "Paused" : statusWords(plate, shown, wantMount);
       plate.status.textContent = words;
       showControls(plate, shown);
       plate.figure.dataset.wfPlateState = plate.state.failed
@@ -314,6 +394,7 @@
     }
 
     function renderAll(): void {
+      updateMotion();
       for (const plate of plates) render(plate);
     }
 
@@ -325,10 +406,11 @@
       spec: string,
       viewHeight: number,
     ): void {
-      if (mode() === "reduced") {
+      if (mode() !== "normal") {
         for (const name of DRIVEN_ATTRIBUTES) element.removeAttribute(name);
         return;
       }
+      if (plate.state.paused) return;
       const box = plate.figure.getBoundingClientRect();
       const progress = (viewHeight - box.top) / (viewHeight + box.height || 1);
       for (const [name, value] of Object.entries(driven(spec, progress))) {
@@ -347,6 +429,7 @@
        control that is still there. */
     function onPlay(plate: Plate): void {
       plate.state.optIn = true;
+      plate.state.paused = false;
       plate.state.visible = true;
       render(plate);
       plate.still.focus();
@@ -359,30 +442,48 @@
       plate.play.focus();
     }
 
+    function onPause(plate: Plate): void {
+      plate.state.paused = !plate.state.paused;
+      plate.element?.toggleAttribute("paused", plate.state.paused);
+      render(plate);
+    }
+
     for (const figure of figures) {
       const stage = figure.querySelector<HTMLElement>("[data-wf-plate-stage]");
       const poster = figure.querySelector<HTMLImageElement>("[data-wf-plate-poster]");
       const controls = figure.querySelector<HTMLElement>("[data-wf-plate-controls]");
       const play = figure.querySelector<HTMLButtonElement>("[data-wf-plate-play]");
       const still = figure.querySelector<HTMLButtonElement>("[data-wf-plate-still]");
+      const pause = figure.querySelector<HTMLButtonElement>("[data-wf-plate-pause]");
       const status = figure.querySelector<HTMLElement>("[data-wf-plate-status]");
-      if (!stage || !poster || !controls || !play || !still || !status) continue;
+      if (!stage || !poster || !controls || !play || !still || !pause || !status) continue;
       const plate: Plate = {
         figure,
         stage,
-        poster,
         controls,
         play,
         still,
+        pause,
         status,
         element: null,
         seen: 0,
-        state: { optIn: false, visible: false, failed: !deps.webgl },
+        state: { optIn: false, visible: false, failed: !deps.webgl, paused: false },
       };
       plates.push(plate);
       play.addEventListener("click", () => onPlay(plate));
       still.addEventListener("click", () => onStill(plate));
+      pause.addEventListener("click", () => onPause(plate));
     }
+
+    toggle?.addEventListener("click", () => {
+      choice = mode() === "normal" ? "static" : "animate";
+      try {
+        deps.storage?.setItem(MOTION_KEY, choice);
+      } catch {
+        // The current page still follows the visitor's choice.
+      }
+      renderAll();
+    });
 
     const observer = deps.observe((entries) => {
       for (const entry of entries) {
@@ -428,14 +529,20 @@
 
   /* Wire the page's plates with the browser's own dependencies. */
   function init(): void {
+    const storage = browserStorage();
+    const observerAvailable = typeof window.IntersectionObserver === "function";
     const controller = createPlateController({
       document,
       reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)"),
       moreContrast: window.matchMedia("(prefers-contrast: more), (forced-colors: active)"),
-      observe: (callback) => new IntersectionObserver(callback, { rootMargin: "200px 0px" }),
+      observe: (callback) =>
+        observerAvailable
+          ? new IntersectionObserver(callback, { rootMargin: "200px 0px" })
+          : { observe() {} },
       loadRuntime: (url) =>
         import(url).then(() => customElements.whenDefined("wireframe-plate")).then(() => undefined),
-      webgl: typeof window.WebGL2RenderingContext === "function",
+      webgl: observerAvailable && typeof window.WebGL2RenderingContext === "function",
+      storage,
     });
     if (!document.querySelector("[data-wf-drive]")) return;
     let queued = false;
@@ -458,8 +565,10 @@
   if (
     typeof document !== "undefined" &&
     typeof window !== "undefined" &&
-    typeof window.IntersectionObserver === "function"
+    typeof window.matchMedia === "function" &&
+    (typeof module === "undefined" || !module.exports)
   ) {
+    applyInitialMotion();
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", init);
     } else {

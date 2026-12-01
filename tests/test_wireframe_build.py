@@ -392,6 +392,9 @@ def test_a_plate_is_whole_without_script(built_site: Path) -> None:
     for page in _pages():
         soup = _soup(page)
         assert not soup.select("wireframe-plate"), f"{page}: a live plate in markup"
+        motion_toggle = soup.select_one("header [data-wf-motion-toggle]")
+        assert motion_toggle is not None, page
+        assert motion_toggle.has_attr("hidden"), page
         for figure in soup.select("figure.wf-plate"):
             plate = str(figure["data-wf-plate"])
             poster = figure.select_one(
@@ -407,7 +410,10 @@ def test_a_plate_is_whole_without_script(built_site: Path) -> None:
             title = caption.select_one(".wf-plate__title")
             assert title is not None
             assert title.get_text(strip=True), f"{page}: plate {plate} untitled"
-            for button in controls.select("button"):
+            pause = figure.select_one("button[data-wf-plate-pause]")
+            assert pause is not None, page
+            assert pause.has_attr("hidden"), page
+            for button in [pause, *controls.select("button")]:
                 assert button.get("type") == "button"
                 assert button.get("aria-describedby") == title["id"]
             assert figure.get("data-wf-plate-runtime") == (
@@ -614,11 +620,11 @@ def test_every_guide_is_listed_and_configured(built_site: Path) -> None:
 
 
 def test_pages_load_their_scripts(built_site: Path) -> None:
-    """Every page loads the copy and plate scripts, both classic and deferred.
+    """Every page runs the plate bootstrap before paint and defers copy code.
 
-    The plate script returns at once on a page without plates. The plate
-    runtime is not a script tag: plates.js imports it on demand, so a page
-    whose plates stay posters never fetches it.
+    Both are classic scripts. The head script sets motion mode before the
+    browser can display a poster in Animate mode. It imports the plate
+    runtime on demand after the page is parsed.
     """
     assert built_site.is_dir()
     expected = ["/wireframe/assets/js/copy-code.js", "/wireframe/assets/js/plates.js"]
@@ -626,7 +632,11 @@ def test_pages_load_their_scripts(built_site: Path) -> None:
         soup = _soup(page)
         scripts = soup.select("script[src]")
         assert [script.get("src") for script in scripts] == expected, page
-        assert all(script.has_attr("defer") for script in scripts), page
+        copy_script, plate_script = scripts
+        assert copy_script.has_attr("defer"), page
+        assert plate_script.find_parent("head") is not None, page
+        assert not plate_script.has_attr("defer"), page
+        assert not plate_script.has_attr("async"), page
         assert not any(script.get("type") == "module" for script in scripts), page
     for name in ("copy-code.js", "plates.js"):
         assert (PUBLIC_SITE / "assets" / "js" / name).is_file()

@@ -348,19 +348,20 @@
 }
 
 /* The focus pull and the rise, tied to scroll. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .wf-plate--scene .wf-plate__stage,
-    .wf-plate--interlude .wf-plate__stage {
-      animation: wf-focus-pull linear both;
-      animation-timeline: view();
-    }
+@supports (animation-timeline: view()) {
+  [data-wf-motion="animate"] :is(.wf-plate--scene, .wf-plate--interlude) .wf-plate__stage {
+    animation: wf-focus-pull linear both;
+    animation-timeline: view();
+  }
 
-    .wf-scene__copy {
-      animation: wf-rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 40%;
-    }
+  [data-wf-motion="animate"] [data-wf-plate-paused] .wf-plate__stage {
+    animation-play-state: paused;
+  }
+
+  [data-wf-motion="animate"] .wf-scene__copy {
+    animation: wf-rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 40%;
   }
 }
 
@@ -485,6 +486,12 @@
 .wf-flythrough__story:focus-visible strong {
   color: var(--color-flow);
   text-decoration: underline;
+}
+
+@media (width < 640px) {
+  .wf-flythrough:has(.wf-plate__pause:not([hidden])) .wf-flythrough__story {
+    top: 4rem;
+  }
 }
 
 .wf-flythrough__kicker {

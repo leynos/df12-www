@@ -92,9 +92,9 @@ svg {
     scroll-behavior: auto;
   }
 
-  *,
-  *::before,
-  *::after {
+  html:not([data-wf-motion="animate"]) *,
+  html:not([data-wf-motion="animate"]) *::before,
+  html:not([data-wf-motion="animate"]) *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

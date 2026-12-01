@@ -285,7 +285,7 @@
    The rail is the glowing trace of the original scope site, kept at the
    owner's request: an amber core with a phosphor halo, a brighter pulse
    running down it, and stations that light as the section scrolls past.
-   Under reduced motion it is lit from the start and does not move. */
+   In Static mode it is lit from the start and does not move. */
 .wf-journey {
   padding-block: 5rem;
 }
@@ -379,30 +379,26 @@
   transform-origin: top;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .wf-track::after {
-    animation: wf-rail-pulse 2.8s linear infinite;
-  }
+[data-wf-motion="animate"] .wf-track::after {
+  animation: wf-rail-pulse 2.8s linear infinite;
 }
 
 @supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .wf-track::after {
-      animation:
-        wf-rail-pulse 2.8s linear infinite,
-        wf-light-rail linear both;
-      animation-range:
-        normal,
-        entry 40% cover 70%;
-      animation-timeline: auto, view();
-    }
+  [data-wf-motion="animate"] .wf-track::after {
+    animation:
+      wf-rail-pulse 2.8s linear infinite,
+      wf-light-rail linear both;
+    animation-range:
+      normal,
+      entry 40% cover 70%;
+    animation-timeline: auto, view();
+  }
 
-    /* Each station lights as it crosses the middle of the viewport. */
-    .wf-track__node {
-      animation: wf-node-ignite linear both;
-      animation-range: cover 30% cover 50%;
-      animation-timeline: view();
-    }
+  /* Each station lights as it crosses the middle of the viewport. */
+  [data-wf-motion="animate"] .wf-track__node {
+    animation: wf-node-ignite linear both;
+    animation-range: cover 30% cover 50%;
+    animation-timeline: view();
   }
 }
 

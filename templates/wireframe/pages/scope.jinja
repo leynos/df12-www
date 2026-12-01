@@ -60,8 +60,9 @@
 
   <section aria-labelledby="beam">
     <h2 id="beam">How the plates move</h2>
-    <p>With ordinary motion settings, a plate plays by itself: the hero as the page loads, the others as they come into view. A plate that scrolls out of view, or a tab left in the background, stops drawing until it returns.</p>
-    <p>If the browser asks for reduced motion, every plate starts as its complete still, with a <strong>Play illustration</strong> button. Pressing it plays that one plate and offers <strong>Show still</strong>; nothing else on the page moves. If the preference changes while a plate is playing, it stops at once. Under <code>prefers-contrast: more</code> the live plates draw without their halo. In <a href="/wireframe/commons/">the story</a>, some scenes also follow the reader&rsquo;s scroll: a camera moves in, the queued traffic slows to a stop while the queue is centred, and the glass bends under the strain. None of that happens under reduced motion. Without JavaScript or WebGL, and in print, the still is the plate.</p>
+    <p>Choose <strong>Static</strong> in the header to stop the plates and journey rail, or <strong>Animate</strong> to play them. The choice stays with you as you read in this tab. An autoplaying plate has a <strong>Pause illustration</strong> control at its top right. Hover over the plate or focus the control to reveal it. On touchscreens it stays visible.</p>
+    <p>Before you choose a mode, the site follows your browser&rsquo;s motion setting. With reduced motion, every plate starts as its complete still. <strong>Play illustration</strong> animates that one plate without scroll effects, and <strong>Show still</strong> returns to its poster. Without JavaScript or WebGL, and in print, the still is the plate.</p>
+    <p>Some scenes in <a href="/wireframe/commons/">the story</a> follow the reader&rsquo;s scroll in Animate mode. A camera moves in, queued traffic slows as the queue is centred, and glass bends under the strain. A plate stops drawing when it goes off screen or its tab goes into the background. Under <code>prefers-contrast: more</code>, live plates draw without their halo.</p>
   </section>
 
   <section aria-labelledby="type">

@@ -153,6 +153,54 @@
   color: var(--color-ink);
 }
 
+.wf-motion-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--color-tick);
+  background: var(--color-void);
+  color: var(--color-ink-muted);
+  font: 700 0.75rem / 1.2 var(--font-sans);
+  cursor: pointer;
+}
+
+.wf-motion-toggle[hidden] {
+  display: none;
+}
+
+.wf-motion-toggle span {
+  padding: 0.375rem;
+}
+
+.wf-motion-toggle[aria-pressed="false"] span:first-child,
+.wf-motion-toggle[aria-pressed="true"] span:last-child {
+  background: var(--color-signal);
+  color: var(--color-void);
+}
+
+@media (width < 1024px) {
+  .wf-motion-toggle {
+    margin-inline-start: auto;
+  }
+
+  .wf-motion-toggle:not([hidden]) + .wf-mobile {
+    margin-inline-start: 0;
+  }
+}
+
+@media (width < 480px) {
+  .wf-mast__inner {
+    gap: 0.5rem;
+  }
+
+  .wf-mast .wf-brand img {
+    width: clamp(5rem, 26vw, 8rem);
+    height: auto;
+  }
+}
+
 @media (width >= 1024px) {
   .wf-nav,
   .wf-mast__actions {
@@ -165,6 +213,14 @@
 }
 
 @media (1024px <= width < 1280px) {
+  .wf-mast__inner {
+    gap: 0.5rem;
+  }
+
+  .wf-mast .wf-brand img {
+    height: 2.375rem;
+  }
+
   .wf-nav a {
     padding-inline: 0.45rem;
   }
@@ -340,6 +396,7 @@
    their contrast never depends on a frame of the animation. Without the
    script the controls stay hidden and the poster is the plate. */
 .wf-plate {
+  position: relative;
   min-width: 0;
   margin: 0;
 }
@@ -356,6 +413,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Keep the poster's alt text available while the live scene paints in. */
+[data-wf-motion="animate"] .wf-plate:not([data-wf-plate-state="fallback"]) .wf-plate__poster {
+  opacity: 0;
 }
 
 /* The vendored element styles its own host at 16:9; the stage decides. */
@@ -395,6 +457,20 @@
 
 .wf-plate__button:hover {
   border-color: var(--color-signal);
+}
+
+.wf-plate__pause {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 0.75rem;
+  inset-inline-end: 0.75rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wf-plate:not(:hover, :focus-within, [data-wf-plate-paused]) .wf-plate__pause {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .wf-plate__status {
@@ -468,6 +544,17 @@
 }
 
 @media (forced-colors: active) {
+  .wf-motion-toggle {
+    border-color: ButtonText;
+  }
+
+  .wf-motion-toggle[aria-pressed="false"] span:first-child,
+  .wf-motion-toggle[aria-pressed="true"] span:last-child {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
   .wf-plate__button {
     border-color: ButtonText;
   }
@@ -475,6 +562,12 @@
 
 /* Print the poster and its caption; a printed page cannot press Play. */
 @media print {
+  [data-wf-motion] .wf-plate .wf-plate__poster {
+    opacity: 1 !important;
+  }
+
+  .wf-motion-toggle,
+  .wf-plate__pause,
   .wf-plate__controls,
   .wf-plate__live {
     display: none !important;

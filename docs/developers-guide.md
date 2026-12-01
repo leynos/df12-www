@@ -1504,14 +1504,19 @@ rests on, and the provenance of the art. Four mechanisms are specific to it.
   hashes. `make check-wireframe-plates` rebuilds and compares.
   `templates/wireframe/data/plates.jinja` catalogues each plate's title, alt
   text, caption, and status, and the `plate` macro renders the poster, hidden
-  controls, and caption. `plates.ts`, a classic script, imports the module on
-  demand and mounts `<wireframe-plate>` over the poster: on load for the hero
-  and on intersection for the rest under ordinary motion, and only on a Play
-  click under reduced motion, through the local `allow-motion` patch. It is
-  rung 6 because the scene is a vendored custom element with its own canvas
-  lifecycle; the site's own code stays a rung-5 script. The `scene` macro sets
-  a plate full-bleed behind a chapter's words with a diagram projected beside
-  them, and `interlude` breaks a plate out of a guide's column; both live in
+  controls, and caption. `plates.ts` sets the initial motion mode in the head
+  so a poster never flashes before a live scene's paint-in. It imports the
+  module on demand and mounts `<wireframe-plate>`: on load for the hero and on
+  intersection for the rest when animation is enabled. The header toggle saves
+  an explicit choice in session storage and sets `data-wf-motion` on the
+  document root to coordinate CSS and the controller. Static removes the
+  scenes, and each autoplaying plate's pause overlay stops its clock and scroll
+  drive. When the browser requests reduced motion, a Play click opts in one
+  plate through the local `allow-motion` patch. It is rung 6 because the scene
+  is a vendored custom element with its own canvas lifecycle; the site's own
+  code stays a rung-5 script. The `scene` macro sets a plate full-bleed behind
+  a chapter's words with a diagram projected beside them, and `interlude`
+  breaks a plate out of a guide's column; both live in
   `src/styles/wireframe/scenes.css`. `data-wf-drive` ties a plate's camera,
   clock, or glass to the scroll under ordinary motion. A patch that redraws a
   scene needs its still re-rendered with `make wireframe-posters`, which runs

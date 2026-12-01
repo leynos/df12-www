@@ -2,7 +2,7 @@
  * @file Tests for wireframe's plate playback.
  *
  * The Common Signal identity (v0.4, section 10) fixes how a plate behaves in
- * each motion mode, with the owner's choice of no Pause or glow controls, and
+ * each motion mode, including the header toggle and plate Pause control, and
  * these tests hold the script to that table. The `presentation` suite checks
  * the pure decision for every state. The controller suite mounts figures
  * shaped like the `plate` macro in `templates/wireframe/components.jinja` and
@@ -19,8 +19,10 @@
  * progress.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 import fc from "fast-check";
 
 const require = createRequire(import.meta.url);
@@ -29,6 +31,28 @@ const { presentation, driven, createPlateController, MAX_LIVE } = require(`../..
 
 const RUNTIME = "/wireframe/assets/vendor/plates/wireframe-plate.js";
 
+test.each([
+  [false, null, "animate"],
+  [true, null, "static"],
+  [false, "static", "static"],
+  [true, "animate", "animate"],
+])(
+  "the head script sets %s reduced / %s saved to %s before DOMContentLoaded",
+  (reduced, saved, expected) => {
+    const doc = {
+      documentElement: { dataset: {} },
+      readyState: "loading",
+      addEventListener() {},
+    };
+    const browser = {
+      matchMedia: () => ({ matches: reduced }),
+      sessionStorage: { getItem: () => saved },
+    };
+    runInNewContext(readFileSync(SCRIPT, "utf8"), { document: doc, window: browser });
+    expect(doc.documentElement.dataset.wfMotion).toBe(expected);
+  },
+);
+
 /* One figure as the macro renders it, reduced to what the script reads. */
 function figure(id, { eager = false, drive = "" } = {}) {
   return `
@@ -36,6 +60,7 @@ function figure(id, { eager = false, drive = "" } = {}) {
       <div class="wf-plate__stage" data-wf-plate-stage>
         <img class="wf-plate__poster" data-wf-plate-poster src="/p/${id}.webp" alt="Plate ${id}" width="929" height="494">
       </div>
+      <button type="button" data-wf-plate-pause hidden>Pause illustration</button>
       <div class="wf-plate__controls" data-wf-plate-controls hidden>
         <button type="button" data-wf-plate-play>Play illustration</button>
         <button type="button" data-wf-plate-still hidden>Show still</button>
@@ -65,10 +90,14 @@ function mediaQuery(matches) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /* Mount `ids` and wire them with fakes; returns the handles a test drives. */
-function setup(ids, { reduced = false, contrast = false, webgl = true, load, drive = "" } = {}) {
-  document.body.innerHTML = ids.map((id, i) => figure(id, { eager: i === 0, drive })).join("");
+function setup(
+  ids,
+  { reduced = false, contrast = false, webgl = true, load, drive = "", saved = null } = {},
+) {
+  document.body.innerHTML = `<button type="button" data-wf-motion-toggle hidden aria-pressed="false">Motion</button>${ids.map((id, i) => figure(id, { eager: i === 0, drive })).join("")}`;
   let notify = () => undefined;
   const loads = [];
+  const stored = new Map(saved ? [["wireframe-motion", saved]] : []);
   const deps = {
     document,
     reducedMotion: mediaQuery(reduced),
@@ -82,6 +111,10 @@ function setup(ids, { reduced = false, contrast = false, webgl = true, load, dri
       return load ? load() : Promise.resolve();
     },
     webgl,
+    storage: {
+      getItem: (key) => stored.get(key) ?? null,
+      setItem: (key, value) => stored.set(key, value),
+    },
   };
   const controller = createPlateController(deps);
   const fig = (id) => document.querySelector(`[data-wf-plate="${id}"]`);
@@ -94,6 +127,9 @@ function setup(ids, { reduced = false, contrast = false, webgl = true, load, dri
     controls: (id) => fig(id).querySelector("[data-wf-plate-controls]"),
     play: (id) => fig(id).querySelector("[data-wf-plate-play]"),
     still: (id) => fig(id).querySelector("[data-wf-plate-still]"),
+    pause: (id) => fig(id).querySelector("[data-wf-plate-pause]"),
+    toggle: document.querySelector("[data-wf-motion-toggle]"),
+    stored,
     status: (id) => fig(id).querySelector("[data-wf-plate-status]").textContent,
     async see(id, inView = true) {
       notify([{ target: fig(id), isIntersecting: inView }]);
@@ -104,9 +140,10 @@ function setup(ids, { reduced = false, contrast = false, webgl = true, load, dri
 
 afterEach(() => {
   document.body.innerHTML = "";
+  delete document.documentElement.dataset.wfMotion;
 });
 
-const base = { optIn: false, visible: true, failed: false };
+const base = { optIn: false, visible: true, failed: false, paused: false };
 
 /* More plates than the cap, so the cap has to choose. */
 const CAP_IDS = ["06", "09", "15", "21", "26", "27", "29"];
@@ -140,11 +177,12 @@ const DRIVEN_RANGES = {
 };
 
 describe("presentation", () => {
-  test("ordinary motion plays with no controls at all", () => {
+  test("ordinary motion plays with a Pause overlay", () => {
     const shown = presentation("normal", base);
     expect(shown.live).toBe(true);
     expect(shown.allowMotion).toBe(false);
     expect(shown.showControls).toBe(false);
+    expect(shown.showPause).toBe(true);
   });
 
   test("reduced motion is a still with a Play button until the visitor opts in", () => {
@@ -173,10 +211,17 @@ describe("presentation", () => {
       expect(shown.status).toContain("unavailable");
     }
   });
+
+  test("static choice presents a poster without playback controls", () => {
+    const shown = presentation("static", base);
+    expect(shown.live).toBe(false);
+    expect(shown.showPause).toBe(false);
+    expect(shown.showControls).toBe(false);
+  });
 });
 
 describe("ordinary motion", () => {
-  test("a plate mounts once it is in view, with its controls hidden", async () => {
+  test("a plate mounts once it is in view, with a Pause overlay", async () => {
     const page = setup(["27"]);
     expect(page.live("27")).toBeNull();
     await page.see("27");
@@ -187,6 +232,59 @@ describe("ordinary motion", () => {
     expect(live.hasAttribute("paused")).toBe(false);
     expect(live.hasAttribute("allow-motion")).toBe(false);
     expect(page.controls("27").hidden).toBe(true);
+    expect(page.pause("27").hidden).toBe(false);
+  });
+
+  test("Pause freezes the plate and its scroll drive until Resume", async () => {
+    const page = setup(["27"], { drive: "approach hold strain" });
+    await page.see("27");
+    page.fig("27").getBoundingClientRect = () => ({ top: 900, height: 500 });
+    page.controller.drive(900);
+    const live = page.live("27");
+    const approach = live.getAttribute("approach");
+    page.pause("27").click();
+    expect(live.hasAttribute("paused")).toBe(true);
+    expect(page.fig("27").hasAttribute("data-wf-plate-paused")).toBe(true);
+    expect(page.pause("27").textContent).toBe("Resume illustration");
+    page.fig("27").getBoundingClientRect = () => ({ top: -500, height: 500 });
+    page.controller.drive(900);
+    expect(live.getAttribute("approach")).toBe(approach);
+    page.pause("27").click();
+    expect(live.hasAttribute("paused")).toBe(false);
+    page.controller.drive(900);
+    expect(live.getAttribute("approach")).not.toBe(approach);
+  });
+
+  test("a paused plate stays on its poster after global Static until Resume", async () => {
+    const page = setup(["27"]);
+    await page.see("27");
+    page.pause("27").click();
+    page.toggle.click();
+    expect(page.live("27")).toBeNull();
+    page.toggle.click();
+    await settle();
+    expect(page.live("27")).toBeNull();
+    expect(page.pause("27").hidden).toBe(false);
+    expect(page.pause("27").textContent).toBe("Resume illustration");
+    page.pause("27").click();
+    await settle();
+    expect(page.live("27")).not.toBeNull();
+    expect(page.live("27").hasAttribute("paused")).toBe(false);
+  });
+
+  test("eviction leaves a paused plate on its poster until Resume", async () => {
+    const ids = ["06", "15", "21", "26", "27"];
+    const page = setup(ids);
+    for (const id of ids.slice(0, 4)) await page.see(id);
+    page.pause("06").click();
+    await page.see("06", false);
+    await page.see("27");
+    await page.see("06");
+    expect(page.live("06")).toBeNull();
+    expect(page.pause("06").textContent).toBe("Resume illustration");
+    page.pause("06").click();
+    await settle();
+    expect(page.live("06")).not.toBeNull();
   });
 
   test("the hero loads the runtime at once; other plates wait for their turn", () => {
@@ -194,11 +292,10 @@ describe("ordinary motion", () => {
     expect(page.loads).toEqual([RUNTIME]);
   });
 
-  test("the live element carries a poster copy that is not announced twice", async () => {
+  test("the live element starts without a slotted poster", async () => {
     const page = setup(["27"]);
     await page.see("27");
-    const copy = page.live("27").querySelector("img");
-    expect(copy.getAttribute("alt")).toBe("");
+    expect(page.live("27").querySelector("img")).toBeNull();
     expect(page.fig("27").querySelector("[data-wf-plate-poster]").alt).toBe("Plate 27");
   });
 
@@ -270,7 +367,66 @@ describe("reduced motion", () => {
   });
 });
 
+describe("header motion toggle", () => {
+  test("Static stops playback and the rail, then Animate restores both", async () => {
+    const page = setup(["27"]);
+    await page.see("27");
+    expect(page.toggle.hidden).toBe(false);
+    expect(page.toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(document.documentElement.dataset.wfMotion).toBe("animate");
+    page.toggle.click();
+    expect(page.live("27")).toBeNull();
+    expect(page.pause("27").hidden).toBe(true);
+    expect(document.documentElement.dataset.wfMotion).toBe("static");
+    expect(page.stored.get("wireframe-motion")).toBe("static");
+    page.toggle.click();
+    await settle();
+    expect(page.live("27")).not.toBeNull();
+    expect(document.documentElement.dataset.wfMotion).toBe("animate");
+  });
+
+  test("a saved Static choice prevents even the hero from loading", async () => {
+    const page = setup(["27"], { saved: "static" });
+    await page.see("27");
+    expect(page.loads).toEqual([]);
+    expect(page.live("27")).toBeNull();
+    expect(page.toggle.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  test("explicit Animate overrides reduced motion and ignores later system changes", async () => {
+    const page = setup(["27"], { reduced: true });
+    await page.see("27");
+    page.toggle.click();
+    await settle();
+    expect(page.live("27").hasAttribute("allow-motion")).toBe(true);
+    expect(page.pause("27").hidden).toBe(false);
+    page.deps.reducedMotion.set(false);
+    page.deps.reducedMotion.set(true);
+    expect(page.live("27")).not.toBeNull();
+    expect(document.documentElement.dataset.wfMotion).toBe("animate");
+  });
+
+  test("the header still controls the rail when there are no plates or WebGL", () => {
+    const page = setup([], { webgl: false });
+    expect(page.toggle.hidden).toBe(false);
+    page.toggle.click();
+    expect(document.documentElement.dataset.wfMotion).toBe("static");
+  });
+});
+
 describe("a change of motion preference", () => {
+  test("Play after a change to reduced motion clears a local pause", async () => {
+    const page = setup(["27"]);
+    await page.see("27");
+    page.pause("27").click();
+    page.deps.reducedMotion.set(true);
+    expect(page.live("27")).toBeNull();
+    page.play("27").click();
+    await settle();
+    expect(page.live("27")).not.toBeNull();
+    expect(page.live("27").hasAttribute("paused")).toBe(false);
+    expect(page.live("27").hasAttribute("allow-motion")).toBe(true);
+  });
   test("to reduce stops every plate and forgets every opt-in", async () => {
     const page = setup(["27", "29"], { reduced: true });
     await page.see("27");

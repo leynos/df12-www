@@ -119,8 +119,7 @@ original mood book's palette and premise: a legible civic network drawn in
 early-1980s X-Y vector geometry, with deliberate roads and junctions, crisp
 line cores, limited local bloom, and generous near-black space. Version 0.4
 superseded 0.3 on two points that govern this site: keep the existing home page
-in its order, and let the plates play under ordinary motion settings, with
-posters and Play controls only when the browser asks for reduced motion.
+in its order and let the plates play under ordinary motion settings.
 
 This branch, `wireframe-common-signal`, was cut from `0227ac5` at the owner's
 request. A v0.3 pass made on `wireframe-www` (`f3c317b`) reorganized the home
@@ -158,11 +157,9 @@ taken from it except the checked logo hashes, which match.
   journey rail keeps the original site's amber trace at the owner's request:
   `--color-trace` `#FFB347`, outside the palette and used for that trace and
   its stations only, with a three-layer halo and a pulse that runs down it
-  every 2.8 seconds. Its stations light as they scroll past. Under reduced
-  motion the rail is lit and still; under more contrast its halo and pulse go.
-  The pulse is continuous motion without a pause control, as the plates now
-  are. The deflection glitch on the hero line and the wordmark's ignition were
-  removed: the identity excludes recurring glitches and logo motion.
+  every 2.8 seconds. Its stations light as they scroll past. In Static mode the
+  rail is lit and still. The identity excludes recurring glitches and logo
+  motion, so the hero line and wordmark stay steady.
 - **Icons.** `src/static/wireframe/assets/icons/sprite.svg` draws frame,
   route, gates, pulses, fragments, outbound, proof, and budget on a 24 by 24
   grid.
@@ -413,31 +410,38 @@ plate's ID to `PATCHED` in `scripts/render_wireframe_posters.py`.
 
 `explicit-motion.patch` adds an `allow-motion` attribute. The pinned element
 always draws a fixed still when `prefers-reduced-motion: reduce` matches, so
-without it a Play button under reduced motion could not animate anything. The
-site sets it only from a Play click, on that one element, and removes the
-element when the preference changes. Global media queries are not spoofed and
-no permission is stored.
+without it the site could not let visitors animate a plate under reduced
+motion. The site sets it on a plate opted in through Play or on plates the
+visitor enables through the header's Animate setting.
 
 To add a plate, add its ID to `POSTERS` in the import script, rerun it, and add
 a catalogue entry; a test fails if the two disagree.
 
 ### Playback
 
-`plates.ts` is a classic script on every page. It imports the module only when
-a plate may render, and never under reduced motion until Play.
+`plates.ts` runs in the head to select the motion mode before first paint. In
+Animate, each stage stays blank until its scene paints in. The poster keeps its
+alt text and becomes visible if playback fails. The Three.js module loads only
+when a plate may render. The header's **Static / Animate** toggle applies
+across page navigation in the current tab. An explicit choice takes precedence
+over the browser's preference and is stored in session storage when available.
+CSS reads `data-wf-motion` on the document root for the journey rail and
+scroll-driven scenes.
 
-| Situation                                    | Result                                                                                       |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Ordinary motion, page load                   | The hero's module load starts at once; the scene mounts and plays when in view, no Play gate |
-| Ordinary motion, a plate scrolls into view   | It mounts and plays, with no controls                                                        |
-| Reduced motion at load                       | Posters only, with **Play illustration**; no module, no WebGL                                |
-| Play under reduced motion                    | That plate alone plays, with **Show still** to return it to the poster                       |
-| Preference changes to reduce                 | Every scene is removed at once and every opt-in is forgotten                                 |
-| Preference changes back                      | Plates in view play again                                                                    |
-| No JavaScript                                | The poster and caption; controls stay hidden                                                 |
-| No WebGL 2, a failed import, or context loss | The poster, with "Live illustration unavailable; showing the still."                         |
-| `prefers-contrast: more` or forced colours   | Live scenes draw with low glow                                                               |
-| Print                                        | The poster and caption; no controls                                                          |
+| Situation                                        | Result                                                                                       |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Ordinary motion, page load                       | The hero's module load starts at once; the scene mounts and plays when in view, no Play gate |
+| A plate scrolls into view in Animate             | It mounts and plays with a **Pause illustration** overlay                                    |
+| Pause an autoplaying plate                       | That plate freezes and offers **Resume illustration**                                        |
+| Static selected in the header                    | Posters replace the scenes and the journey rail stops                                        |
+| Animate selected in the header                   | In-view plates can play and the journey rail animates                                        |
+| Reduced motion at load                           | Posters only, with **Play illustration**; no module, no WebGL                                |
+| Play under reduced motion                        | That plate alone plays, with **Show still** to return it to the poster                       |
+| Browser preference changes without a site choice | Reduced motion removes scenes and forgets opt-ins. Ordinary motion lets visible plates play  |
+| No JavaScript                                    | The poster and caption; controls stay hidden                                                 |
+| No WebGL 2, a failed import, or context loss     | The poster, with "Live illustration unavailable; showing the still."                         |
+| `prefers-contrast: more` or forced colours       | Live scenes draw with low glow                                                               |
+| Print                                            | The poster and caption; no controls                                                          |
 
 Four renderers is a soft cap. Eviction happens only when a plate mounts: it
 releases the least recently seen plate that is out of view, and never one in
@@ -445,29 +449,23 @@ view. So more than four plates in view keep more than four renderers, and once
 that has happened the extra renderers stay until later mounts evict them, even
 after their plates leave view.
 
-A figure with `data-wf-drive` follows the reader's scroll under ordinary motion.
+A playing figure with `data-wf-drive` follows the reader's scroll in Animate.
 `approach` dollies the camera in as the plate rises through the viewport;
 `hold` slows the scene's clock to 6% of normal speed while the plate is
 centred, so the queued frames on the avenue all but stop, which is
 back-pressure drawn; `strain` bends the glass at the same moment. CSS adds a
 scroll-driven focus pull to scenes and interludes: blurred and dimmed as they
-enter and leave, sharp in the middle. None of it runs under reduced motion, not
-even after Play: scroll-linked movement is still movement. The element suspends
-its own frames off screen and in a hidden tab, and caps itself at 30 frames a
-second.
+enter and leave, sharp in the middle. Local pause freezes the plate's scroll
+effects. In the browser's default reduced-motion mode, an individual Play click
+animates the plate without scroll effects. The element suspends its own frames
+off screen and in a hidden tab and caps itself at 30 frames a second.
 
 The element is hidden from assistive technology. The poster's `alt` and the
 caption are the plate's one description; a civic setting's poster has empty alt
-text. The buttons are native, outside the art, 44 pixels tall, and described by
-the plate's title.
-
-The identity asks for a Pause control on every autoplaying plate and an
-optional glow control. The owner removed both on 19 November 2026. The plates
-therefore move for longer than five seconds with no way to stop them under
-ordinary motion, which WCAG 2.2's Pause, Stop, Hide criterion (2.2.2) asks for;
-a visitor who needs stillness has to set the browser's reduced-motion
-preference, which the site honours. Restore a Pause control before claiming
-WCAG 2.2 AA conformance for the plates.
+text. The plate's title describes its native playback buttons, which have a
+44-pixel minimum height. The pause overlay sits above the art and appears on
+hover or focus. It stays visible on touchscreens and while the plate is paused.
+The header toggle stops the journey rail and all plates for WCAG 2.2 SC 2.2.2.
 
 ## Release evidence
 

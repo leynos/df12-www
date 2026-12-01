@@ -137,6 +137,7 @@ PLATES = """JSON.stringify([...document.querySelectorAll('[data-wf-plate]')]
     motion: live ? live.hasAttribute('allow-motion') : false,
     play: !f.querySelector('[data-wf-plate-play]').hidden,
     still: !f.querySelector('[data-wf-plate-still]').hidden,
+    pause: !f.querySelector('[data-wf-plate-pause]').hidden,
     hidden: f.querySelector('[data-wf-plate-controls]').hidden,
   };
 }))"""
@@ -145,6 +146,11 @@ PLATES = """JSON.stringify([...document.querySelectorAll('[data-wf-plate]')]
 HERO_PLAY = (
     "document.querySelector('[data-wf-plate=\"27\"] [data-wf-plate-play]').click()"
 )
+HERO_PAUSE = "document.querySelector('[data-wf-plate=\"27\"] [data-wf-plate-pause]')"
+MOTION_TOGGLE = "document.querySelector('[data-wf-motion-toggle]')"
+HERO_POSTER_OPACITY = """JSON.stringify(getComputedStyle(
+    document.querySelector('[data-wf-plate="27"] [data-wf-plate-poster]')
+).opacity)"""
 
 # A plate the renderer is drawing and animating.
 PLAYING = ("scanning", "stable")
@@ -158,6 +164,7 @@ class PlateState(typ.TypedDict):
     motion: bool
     play: bool
     still: bool
+    pause: bool
     hidden: bool
 
 
@@ -182,14 +189,77 @@ def _await_plate(
 def test_the_hero_plate_plays_without_a_play_gate(
     drive: cabc.Callable[..., str], served: str
 ) -> None:
-    """Under ordinary motion, Plate 27 starts on load, with no controls."""
+    """Plate 27 starts on load and can be paused and resumed in place."""
     _open(drive, served, "", DESKTOP)
     hero = _await_plate(drive, "27", PLAYING)
     assert hero["live"] in PLAYING, f"the hero never started: {hero}"
-    assert hero["hidden"], "ordinary motion shows no playback controls"
+    assert _evaluate(drive, HERO_POSTER_OPACITY) == "0"
+    assert hero["hidden"], "the reduced-motion controls are hidden during autoplay"
+    assert hero["pause"], "the autoplay pause overlay is available"
     assert not hero["motion"], "ordinary motion needs no opt-in"
     below = _plates(drive)["15"]
     assert below["live"] is None, "a plate far below the fold rendered early"
+    drive("eval", f"{HERO_PAUSE}.focus()")
+    opacity = _evaluate(
+        drive, f"JSON.stringify(getComputedStyle({HERO_PAUSE}).opacity)"
+    )
+    assert opacity == "1", "keyboard focus did not reveal the overlay"
+    drive("press", "Space")
+    paused = _await_plate(drive, "27", ("paused",))
+    assert paused["live"] == "paused", paused
+    drive("press", "Space")
+    resumed = _await_plate(drive, "27", PLAYING)
+    assert resumed["live"] in PLAYING, resumed
+
+
+@pytest.mark.timeout(300)
+def test_the_header_motion_setting_stops_the_rail_and_persists(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """Static stops the rail and scenes across pages until Animate is chosen."""
+    _open(drive, served, "", DESKTOP)
+    hero = _await_plate(drive, "27", PLAYING)
+    assert hero["live"] in PLAYING, hero
+    rail = (
+        "JSON.stringify(getComputedStyle(document.querySelector('.wf-track'), "
+        "'::after').animationName)"
+    )
+    assert "wf-rail-pulse" in _evaluate(drive, rail)
+    try:
+        drive("eval", f"{MOTION_TOGGLE}.click()")
+        assert _evaluate(drive, rail) == "none"
+        assert _evaluate(drive, HERO_POSTER_OPACITY) == "1"
+        assert all(plate["live"] is None for plate in _plates(drive).values())
+        _open(drive, served, "architecture/", PHONE)
+        assert (
+            _evaluate(drive, f"JSON.stringify({MOTION_TOGGLE}.ariaPressed)") == "false"
+        )
+        assert all(plate["live"] is None for plate in _plates(drive).values())
+        drive("eval", f"{MOTION_TOGGLE}.click()")
+        _open(drive, served, "", DESKTOP)
+        assert (
+            _evaluate(drive, f"JSON.stringify({MOTION_TOGGLE}.ariaPressed)") == "true"
+        )
+        assert "wf-rail-pulse" in _evaluate(drive, rail)
+    finally:
+        drive("eval", "sessionStorage.removeItem('wireframe-motion')")
+
+
+@pytest.mark.timeout(300)
+def test_the_poster_returns_when_the_plate_runtime_cannot_load(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """A failed live import restores the poster and removes the pause control."""
+    drive("open")
+    runtime = "**/vendor/plates/wireframe-plate.js"
+    drive("network", "route", runtime, "--abort")
+    try:
+        _open(drive, served, "", DESKTOP)
+        drive("wait", '[data-wf-plate="27"][data-wf-plate-state="fallback"]')
+        assert _evaluate(drive, HERO_POSTER_OPACITY) == "1"
+        assert not _plates(drive)["27"]["pause"]
+    finally:
+        drive("network", "unroute", runtime)
 
 
 @pytest.mark.timeout(300)
@@ -203,6 +273,7 @@ def test_reduced_motion_is_posters_until_one_is_played(
         drive("wait", "1000")
         plates = _plates(drive)
         assert all(plate["live"] is None for plate in plates.values()), plates
+        assert _evaluate(drive, HERO_POSTER_OPACITY) == "1"
         assert all(plate["play"] for plate in plates.values()), plates
         drive("eval", HERO_PLAY)
         hero = _await_plate(drive, "27", PLAYING)

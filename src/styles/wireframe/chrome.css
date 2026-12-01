@@ -415,9 +415,16 @@
   object-fit: cover;
 }
 
-/* Keep the poster's alt text available while the live scene paints in. */
+/* Paint in on a clear stage. If a paused scene is unloaded, retain its still
+   until the reader resumes. Opacity keeps the poster's alt text available. */
 [data-wf-motion="animate"] .wf-plate:not([data-wf-plate-state="fallback"]) .wf-plate__poster {
   opacity: 0;
+}
+
+[data-wf-motion="animate"]
+  .wf-plate[data-wf-plate-paused]:not([data-wf-plate-live="true"])
+  .wf-plate__poster {
+  opacity: 1;
 }
 
 /* The vendored element styles its own host at 16:9; the stage decides. */

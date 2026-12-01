@@ -421,12 +421,13 @@ a catalogue entry; a test fails if the two disagree.
 
 `plates.ts` runs in the head to select the motion mode before first paint. In
 Animate, each stage stays blank until its scene paints in. The poster keeps its
-alt text and becomes visible if playback fails. The Three.js module loads only
-when a plate may render. The header's **Static / Animate** toggle applies
-across page navigation in the current tab. An explicit choice takes precedence
-over the browser's preference and is stored in session storage when available.
-CSS reads `data-wf-motion` on the document root for the journey rail and
-scroll-driven scenes.
+alt text and becomes visible if playback fails or a paused renderer is
+unloaded. Resuming an unloaded plate starts the paint-in again. The Three.js
+module loads only when a plate may render. The header's **Static / Animate**
+toggle applies across page navigation in the current tab. An explicit choice
+takes precedence over the browser's preference and is stored in session storage
+when available. CSS reads `data-wf-motion` on the document root for the journey
+rail and scroll-driven scenes.
 
 | Situation                                        | Result                                                                                       |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------- |

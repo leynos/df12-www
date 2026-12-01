@@ -213,6 +213,51 @@ def test_the_hero_plate_plays_without_a_play_gate(
 
 
 @pytest.mark.timeout(300)
+def test_a_paused_plate_keeps_its_poster_after_a_mode_change(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """Switching back to Animate holds a paused plate until Resume."""
+    _open(drive, served, "", DESKTOP)
+    assert _await_plate(drive, "27", PLAYING)["live"] in PLAYING
+    drive("eval", f"{HERO_PAUSE}.click()")
+    try:
+        drive("eval", f"{MOTION_TOGGLE}.click()")
+        drive("eval", f"{MOTION_TOGGLE}.click()")
+        assert _plates(drive)["27"]["live"] is None
+        assert _evaluate(drive, HERO_POSTER_OPACITY) == "1"
+        drive("eval", f"{HERO_PAUSE}.click()")
+        assert _await_plate(drive, "27", PLAYING)["live"] in PLAYING
+        assert _evaluate(drive, HERO_POSTER_OPACITY) == "0"
+    finally:
+        drive("eval", "sessionStorage.removeItem('wireframe-motion')")
+
+
+@pytest.mark.timeout(300)
+def test_a_paused_plate_keeps_its_poster_after_eviction(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """Mounting later plates can release a paused renderer without blanking it."""
+    _open(drive, served, "roadmap/", PHONE)
+    assert _await_plate(drive, "06", PLAYING)["live"] in PLAYING
+    paused = "document.querySelector('[data-wf-plate=\"06\"]')"
+    drive("eval", f"{paused}.querySelector('[data-wf-plate-pause]').click()")
+    for plate in ("33", "10", "11", "21"):
+        drive(
+            "eval",
+            f"document.querySelector('[data-wf-plate=\"{plate}\"]').scrollIntoView()",
+        )
+        assert _await_plate(drive, plate, PLAYING)["live"] in PLAYING
+    assert _plates(drive)["06"]["live"] is None
+    drive("eval", f"{paused}.scrollIntoView()")
+    poster = f"{paused}.querySelector('[data-wf-plate-poster]')"
+    assert (
+        _evaluate(drive, f"JSON.stringify(getComputedStyle({poster}).opacity)") == "1"
+    )
+    drive("eval", f"{paused}.querySelector('[data-wf-plate-pause]').click()")
+    assert _await_plate(drive, "06", PLAYING)["live"] in PLAYING
+
+
+@pytest.mark.timeout(300)
 def test_the_header_motion_setting_stops_the_rail_and_persists(
     drive: cabc.Callable[..., str], served: str
 ) -> None:

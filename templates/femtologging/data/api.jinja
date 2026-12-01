@@ -1,8 +1,11 @@
-{# Public export inventory from source revision f5bcaa8257f4c59a361dc4f41585b9ecccb9f345. #}
+{# Public export inventory from the v0.2.0-beta1 tag. Stub-typed signatures are
+   transcribed from the declarations; classes the stub types as Any come from the
+   published wheel's runtime signatures. #}
 {% set api = {'loggers': [{'name': 'FemtoLogger',
               'description': 'Named routing, producer-side validation, bounded dispatch, and drop '
-                             'accounting. Logging returns a formatted string or None; it is not a delivery '
-                             'acknowledgement.',
+                             'accounting. Logging returns the default rendering or None; it is not a '
+                             'delivery acknowledgement. Levels are the logger’s own, never inherited. A '
+                             'disabled logger rejects its records and reports every level as disabled.',
               'signature': 'class FemtoLogger:\n'
                            '    def __init__(self, name: str) -> None:\n'
                            '        ...\n'
@@ -14,6 +17,9 @@
                            '        ...\n'
                            '    @property\n'
                            '    def propagate(self) -> bool:\n'
+                           '        ...\n'
+                           '    @property\n'
+                           '    def disabled(self) -> bool:\n'
                            '        ...\n'
                            '    def log(self, level: LevelArg, message: str, /, *, exc_info: ExcInfo=None, '
                            'stack_info: bool=False, extra: StructuredFields | None=None) -> str | None:\n'
@@ -31,6 +37,14 @@
                            '    def clear_filters(self) -> None:\n'
                            '        ...\n'
                            '    def get_dropped(self) -> int:\n'
+                           '        ...\n'
+                           '    def get_context_capture_failures(self) -> int:\n'
+                           '        ...\n'
+                           '    def get_context_dropped(self) -> int:\n'
+                           '        ...\n'
+                           '    def get_disabled_drops(self) -> int:\n'
+                           '        ...\n'
+                           '    def get_flush_diagnostics(self) -> dict[str, int]:\n'
                            '        ...\n'
                            '    def flush_handlers(self) -> bool:\n'
                            '        ...\n'
@@ -56,52 +70,83 @@
                            '        ...',
               'file': '_femtologging_rs.pyi'},
              {'name': 'get_logger',
-              'description': 'Return the registered singleton for a valid dotted name. Empty or malformed '
-                             'names fail validation.',
-              'signature': '',
+              'description': 'Return the registered singleton for a valid dotted name. Names are limited to '
+                             '255 UTF-8 bytes and 32 segments, without control characters; invalid names '
+                             'raise ValueError. The registry holds at most 10,000 named loggers; a new name '
+                             'beyond that raises RuntimeError.',
+              'signature': 'def get_logger(name):\n    ...',
               'file': '__init__.py'},
              {'name': 'getLogger',
-              'description': 'Compatibility alias for get_logger. It uses the femtologging manager.',
-              'signature': '',
+              'description': 'Compatibility alias for get_logger. It uses the femtologging registry, not the '
+                             'logging module’s.',
+              'signature': 'def getLogger(name):\n    ...',
               'file': '__init__.py'},
              {'name': 'debug',
-              'description': 'Module-level convenience logging through the root. For per-component '
-                             'ownership, prefer a named logger.',
-              'signature': '',
+              'description': 'Module-level convenience logging through the root, or the logger named by '
+                             'name. For per-component ownership, prefer a named logger.',
+              'signature': 'def debug(message, /, *, name=None):\n    ...',
               'file': '__init__.py'},
              {'name': 'info',
-              'description': 'Module-level convenience logging through the root. For per-component '
-                             'ownership, prefer a named logger.',
-              'signature': '',
+              'description': 'Module-level convenience logging through the root, or the logger named by '
+                             'name. For per-component ownership, prefer a named logger.',
+              'signature': 'def info(message, /, *, name=None):\n    ...',
               'file': '__init__.py'},
              {'name': 'warn',
-              'description': 'Module-level convenience logging through the root. For per-component '
-                             'ownership, prefer a named logger.',
-              'signature': '',
+              'description': 'Module-level convenience logging through the root, or the logger named by '
+                             'name. There is no module-level warning or critical.',
+              'signature': 'def warn(message, /, *, name=None):\n    ...',
               'file': '__init__.py'},
              {'name': 'error',
-              'description': 'Module-level convenience logging through the root. For per-component '
-                             'ownership, prefer a named logger.',
-              'signature': '',
+              'description': 'Module-level convenience logging through the root, or the logger named by '
+                             'name. For per-component ownership, prefer a named logger.',
+              'signature': 'def error(message, /, *, name=None):\n    ...',
               'file': '__init__.py'}],
  'handlers': [{'name': 'FemtoHandler',
-               'description': 'Options and record-facing surface. See the declarations and behavioural guide '
-                              'for supported settings.',
+               'description': 'An empty base class for Python handlers, whose methods do nothing by default. '
+                              'The native handlers do not inherit from it, and a Python handler need not '
+                              'either: any object with handle(logger, level, message), and optionally '
+                              'handle_record(record), can be attached.',
                'signature': '',
                'file': '__init__.py'},
               {'name': 'FemtoStreamHandler',
-               'description': 'stdout/stderr output on a dedicated worker. Flush returns a boolean '
-                              'acknowledgement, not an unconditional success.',
-               'signature': '',
+               'description': 'stdout/stderr output on a dedicated worker. flush() returns a boolean '
+                              'acknowledgement within a one-second default timeout; close() returns at that '
+                              'timeout even if the worker is still writing. Use StreamHandlerBuilder to '
+                              'change capacity, timeout, formatter, or filters.',
+               'signature': 'class FemtoStreamHandler:\n'
+                            '    def close(self):\n'
+                            '        ...\n'
+                            '    def flush(self):\n'
+                            '        ...\n'
+                            '    def handle(self, logger, level, message):\n'
+                            '        ...\n'
+                            '    @staticmethod\n'
+                            '    def stderr():\n'
+                            '        ...\n'
+                            '    @staticmethod\n'
+                            '    def stdout():\n'
+                            '        ...',
                'file': '__init__.py'},
               {'name': 'FemtoFileHandler',
                'description': 'Worker-backed file output. Defaults: capacity 1024, flush_interval 1 record, '
-                              'policy drop. Flush and close are explicit.',
-               'signature': '',
+                              'policy drop. Explicit handle(), flush(), and close() release the GIL while '
+                              'they wait; flush() and close() are bounded to one second. wait_diagnostics() '
+                              'counts the outcome of each wait.',
+               'signature': 'class FemtoFileHandler:\n'
+                            "    def __init__(self, path, capacity=1024, flush_interval=1, policy='drop'):\n"
+                            '        ...\n'
+                            '    def close(self):\n'
+                            '        ...\n'
+                            '    def flush(self):\n'
+                            '        ...\n'
+                            '    def handle(self, logger, level, message):\n'
+                            '        ...\n'
+                            '    def wait_diagnostics(self):\n'
+                            '        ...',
                'file': '__init__.py'},
               {'name': 'FemtoRotatingFileHandler',
                'description': 'Size-based file rotation. Both max_bytes and backup_count must be positive to '
-                              'enable rollover.',
+                              'enable rollover; (0, 0) disables it. Waits behave as for FemtoFileHandler.',
                'signature': 'class FemtoRotatingFileHandler:\n'
                             '    def __init__(self, path: str, options: HandlerOptions | None=...) -> None:\n'
                             '        ...\n'
@@ -116,10 +161,14 @@
                             '    def flush(self) -> bool:\n'
                             '        ...\n'
                             '    def close(self) -> None:\n'
+                            '        ...\n'
+                            '    def wait_diagnostics(self) -> dict[str, int]:\n'
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'FemtoTimedRotatingFileHandler',
-               'description': 'Scheduled file rotation. A zero backup count keeps all timestamped backups.',
+               'description': 'Scheduled file rotation on S, M, H, D, MIDNIGHT, or W0–W6. A zero backup '
+                              'count keeps all timestamped backups. A discarding handle() raises ValueError '
+                              'where the other file handlers raise RuntimeError.',
                'signature': 'class FemtoTimedRotatingFileHandler:\n'
                             '    def __init__(self, path: str, options: TimedHandlerOptions | None=...) -> '
                             'None:\n'
@@ -144,21 +193,39 @@
                             '    def flush(self) -> bool:\n'
                             '        ...\n'
                             '    def close(self) -> None:\n'
+                            '        ...\n'
+                            '    def wait_diagnostics(self) -> dict[str, int]:\n'
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'FemtoSocketHandler',
-               'description': 'MessagePack output with four-byte length framing. Build via '
-                              'SocketHandlerBuilder. TLS requires TCP; Unix sockets require POSIX.',
-               'signature': '',
+               'description': 'MessagePack output with four-byte length framing, built via '
+                              'SocketHandlerBuilder. flush() is bounded by one write timeout; close() waits '
+                              'at most the write timeout and discards what is still queued, with a warning. '
+                              'Close it from one thread.',
+               'signature': 'class FemtoSocketHandler:\n'
+                            '    def close(self):\n'
+                            '        ...\n'
+                            '    def flush(self):\n'
+                            '        ...\n'
+                            '    def handle(self, logger, level, message):\n'
+                            '        ...',
                'file': '__init__.py'},
               {'name': 'FemtoHTTPHandler',
-               'description': 'Worker-backed HTTP output. Build via HTTPHandlerBuilder. Bounded close may '
-                              'abandon pending requests when the endpoint does not respond.',
-               'signature': '',
+               'description': 'One request per record, built via HTTPHandlerBuilder. close() waits at most '
+                              'the write timeout and discards what is still queued, with a warning; a '
+                              'request in flight may finish later. Close it from one thread.',
+               'signature': 'class FemtoHTTPHandler:\n'
+                            '    def close(self):\n'
+                            '        ...\n'
+                            '    def flush(self):\n'
+                            '        ...\n'
+                            '    def handle(self, logger, level, message):\n'
+                            '        ...',
                'file': '__init__.py'},
               {'name': 'StreamHandlerBuilder',
-               'description': 'Fluent configuration for StreamHandler. Validate options and call build '
-                              'before registering output.',
+               'description': 'Fluent configuration for FemtoStreamHandler. with_flush_after_ms() sets the '
+                              'flush and close timeout; with_formatter() accepts a FormatterBuilder, a '
+                              'registered name, or a callable; with_filters() attaches registered filters.',
                'signature': 'class StreamHandlerBuilder:\n'
                             '    def __init__(self) -> None:\n'
                             '        ...\n'
@@ -172,7 +239,10 @@
                             '        ...\n'
                             '    def with_flush_after_ms(self, flush_ms: int) -> Self:\n'
                             '        ...\n'
-                            '    def with_formatter(self, formatter: object) -> Self:\n'
+                            '    def with_formatter(self, formatter: str | FormatterBuilder | '
+                            '_FormatterCallback) -> Self:\n'
+                            '        ...\n'
+                            '    def with_filters(self, filters: list[str]) -> Self:\n'
                             '        ...\n'
                             '    def as_dict(self) -> dict[str, object]:\n'
                             '        ...\n'
@@ -180,18 +250,21 @@
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'FileHandlerBuilder',
-               'description': 'Fluent configuration for FileHandler. Validate options and call build before '
-                              'registering output.',
+               'description': 'Fluent configuration for FemtoFileHandler, with the same capacity, flush '
+                              'interval, overflow policy, formatter, and filter settings.',
                'signature': 'class FileHandlerBuilder:\n'
                             '    def __init__(self, path: str) -> None:\n'
                             '        ...\n'
                             '    def with_capacity(self, capacity: int) -> Self:\n'
                             '        ...\n'
+                            '    def with_filters(self, filters: list[str]) -> Self:\n'
+                            '        ...\n'
                             '    def with_flush_after_records(self, interval: int) -> Self:\n'
                             '        ...\n'
                             '    def with_overflow_policy(self, policy: OverflowPolicy) -> Self:\n'
                             '        ...\n'
-                            '    def with_formatter(self, formatter: object) -> Self:\n'
+                            '    def with_formatter(self, formatter: str | FormatterBuilder | '
+                            '_FormatterCallback) -> Self:\n'
                             '        ...\n'
                             '    def as_dict(self) -> dict[str, object]:\n'
                             '        ...\n'
@@ -199,20 +272,54 @@
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'RotatingFileHandlerBuilder',
-               'description': 'Fluent configuration for RotatingFileHandler. Validate options and call build '
-                              'before registering output.',
+               'description': 'Fluent configuration for FemtoRotatingFileHandler: the file-handler settings '
+                              'plus max_bytes and backup_count.',
                'signature': 'class RotatingFileHandlerBuilder:\n'
                             '    def __init__(self, path: str) -> None:\n'
+                            '        ...\n'
+                            '    def as_dict(self) -> dict[str, object]:\n'
+                            '        ...\n'
+                            '    def build(self) -> FemtoRotatingFileHandler:\n'
+                            '        ...\n'
+                            '    def with_capacity(self, capacity: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_flush_after_records(self, interval: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_formatter(self, formatter: str | FormatterBuilder | '
+                            '_FormatterCallback) -> Self:\n'
+                            '        ...\n'
+                            '    def with_filters(self, filters: list[str]) -> Self:\n'
+                            '        ...\n'
+                            '    def with_backup_count(self, count: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_overflow_policy(self, policy: OverflowPolicy) -> Self:\n'
                             '        ...\n'
                             '    def with_max_bytes(self, max_bytes: int) -> Self:\n'
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'TimedRotatingFileHandlerBuilder',
-               'description': 'Fluent configuration for TimedRotatingFileHandler. Validate options and call '
-                              'build before registering output.',
+               'description': 'Fluent configuration for FemtoTimedRotatingFileHandler: the file-handler '
+                              'settings plus schedule, interval, UTC, time of day, and retention.',
                'signature': 'class TimedRotatingFileHandlerBuilder:\n'
                             '    def __init__(self, path: str, options: TimedHandlerOptions | None=...) -> '
                             'None:\n'
+                            '        ...\n'
+                            '    def as_dict(self) -> dict[str, object]:\n'
+                            '        ...\n'
+                            '    def build(self) -> FemtoTimedRotatingFileHandler:\n'
+                            '        ...\n'
+                            '    def with_capacity(self, capacity: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_flush_after_records(self, interval: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_formatter(self, formatter: str | FormatterBuilder | '
+                            '_FormatterCallback) -> Self:\n'
+                            '        ...\n'
+                            '    def with_filters(self, filters: list[str]) -> Self:\n'
+                            '        ...\n'
+                            '    def with_backup_count(self, count: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_overflow_policy(self, policy: OverflowPolicy) -> Self:\n'
                             '        ...\n'
                             '    def with_when(self, when: str) -> Self:\n'
                             '        ...\n'
@@ -224,10 +331,26 @@
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'SocketHandlerBuilder',
-               'description': 'Fluent configuration for SocketHandler. Validate options and call build '
-                              'before registering output.',
+               'description': 'Fluent configuration for FemtoSocketHandler. Choose with_tcp() or '
+                              'with_unix_path(); building without a transport, or with TLS over a Unix path, '
+                              'raises HandlerConfigError. Frames over the maximum size (1 MiB by default) '
+                              'are dropped.',
                'signature': 'class SocketHandlerBuilder:\n'
                             '    def __init__(self) -> None:\n'
+                            '        ...\n'
+                            '    def as_dict(self) -> dict[str, object]:\n'
+                            '        ...\n'
+                            '    def build(self) -> FemtoSocketHandler:\n'
+                            '        ...\n'
+                            '    def with_capacity(self, capacity: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_connect_timeout_ms(self, timeout_ms: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_write_timeout_ms(self, timeout_ms: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_backoff(self, config: BackoffConfig) -> Self:\n'
+                            '        ...\n'
+                            '    def with_filters(self, filters: list[str]) -> Self:\n'
                             '        ...\n'
                             '    def with_tcp(self, host: str, port: int) -> Self:\n'
                             '        ...\n'
@@ -239,10 +362,27 @@
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'HTTPHandlerBuilder',
-               'description': 'Fluent configuration for HTTPHandler. Validate options and call build before '
-                              'registering output.',
+               'description': 'Fluent configuration for FemtoHTTPHandler. The endpoint must be an absolute '
+                              'http or https URL, and invalid endpoints or headers raise HandlerConfigError '
+                              'at build time. with_url(), with_method(), with_basic_auth(), and '
+                              'with_bearer_token() are deprecated in favour of with_endpoint() and '
+                              'with_auth().',
                'signature': 'class HTTPHandlerBuilder:\n'
                             '    def __init__(self) -> None:\n'
+                            '        ...\n'
+                            '    def as_dict(self) -> dict[str, object]:\n'
+                            '        ...\n'
+                            '    def build(self) -> FemtoHTTPHandler:\n'
+                            '        ...\n'
+                            '    def with_capacity(self, capacity: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_connect_timeout_ms(self, timeout_ms: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_write_timeout_ms(self, timeout_ms: int) -> Self:\n'
+                            '        ...\n'
+                            '    def with_backoff(self, config: BackoffConfig) -> Self:\n'
+                            '        ...\n'
+                            '    def with_filters(self, filters: list[str]) -> Self:\n'
                             '        ...\n'
                             '    def with_endpoint(self, url: str, method: str=...) -> Self:\n'
                             '        ...\n'
@@ -265,9 +405,12 @@
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'HandlerOptions',
-               'description': 'Options and record-facing surface. See the declarations and behavioural guide '
-                              'for supported settings.',
+               'description': 'Capacity, flush interval, overflow policy, and (max_bytes, backup_count) '
+                              'rotation for FemtoRotatingFileHandler.',
                'signature': 'class HandlerOptions:\n'
+                            '    capacity: int\n'
+                            '    flush_interval: int\n'
+                            '    policy: PolicyName\n'
                             '    max_bytes: int\n'
                             '    backup_count: int\n'
                             '    def __init__(self, capacity: int=..., flush_interval: int=..., policy: '
@@ -275,9 +418,13 @@
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'TimedHandlerOptions',
-               'description': 'Options and record-facing surface. See the declarations and behavioural guide '
-                              'for supported settings.',
+               'description': 'Capacity, flush interval, overflow policy, and schedule for '
+                              'FemtoTimedRotatingFileHandler. at_time is allowed only for daily and weekly '
+                              'schedules.',
                'signature': 'class TimedHandlerOptions:\n'
+                            '    capacity: int\n'
+                            '    flush_interval: int\n'
+                            '    policy: PolicyName\n'
                             '    when: str\n'
                             '    interval: int\n'
                             '    backup_count: int\n'
@@ -291,15 +438,16 @@
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'BackoffConfig',
-               'description': 'Options and record-facing surface. See the declarations and behavioural guide '
-                              'for supported settings.',
+               'description': 'Reconnection backoff for network handlers: base_ms, cap_ms, reset_after_ms, '
+                              'and deadline_ms.',
                'signature': 'class BackoffConfig:\n'
                             '    def __init__(self, config: BackoffConfigDict | None=None) -> None:\n'
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'OverflowPolicy',
-               'description': 'File handler queue policy: drop, block, or timeout in milliseconds. It does '
-                              'not change the upstream logger queue policy.',
+               'description': 'File handler queue policy: drop, block without a time limit, or timeout in '
+                              'milliseconds. Through a logger, a blocking policy makes the shared dispatch '
+                              'worker wait. It does not change the upstream logger queue.',
                'signature': 'class OverflowPolicy:\n'
                             '    @staticmethod\n'
                             '    def drop() -> OverflowPolicy:\n'
@@ -312,8 +460,10 @@
                             '        ...',
                'file': '_femtologging_rs.pyi'},
               {'name': 'StdlibHandlerAdapter',
-               'description': 'Translate rich runtime records to a configured logging.Handler. Configure '
-                              'before registration; flush and close the adapter after delivery.',
+               'description': 'Translate records to a configured logging.Handler, honouring its level, '
+                              'formatter, and filters. Structured fields become LogRecord attributes; '
+                              'exceptions arrive as exc_text. It runs on the shared dispatch worker inside a '
+                              'copy of the caller’s contextvars context.',
                'signature': 'class StdlibHandlerAdapter:\n'
                             '    def __init__(self, handler: logging.Handler) -> None:\n'
                             '        ...\n'
@@ -328,8 +478,8 @@
                             '        ...',
                'file': 'adapter.py'}],
  'configuration': [{'name': 'BasicConfig',
-                    'description': 'Slotted configuration in the prospective 0.2.0 surface. Only five '
-                                   'declared fields are supported.',
+                    'description': 'Slotted dataclass of the five supported fields. Assigning any other '
+                                   'attribute raises AttributeError.',
                     'signature': 'class BasicConfig:\n'
                                  '    level: str | int | None = None\n'
                                  '    filename: str | None = None\n'
@@ -338,23 +488,64 @@
                                  '    handlers: cabc.Iterable[FemtoHandler] | None = None',
                     'file': '_basic_config.py'},
                    {'name': 'basicConfig',
-                    'description': 'Configure the root using level, filename, stream, force, or handlers. '
-                                   'Output choices are mutually exclusive; stdlib format/datefmt are '
-                                   'unsupported.',
-                    'signature': 'def basicConfig(config: BasicConfig, /) -> None:\n    ...',
+                    'description': 'Configure the root using level, filename, stream (sys.stdout or '
+                                   'sys.stderr only), force, or handlers. Output choices are mutually '
+                                   'exclusive; format and datefmt raise TypeError.',
+                    'signature': '@overload\n'
+                                 'def basicConfig(config: BasicConfig, /) -> None:\n'
+                                 '    ...\n'
+                                 '@overload\n'
+                                 'def basicConfig(config: BasicConfig, /, **kwargs: object) -> None:\n'
+                                 '    ...\n'
+                                 '@overload\n'
+                                 'def basicConfig(**kwargs: object) -> None:\n'
+                                 '    ...',
                     'file': '_basic_config.py'},
                    {'name': 'ConfigBuilder',
-                    'description': 'Prepare handler/filter references and the mandatory root configuration '
-                                   'before initializing live logger state.',
-                    'signature': '',
+                    'description': 'Register handlers, filters, and formatters by identifier, then apply a '
+                                   'complete configuration with a mandatory root. build_and_init() validates '
+                                   'everything before touching live loggers and applies all or nothing.',
+                    'signature': 'class ConfigBuilder:\n'
+                                 '    def as_dict(self):\n'
+                                 '        ...\n'
+                                 '    def build_and_init(self, /):\n'
+                                 '        ...\n'
+                                 '    def with_default_level(self, val):\n'
+                                 '        ...\n'
+                                 '    def with_disable_existing_loggers(self, val):\n'
+                                 '        ...\n'
+                                 '    def with_filter(self, id, builder, /):\n'
+                                 '        ...\n'
+                                 '    def with_formatter(self, id, builder, /):\n'
+                                 '        ...\n'
+                                 '    def with_handler(self, id, builder, /):\n'
+                                 '        ...\n'
+                                 '    def with_logger(self, name, builder, /):\n'
+                                 '        ...\n'
+                                 '    def with_root_logger(self, val):\n'
+                                 '        ...\n'
+                                 '    def with_version(self, val):\n'
+                                 '        ...',
                     'file': '__init__.py'},
                    {'name': 'LoggerConfigBuilder',
-                    'description': 'Fluent configuration for LoggerConfig. Validate options and call build '
-                                   'before registering output.',
-                    'signature': '',
+                    'description': 'Level, propagation, handler identifiers, and filter identifiers for one '
+                                   'logger in a ConfigBuilder.',
+                    'signature': 'class LoggerConfigBuilder:\n'
+                                 '    def as_dict(self):\n'
+                                 '        ...\n'
+                                 '    def with_filters(self, val):\n'
+                                 '        ...\n'
+                                 '    def with_handlers(self, val):\n'
+                                 '        ...\n'
+                                 '    def with_level(self, val):\n'
+                                 '        ...\n'
+                                 '    def with_propagate(self, val):\n'
+                                 '        ...',
                     'file': '__init__.py'},
                    {'name': 'RuntimeConfigBuilder',
-                    'description': 'Apply the supported live logger mutations after validation.',
+                    'description': 'Apply a batch of live logger mutations in one step. Every declared '
+                                   'handler and filter must end up attached, or apply() raises ValueError '
+                                   'before building anything.',
                     'signature': 'class RuntimeConfigBuilder:\n'
                                  '    def __init__(self) -> None:\n'
                                  '        ...\n'
@@ -376,7 +567,9 @@
                     'file': '_femtologging_rs.pyi'},
                    {'name': 'LoggerMutationBuilder',
                     'description': 'Describe logger level, propagation, handler, and filter mutations by '
-                                   'identifier.',
+                                   'identifier. Non-empty handler appends and removals require existing '
+                                   'attachment metadata for the target logger. An append can use handler IDs '
+                                   'declared in the same transaction. Removal IDs must already be attached.',
                     'signature': 'class LoggerMutationBuilder:\n'
                                  '    def __init__(self) -> None:\n'
                                  '        ...\n'
@@ -404,26 +597,32 @@
                                  '        ...',
                     'file': '_femtologging_rs.pyi'},
                    {'name': 'dictConfig',
-                    'description': 'Restricted version-1 dictionary configuration. Root is required; handler '
-                                   'filters/levels/formatters and incremental updates are unsupported.',
-                    'signature': 'def dictConfig(config: cabc.Mapping[str, object]) -> None:\n    ...',
+                    'description': 'Restricted version-1 dictionary configuration with a mandatory root. '
+                                   'Handlers accept filters and a formatter; incremental updates and handler '
+                                   'level raise ValueError. allow_factories=False rejects "()" filter '
+                                   'factories in untrusted configuration.',
+                    'signature': 'def dictConfig(config: cabc.Mapping[str, object], *, allow_factories: '
+                                 'bool=True) -> None:\n'
+                                 '    ...',
                     'file': 'config.py'},
                    {'name': 'fileConfig',
                     'description': 'INI configuration translated into the restricted dictConfig schema. '
-                                   'Unsupported handler overrides and formatter sections raise ValueError.',
+                                   'Formatter sections, filters, and handler level or formatter keys raise '
+                                   'ValueError. Existing loggers are disabled unless '
+                                   'disable_existing_loggers=False.',
                     'signature': 'def fileConfig(fname: str | bytes | PathLike[str] | PathLike[bytes], '
                                  'defaults: cabc.Mapping[str, object] | None=None, *, '
                                  'disable_existing_loggers: bool=True, encoding: str | None=None) -> None:\n'
                                  '    ...',
                     'file': 'file_config.py'}],
  'records-and-filters': [{'name': 'EXCEPTION_SCHEMA_VERSION',
-                          'description': 'Exception payload schema version. Validate consumer compatibility '
-                                         'before interpreting a structured exception.',
+                          'description': 'Exception payload schema version; 1 in this release. Check it in '
+                                         'every nested payload before interpreting a structured exception.',
                           'signature': '',
                           'file': '__init__.py'},
                          {'name': 'LevelFilterBuilder',
-                          'description': 'Fluent configuration for LevelFilter. Validate options and call '
-                                         'build before registering output.',
+                          'description': 'Accept records at or below a maximum level. Attach by identifier '
+                                         'to a logger or a handler.',
                           'signature': 'class LevelFilterBuilder:\n'
                                        '    def __init__(self) -> None:\n'
                                        '        ...\n'
@@ -435,8 +634,8 @@
                                        '        ...',
                           'file': '_femtologging_rs.pyi'},
                          {'name': 'NameFilterBuilder',
-                          'description': 'Fluent configuration for NameFilter. Validate options and call '
-                                         'build before registering output.',
+                          'description': 'Accept records whose logger name starts with a prefix. Attach by '
+                                         'identifier to a logger or a handler.',
                           'signature': 'class NameFilterBuilder:\n'
                                        '    def __init__(self) -> None:\n'
                                        '        ...\n'
@@ -448,8 +647,9 @@
                                        '        ...',
                           'file': '_femtologging_rs.pyi'},
                          {'name': 'PythonCallbackFilterBuilder',
-                          'description': 'Fluent configuration for PythonCallbackFilter. Validate options '
-                                         'and call build before registering output.',
+                          'description': 'Run a callable, or an object with filter(record), on a temporary '
+                                         'logging.LogRecord. A truthy result accepts the record; valid new '
+                                         'attributes become structured fields.',
                           'signature': 'class PythonCallbackFilterBuilder:\n'
                                        '    def __init__(self, callback: object, /) -> None:\n'
                                        '        ...\n'
@@ -457,21 +657,33 @@
                                        '        ...',
                           'file': '_femtologging_rs.pyi'},
                          {'name': 'FormatterBuilder',
-                          'description': 'Exported placeholder for named formatter registration. Handler IDs '
-                                         'other than default are not connected; use callable formatters.',
-                          'signature': '',
-                          'file': '__init__.py'},
+                          'description': 'A %-style format string with s, d, and f fields, compiled once '
+                                         'when built. Pass it to a stream or file handler builder, or '
+                                         'register it by name with ConfigBuilder.with_formatter().',
+                          'signature': 'class FormatterBuilder:\n'
+                                       '    def __init__(self) -> None:\n'
+                                       '        ...\n'
+                                       '    def with_format(self, format_string: str) -> Self:\n'
+                                       '        ...\n'
+                                       '    def with_datefmt(self, datefmt: str) -> Self:\n'
+                                       '        ...\n'
+                                       '    def as_dict(self) -> dict[str, object]:\n'
+                                       '        ...',
+                          'file': '_femtologging_rs.pyi'},
                          {'name': 'log_context',
-                          'description': 'Thread-local scoped scalar fields. Inline extra wins on collision; '
-                                         'avoid holding a scope across an await.',
+                          'description': 'Scoped scalar fields built on contextvars, safe across await. '
+                                         'Inline extra wins on collision. Field limits and reserved names '
+                                         'match extra.',
                           'signature': 'def log_context(**fields: object) -> cabc.Iterator[None]:\n    ...',
                           'file': '_log_context.py'},
                          {'name': 'filter_frames',
-                          'description': 'Filter structured stack frames using the supplied path patterns.',
+                          'description': 'Return a filtered copy of a structured exception or stack payload. '
+                                         'Cyclic payloads and exceeded graph limits raise ValueError.',
                           'signature': 'def filter_frames(payload: Mapping[str, _Any], *, exclude_filenames: '
                                        'list[str] | None=..., exclude_functions: list[str] | None=..., '
-                                       'max_depth: int | None=..., exclude_logging: bool=...) -> dict[str, '
-                                       '_Any]:\n'
+                                       'max_depth: int | None=..., exclude_logging: bool=..., '
+                                       'max_exception_depth: int=..., max_exception_nodes: int=...) -> '
+                                       'dict[str, _Any]:\n'
                                        '    ...',
                           'file': '_femtologging_rs.pyi'},
                          {'name': 'get_logging_infrastructure_patterns',
@@ -479,14 +691,16 @@
                           'signature': 'def get_logging_infrastructure_patterns() -> list[str]:\n    ...',
                           'file': '_femtologging_rs.pyi'}],
  'rust-bridges': [{'name': 'setup_rust_logging',
-                   'description': 'Optional log-compat bridge. Install the process-global log logger once; '
-                                  'targets route to femtologging names.',
-                   'signature': '',
+                   'description': 'Install the process-wide Rust log bridge, routing targets to femtologging '
+                                  'loggers of the same dotted name. It also surfaces femtologging’s own '
+                                  'warnings on standard error. Raises RuntimeError if another global logger '
+                                  'is installed. Included in the published wheels.',
+                   'signature': 'def setup_rust_logging() -> None:\n    ...',
                    'file': '__init__.py'},
                   {'name': 'setup_rust_tracing',
-                   'description': 'Optional tracing-compat bridge. Event/span mapping is separate from an '
-                                  'OpenTelemetry exporter. Global subscriber registration is constrained.',
-                   'signature': '',
+                   'description': 'Install the tracing bridge for events and spans. It is separate from an '
+                                  'OpenTelemetry exporter. Included in the published wheels.',
+                   'signature': 'def setup_rust_tracing() -> None:\n    ...',
                    'file': '__init__.py'}],
  'errors': [{'name': 'FilterBuildError',
              'description': 'Filter construction failed. Check the filter definition and referenced '
@@ -494,8 +708,9 @@
              'signature': '',
              'file': '__init__.py'},
             {'name': 'HandlerConfigError',
-             'description': 'Handler configuration rejected before output initialization. Check transport, '
-                            'formatter ID, capacity, and option combinations.',
+             'description': 'Handler configuration rejected before output initialization: a missing '
+                            'transport, TLS over a Unix path, an invalid HTTP endpoint or header, or another '
+                            'invalid option combination.',
              'signature': '',
              'file': '__init__.py'},
             {'name': 'HandlerIOError',
@@ -504,11 +719,11 @@
              'signature': '',
              'file': '__init__.py'},
             {'name': 'ROTATION_VALIDATION_MSG',
-             'description': 'Exported diagnostic text for invalid rotation settings.',
+             'description': 'Exported diagnostic text for invalid size-rotation settings.',
              'signature': '',
              'file': '__init__.py'},
             {'name': 'TIMED_ROTATION_VALIDATION_MSG',
-             'description': 'Exported diagnostic text for invalid rotation settings.',
+             'description': 'Exported diagnostic text for an invalid rotation schedule.',
              'signature': '',
              'file': '__init__.py'}]} %}
-{% set internal_exports = ['_clear_rotating_fresh_failure_for_test', '_clear_timed_rotation_test_times_for_test', '_force_rotating_fresh_failure_for_test', '_has_test_util', '_has_tracing_compat', '_set_timed_rotation_test_times_for_test', 'hello', 'reset_manager', 'rust'] %}
+{% set internal_exports = ['_has_test_util', '_has_tracing_compat', 'hello', 'reset_manager', 'rust'] %}

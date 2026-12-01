@@ -1,4 +1,4 @@
-"""Run the first record example against the documented femtologging source."""
+"""Emit a first structured record with femtologging 0.2.0b1."""
 
 import sys
 
@@ -13,7 +13,8 @@ root = get_logger("root")
 
 try:
     logger.info("record received", extra={"specimen": 42})
-    if not logger.flush_handlers() or not root.flush_handlers():
+    # The record propagates to root, which owns the output.
+    if not root.flush_handlers():
         message = "Logging did not flush"
         raise RuntimeError(message)
 finally:

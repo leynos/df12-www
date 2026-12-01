@@ -1,0 +1,10 @@
+# serializer version: 1
+# name: test_api_signature_and_source_match_release[loggers-get_logger]
+  'def get_logger(name): ...'
+# ---
+# name: test_api_signature_and_source_match_release[records-and-filters-log_context]
+  'def log_context(**fields: object) -> cabc.Iterator[None]: ...'
+# ---
+# name: test_request_context_transcript_matches_snapshot
+  '{"fields": {"request_id": "42", "route": "/orders"}, "message": "request accepted"}'
+# ---

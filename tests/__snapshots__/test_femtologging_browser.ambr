@@ -1,0 +1,47 @@
+# serializer version: 1
+# name: test_code_panels_bleed_only_below_460px[390-20]
+  dict({
+    '.fl-code': dict({
+      'borders': list([
+        0,
+        0,
+      ]),
+      'fontSize': 12,
+      'left': 0,
+      'padding': list([
+        20,
+        20,
+      ]),
+      'radius': 0,
+      'right': 0,
+    }),
+    '.fl-output': dict({
+      'borders': list([
+        0,
+        0,
+      ]),
+      'fontSize': 12,
+      'left': 0,
+      'padding': list([
+        20,
+        20,
+      ]),
+      'radius': 0,
+      'right': 0,
+    }),
+    '.fl-symbol pre': dict({
+      'borders': list([
+        0,
+        0,
+      ]),
+      'fontSize': 12,
+      'left': 0,
+      'padding': list([
+        20,
+        20,
+      ]),
+      'radius': 0,
+      'right': 0,
+    }),
+  })
+# ---

@@ -1,12 +1,35 @@
 {% extends '_article.jinja' %}
 {% from 'data/pages.jinja' import catalogue %}
 {% set article = catalogue['compatibility'] %}
+{% set surface = [
+  ('Named loggers and propagation', 'Supported', 'Dotted names through get_logger or getLogger. Levels are not inherited; every logger starts at INFO.'),
+  ('Logger names', 'Restricted', 'At most 255 UTF-8 bytes and 32 segments, no control characters, and 10,000 named loggers per process'),
+  ('extra, log_context, exc_info, stack_info', 'Supported', 'Scalar fields, delivered to handlers as strings; exception() lacks extra'),
+  ('Format strings', 'Restricted', '%-style FormatterBuilder with s, d, and f fields; no {} or $ styles'),
+  ('Existing logging.Handler', 'Adapter', 'StdlibHandlerAdapter honours the handler’s level, formatter, and filters'),
+  ('basicConfig', 'Restricted', 'Five fields; format and datefmt raise TypeError'),
+  ('dictConfig', 'Restricted', 'No incremental updates or handler level; stream handlers write to stderr'),
+  ('fileConfig', 'Restricted', 'No formatters, filters, or handler level and formatter keys'),
+  ('Lazy message arguments', 'Unsupported', 'Pass a complete message string'),
+  ('LoggerAdapter, caller introspection', 'Unsupported', 'pathname, funcName, and line numbers are not captured for Python callers'),
+  ('Sharing state with the logging module', 'Unsupported', 'Separate registries; mixing both in one process is unsupported'),
+  ('Journald / OpenTelemetry exporters', 'Planned', 'No exporter capability claim'),
+] %}
+{% set wheels = [
+  ('Linux x86-64', 'glibc 2.17 or later (manylinux2014)'),
+  ('Linux AArch64', 'glibc 2.28 or later (manylinux_2_28)'),
+  ('macOS x86-64', 'macOS 10.12 or later'),
+  ('macOS arm64', 'macOS 11.0 or later'),
+  ('Windows x86-64', 'Windows on AMD64'),
+] %}
 {% block article_body %}
 <section aria-labelledby="matrix"><h2 id="matrix">Check the supported surface</h2>
-<div class="fl-table-scroll" tabindex="0" role="region" aria-label="Compatibility matrix"><table><thead><tr><th>Surface</th><th>Status</th><th>Contract</th></tr></thead><tbody><tr><td>Named loggers and propagation</td><td>Supported</td><td>Dotted names, levels, get_logger/getLogger</td></tr><tr><td>Inline extra, exc_info, stack_info</td><td>Supported</td><td>Validated fields; exception() lacks extra</td></tr><tr><td>Existing logging.Handler</td><td>Adapter</td><td>StdlibHandlerAdapter, separate managers</td></tr><tr><td>basicConfig</td><td>Restricted</td><td>Five fields; no format/datefmt</td></tr><tr><td>dictConfig / fileConfig</td><td>Restricted</td><td>No incremental updates or handler formatter attachment</td></tr><tr><td>Lazy message arguments</td><td>Unsupported</td><td>Pass a complete message string</td></tr><tr><td>LoggerAdapter, caller introspection</td><td>Unsupported</td><td>Do not assume full LogRecord parity</td></tr><tr><td>Journald / OpenTelemetry exporters</td><td>Planned</td><td>No exporter capability claim</td></tr></tbody></table></div>
+<div class="fl-table-scroll" tabindex="0" role="region" aria-label="Compatibility matrix"><table><thead><tr><th>Surface</th><th>Status</th><th>Contract</th></tr></thead><tbody>{% for name, status, contract in surface %}<tr><td>{{ name }}</td><td>{{ status }}</td><td>{{ contract }}</td></tr>{% endfor %}</tbody></table></div>
 </section>
 <section aria-labelledby="platform"><h2 id="platform">Separate platform and build features</h2>
-<p>Package metadata requires Python {{ python_floor }}+. Source verification on this site uses CPython 3.13 and Linux; that is evidence for the examples, not a complete wheel availability matrix. Rust is required for a source build.</p><p>Unix sockets require POSIX. TLS sockets use TCP. Rust <code>log-compat</code> and <code>tracing-compat</code> are optional Cargo features with process-global registration constraints. Consult the bridge reference before mixing native logging frameworks.</p>
+<p>{{ femto_version }} publishes wheels for CPython {{ python_wheels }} on each platform below. They include the Rust <code>log</code> and <code>tracing</code> bridges.</p>
+<div class="fl-table-scroll" tabindex="0" role="region" aria-label="Published wheels"><table><thead><tr><th>Platform</th><th>Requirement</th></tr></thead><tbody>{% for platform, requirement in wheels %}<tr><td>{{ platform }}</td><td>{{ requirement }}</td></tr>{% endfor %}</tbody></table></div>
+<p>There are no free-threaded (<code>3.13t</code>, <code>3.14t</code>), musl, or Windows on Arm wheels. Package metadata requires Python {{ python_floor }} or later; elsewhere, <a href="/femtologging/getting-started/#install">build the release tag from source</a> with a Rust toolchain. The examples on this site were run against the published wheels on CPython {{ python_wheels }}, on Linux x86-64.</p><p>TLS sockets need TCP. HTTP certificates are checked against WebPKI roots built into femtologging, not the operating system’s trust store: a private certificate authority is unsupported, and verification cannot be turned off. The bridges install a process-wide Rust logger and raise <code>RuntimeError</code> if one is already installed. On CPython 3.12, a worker still running a Python formatter at interpreter shutdown can crash the process, so close handlers before exit.</p>
 </section>
 <section aria-labelledby="adopt"><h2 id="adopt">Migrate one boundary at a time</h2>
 <p>Keep the managers separate. Start with one component, make output ownership explicit, and check flush and failure behaviour under load. <a href="/femtologging/docs/guides/migration/">Use the migration guide</a> and <a href="/femtologging/examples/#stdlib-handler">adapter example</a>.</p>

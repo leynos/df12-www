@@ -1,13 +1,13 @@
 {% set catalogue = {'getting-started': {'key': 'getting-started',
                      'slug': 'getting-started',
                      'title': 'A first record, end to end.',
-                     'intro': 'Build the extension, configure output, emit a structured record, and drain '
-                              'the runtime before exit.',
+                     'intro': 'Install the beta, configure output, emit a structured record, and flush '
+                              'before exit.',
                      'group': 'Read',
                      'source': 'users-guide.md',
-                     'sections': [{'id': 'install', 'title': 'Build the documented source'},
+                     'sections': [{'id': 'install', 'title': 'Install the beta'},
                                   {'id': 'emit', 'title': 'Configure and emit'},
-                                  {'id': 'drain', 'title': 'Drain both queue boundaries'},
+                                  {'id': 'drain', 'title': 'Flush the logger that owns the output'},
                                   {'id': 'next', 'title': 'Choose the next boundary'}]},
  'docs-guides-loggers': {'key': 'docs-guides-loggers',
                          'slug': 'docs/guides/loggers',
@@ -42,12 +42,11 @@
  'docs-guides-formatting-and-filtering': {'key': 'docs-guides-formatting-and-filtering',
                                           'slug': 'docs/guides/formatting-and-filtering',
                                           'title': 'Format and filter records',
-                                          'intro': 'Filters accept or enrich records on the producer thread. '
-                                                   'Callable formatters shape output.',
+                                          'intro': 'Formatters shape output on the handler worker. Filters '
+                                                   'accept or enrich records on the calling thread.',
                                           'group': 'Guides',
                                           'source': 'users-guide.md',
-                                          'sections': [{'id': 'formatter',
-                                                        'title': 'Pass a callable formatter'},
+                                          'sections': [{'id': 'formatter', 'title': 'Choose a formatter'},
                                                        {'id': 'filters', 'title': 'Filter before dispatch'},
                                                        {'id': 'bounds', 'title': 'Validate enrichment'}]},
  'docs-guides-structured-records': {'key': 'docs-guides-structured-records',
@@ -57,10 +56,8 @@
                                              'payloads before they cross the worker boundary.',
                                     'group': 'Guides',
                                     'source': 'users-guide.md',
-                                    'sections': [{'id': 'extra',
-                                                  'title': 'Prefer per-call fields for async work'},
-                                                 {'id': 'scope',
-                                                  'title': 'Keep scoped context on its thread'},
+                                    'sections': [{'id': 'extra', 'title': 'Attach fields to one record'},
+                                                 {'id': 'scope', 'title': 'Scope fields to a block of code'},
                                                  {'id': 'exceptions',
                                                   'title': 'Capture exception and stack payloads'}]},
  'docs-guides-operations': {'key': 'docs-guides-operations',
@@ -77,8 +74,8 @@
  'docs-guides-migration': {'key': 'docs-guides-migration',
                            'slug': 'docs/guides/migration',
                            'title': 'Migrate existing logging code',
-                           'intro': 'Check the supported API first, then adopt the structured logging '
-                                    'changes in 0.2.0.',
+                           'intro': 'Check the supported API first, then account for the 0.2.0 changes, '
+                                    'several of them breaking.',
                            'group': 'Guides',
                            'source': 'v0-2-0-migration-guide.md',
                            'sections': [{'id': 'v0-1-0', 'title': 'Account for the 0.1.0 names'},
@@ -92,7 +89,7 @@
               'group': 'Read',
               'source': 'users-guide.md',
               'sections': [{'id': 'console-and-file', 'title': 'Console and file output'},
-                           {'id': 'request-context', 'title': 'Per-call request context'},
+                           {'id': 'request-context', 'title': 'Request context as JSON'},
                            {'id': 'stdlib-handler', 'title': 'Reuse a stdlib handler'}]},
  'architecture': {'key': 'architecture',
                   'slug': 'architecture',
@@ -106,8 +103,8 @@
  'compatibility': {'key': 'compatibility',
                    'slug': 'compatibility',
                    'title': 'Compatibility, with boundaries.',
-                   'intro': 'Familiar names support adoption. The runtime remains an experiment with a '
-                            'separate logging manager.',
+                   'intro': 'Familiar names support adoption. The runtime keeps its own logging manager, and '
+                            'some differences are deliberate.',
                    'group': 'Read',
                    'source': 'users-guide.md',
                    'sections': [{'id': 'matrix', 'title': 'Check the supported surface'},
@@ -126,10 +123,10 @@
  'roadmap': {'key': 'roadmap',
              'slug': 'roadmap',
              'title': 'An observed runtime.<br>Several possible futures.',
-             'intro': 'Implemented source, planned work, and exploratory ideas are separate destinations.',
+             'intro': 'Released work, planned work, and exploratory ideas are separate destinations.',
              'group': 'Read',
              'source': 'roadmap.md',
-             'sections': [{'id': 'implemented', 'title': 'Implemented in the documented source'},
+             'sections': [{'id': 'implemented', 'title': 'Released in 0.2.0-beta1'},
                           {'id': 'planned', 'title': 'Planned work'},
                           {'id': 'exploratory', 'title': 'What-ifs from the field station'}]},
  'contributing': {'key': 'contributing',
@@ -155,8 +152,7 @@
  'docs-api-loggers': {'key': 'docs-api-loggers',
                       'slug': 'docs/api/loggers',
                       'title': 'Loggers and routing',
-                      'intro': 'Public declarations and behavioural boundaries for the prospective 0.2.0 '
-                               'surface.',
+                      'intro': 'Public declarations and behavioural boundaries in the 0.2.0-beta1 release.',
                       'group': 'API reference',
                       'source': 'rust-extension.md',
                       'sections': [{'id': 'FemtoLogger', 'title': 'FemtoLogger'},
@@ -169,8 +165,7 @@
  'docs-api-handlers': {'key': 'docs-api-handlers',
                        'slug': 'docs/api/handlers',
                        'title': 'Handlers and transports',
-                       'intro': 'Public declarations and behavioural boundaries for the prospective 0.2.0 '
-                                'surface.',
+                       'intro': 'Public declarations and behavioural boundaries in the 0.2.0-beta1 release.',
                        'group': 'API reference',
                        'source': 'rust-extension.md',
                        'sections': [{'id': 'FemtoHandler', 'title': 'FemtoHandler'},
@@ -197,8 +192,8 @@
  'docs-api-configuration': {'key': 'docs-api-configuration',
                             'slug': 'docs/api/configuration',
                             'title': 'Configuration and mutation',
-                            'intro': 'Public declarations and behavioural boundaries for the prospective '
-                                     '0.2.0 surface.',
+                            'intro': 'Public declarations and behavioural boundaries in the 0.2.0-beta1 '
+                                     'release.',
                             'group': 'API reference',
                             'source': 'rust-extension.md',
                             'sections': [{'id': 'BasicConfig', 'title': 'BasicConfig'},
@@ -212,8 +207,8 @@
  'docs-api-records-and-filters': {'key': 'docs-api-records-and-filters',
                                   'slug': 'docs/api/records-and-filters',
                                   'title': 'Records, formatters, and filters',
-                                  'intro': 'Public declarations and behavioural boundaries for the '
-                                           'prospective 0.2.0 surface.',
+                                  'intro': 'Public declarations and behavioural boundaries in the '
+                                           '0.2.0-beta1 release.',
                                   'group': 'API reference',
                                   'source': 'rust-extension.md',
                                   'sections': [{'id': 'EXCEPTION_SCHEMA_VERSION',
@@ -230,8 +225,8 @@
  'docs-api-rust-bridges': {'key': 'docs-api-rust-bridges',
                            'slug': 'docs/api/rust-bridges',
                            'title': 'Rust logging bridges',
-                           'intro': 'Public declarations and behavioural boundaries for the prospective '
-                                    '0.2.0 surface.',
+                           'intro': 'Public declarations and behavioural boundaries in the 0.2.0-beta1 '
+                                    'release.',
                            'group': 'API reference',
                            'source': 'rust-extension.md',
                            'sections': [{'id': 'setup_rust_logging', 'title': 'setup_rust_logging'},
@@ -239,8 +234,7 @@
  'docs-api-errors': {'key': 'docs-api-errors',
                      'slug': 'docs/api/errors',
                      'title': 'Errors and diagnostics',
-                     'intro': 'Public declarations and behavioural boundaries for the prospective 0.2.0 '
-                              'surface.',
+                     'intro': 'Public declarations and behavioural boundaries in the 0.2.0-beta1 release.',
                      'group': 'API reference',
                      'source': 'rust-extension.md',
                      'sections': [{'id': 'FilterBuildError', 'title': 'FilterBuildError'},

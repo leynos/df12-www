@@ -1,0 +1,42 @@
+/* Full-bleed code panels on phone-width viewports, after Netsuke's.
+ *
+ * Below 460px a framed panel loses a third of an already narrow column to
+ * its own border and padding. Code, output, and signature panels therefore
+ * run to both edges of the viewport, pulling out by exactly the shell's
+ * gutter, drop their side borders and rounded corners, and set type a
+ * little smaller. Their inner padding matches the gutter, so code lines up
+ * with the prose column. The top and bottom rules stay, so a carbon panel
+ * still reads as a panel on a dark section. Desktop layouts are untouched.
+ *
+ * This partial is imported after content.css and survey.css, which define
+ * the panels, so it wins on source order within the components layer; the
+ * panels carry no utilities, so no `!important` is needed. */
+@media (width < 460px) {
+  .fl-code,
+  .fl-output,
+  .fl-symbol pre {
+    margin-inline: calc(-1 * var(--fl-gutter));
+    border-inline: 0;
+    border-radius: 0;
+  }
+
+  .fl-code__head,
+  .fl-output__head {
+    padding-inline: var(--fl-gutter);
+  }
+
+  .fl-code pre {
+    padding: 16px var(--fl-gutter);
+    font-size: 0.75rem;
+  }
+
+  .fl-output samp {
+    padding-inline: var(--fl-gutter);
+    font-size: 0.75rem;
+  }
+
+  .fl-symbol pre {
+    padding-inline: var(--fl-gutter);
+    font-size: 0.75rem;
+  }
+}

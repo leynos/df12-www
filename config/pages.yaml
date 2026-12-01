@@ -1824,11 +1824,14 @@ sites:
     template_vars:
       femto_version: "0.2.0-beta1"
       femto_pypi: "0.2.0b1"
-      femto_revision: "f5bcaa8257f4c59a361dc4f41585b9ecccb9f345"
-      femto_verified_on: "2026-10-01"
+      # Source links follow the release tag rather than a commit, so they
+      # stay correct when the tag is re-pointed to add the sdist.
+      femto_tag: "v0.2.0-beta1"
+      femto_verified_on: "2026-11-28"
       python_floor: "3.12"
+      python_wheels: "3.12, 3.13, and 3.14"
       repository_url: "https://github.com/leynos/femtologging"
-      source_base: "https://github.com/leynos/femtologging/blob/f5bcaa8257f4c59a361dc4f41585b9ecccb9f345"
+      source_base: "https://github.com/leynos/femtologging/blob/v0.2.0-beta1"
     nav_links:
       - {label: Home, href: /femtologging/}
       - {label: Docs, href: /femtologging/docs/}

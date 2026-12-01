@@ -37,6 +37,9 @@ and [API](/episodic/docs/api/) pages; plus the
 [terms](/episodic/terms-of-use/), [privacy policy](/episodic/privacy-policy/),
 and [code of conduct](/episodic/code-of-conduct/) complete the public route set.
 
+For Python logging, start with [femtologging](/femtologging/) and its
+[getting-started guide](/femtologging/getting-started/).
+
 ### Documentation search
 
 The [documentation](/episodic/docs/) page provides search across the published
@@ -57,6 +60,10 @@ The current checkout is useful for three things:
 The [API reference](/episodic/docs/api/) is the best summary of what the
 application currently serves. The workflow pages explain the current content
 and quality path in the order readers are expected to use it.
+
+The [femtologging documentation](/femtologging/docs/) covers the published
+0.2.0-beta1 pre-release, including logger configuration, handlers, structured
+records and migration.
 
 ## 3. What is not here yet
 
@@ -232,8 +239,8 @@ described above for the equivalent Netsuke and Weaver surfaces.
 ### 6.1. The main home page's Libraries group
 
 The df12 Productions home page carries a short Libraries list beneath its
-product grid. It currently lists two entries: Cuprum, linking to
-[/cuprum/](/cuprum/), and rstest-bdd, linking to [/rstest-bdd/](/rstest-bdd/).
+product grid. It links to [Cuprum](/cuprum/), [rstest-bdd](/rstest-bdd/) and
+[femtologging](/femtologging/).
 
 ## 7. rstest-bdd
 
@@ -252,6 +259,32 @@ The sub-site documents rstest-bdd 0.6.0. Every code panel that names a file was
 cut from a package that compiles and runs against that release from crates.io,
 and every transcript was copied from a run of it. Where the release and its
 documentation disagree, the pages say what the release does.
+
+## 8. femtologging
+
+Start at [femtologging](/femtologging/) or follow
+[Getting started](/femtologging/getting-started/) to emit a first record.
+[Docs](/femtologging/docs/) links to the task guides and the API reference. The
+main navigation also leads to these pages.
+
+- [Examples](/femtologging/examples/)
+- [Architecture](/femtologging/architecture/)
+- [Compatibility](/femtologging/compatibility/)
+- [Roadmap](/femtologging/roadmap/)
+
+The site documents 0.2.0-beta1, published as a pre-release on PyPI. Installers
+skip pre-releases by default, so pin `femtologging==0.2.0b1`. Wheels cover
+CPython 3.12–3.14 on glibc Linux x86-64 and AArch64, macOS Intel and Apple
+silicon, and Windows x86-64. For other targets, consult the
+[platform matrix](/femtologging/compatibility/#platform) and follow the
+[source-build instructions](/femtologging/getting-started/#install) for the
+`v0.2.0-beta1` tag. Those instructions require Python 3.12 or later and the
+Rust toolchain.
+
+Below 460px, code, output and API signature panels extend to both viewport
+edges. Long code and signatures scroll within their panels. To move from 0.1,
+read the [migration guide](/femtologging/docs/guides/migration/) before
+updating application code or configuration.
 
 For implementation detail rather than usage guidance, switch to the
 [developers' guide](developers-guide.md) or the

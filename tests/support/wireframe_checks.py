@@ -37,13 +37,14 @@ def _common_prefix(strings: list[str]) -> str:
 def _dedented(lines: list[str]) -> list[str]:
     """Remove the indentation common to ``lines``' text, keeping every line.
 
-    Unlike ``textwrap.dedent``, a whitespace-only line keeps its spaces, so a
-    panel that blanked one, as the highlighter's own dedent does, no longer
-    matches a raw string that holds them.
+    A whitespace-only line is kept exactly as it is, margin included. Its
+    spaces can only be a value, such as a line inside a raw string, and the
+    highlighter's own ``textwrap.dedent`` blanks it, so a panel that lost
+    them no longer matches the sample.
     """
     indents = [line[: len(line) - len(line.lstrip())] for line in lines if line.strip()]
     margin = _common_prefix(indents)
-    return [line.removeprefix(margin) for line in lines]
+    return [line.removeprefix(margin) if line.strip() else line for line in lines]
 
 
 def panel_is_run_of(panel: str, source: str) -> bool:

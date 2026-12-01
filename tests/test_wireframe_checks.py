@@ -82,6 +82,24 @@ def test_a_blanked_line_in_a_raw_string_is_a_difference(
 
 
 @pytest.mark.parametrize(
+    ("blank", "matches"),
+    [
+        pytest.param("", True, id="empty-line"),
+        pytest.param("    ", False, id="line-of-the-margin"),
+        pytest.param("      ", False, id="line-past-the-margin"),
+    ],
+)
+def test_a_blanked_line_is_a_difference_at_any_margin(
+    blank: str,
+    matches: bool,  # noqa: FBT001 - parametrized expectation
+) -> None:
+    """A whitespace-only line equal to the run's margin still keeps its spaces."""
+    body = f'    let text = r#"first\n{blank}\n    second"#;'
+    sample = f"fn main() {{\n    // ANCHOR: body\n{body}\n    // ANCHOR_END: body\n}}\n"
+    assert panel_is_run_of(_rendered_panel(body), sample) is matches
+
+
+@pytest.mark.parametrize(
     ("text", "unexpected"),
     [
         pytest.param("Add wireframe 0.4.0-alpha1.", set(), id="documented"),

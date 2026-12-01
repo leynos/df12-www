@@ -491,14 +491,17 @@ the protected logo bytes, the vendored plates against their provenance, plates
 that stand without script, the home page's section order and station anchors,
 the marque and tagline, proposal labels beside every RFC link, release
 boundaries, and legal pages. `tests/js/wireframe-plates.test.mjs` drives the
-playback table above with fakes, and adds fast-check properties: the renderer
-cap and live plates in view under any sequence of visibility events, and
-`driven`'s ranges, monotonic approach, and clamping for any progress.
-`tests/js/wireframe-copy-code.test.mjs` holds `stripPrompts` to a line-wise
-oracle. `tests/test_wireframe_browser.py`, marked `playwright`, runs axe over
-every page at 390 and 1440 pixels, checks that nothing but a code or table
-region scrolls sideways at 320, and runs the real runtime in both motion modes.
-`tests/test_wireframe_plate_runtime.py` drives the vendored runtime's `tempo`,
-`approach`, and `warp`, including attribute updates on every frame, and
+playback table above with fakes, and adds fast-check property tests over
+generated visibility sequences: one holds the renderers to `MAX_LIVE` while no
+more than `MAX_LIVE` plates are in view, and another, over unrestricted
+sequences, checks that every plate in view stays mounted, which is why the cap
+cannot hold beyond that. Others check `driven`'s ranges, its non-decreasing
+approach, and its clamping for any progress. These are property tests, not
+proofs. `tests/js/wireframe-copy-code.test.mjs` holds `stripPrompts` to a
+line-wise oracle. `tests/test_wireframe_browser.py`, marked `playwright`, runs
+axe over every page at 390 and 1440 pixels, checks that nothing but a code or
+table region scrolls sideways at 320, and runs the real runtime in both motion
+modes. `tests/test_wireframe_plate_runtime.py` drives the vendored runtime's
+`tempo`, `approach`, and `warp`, including attribute updates on every frame, and
 `tests/test_wireframe_scripts.py` covers the logo build and the plates'
 `--check` mismatch report.

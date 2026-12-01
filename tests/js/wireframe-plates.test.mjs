@@ -315,12 +315,18 @@ describe("fallback", () => {
     await page.see("27");
     page.play("27").click();
     expect(document.activeElement).toBe(page.still("27"));
+    const status = page.fig("27").querySelector("[data-wf-plate-status]");
+    // Record what the status says at the moment it receives focus.
+    let saidOnFocus = null;
+    status.addEventListener("focus", () => {
+      saidOnFocus = status.textContent;
+    });
     await settle();
     await settle();
     expect(page.still("27").hidden).toBe(true);
-    const status = page.fig("27").querySelector("[data-wf-plate-status]");
     expect(document.activeElement).toBe(status);
     expect(status.getAttribute("tabindex")).toBe("-1");
+    expect(saidOnFocus).toContain("unavailable");
   });
 
   test("a failure leaves focus alone when it is not on a withdrawn control", async () => {

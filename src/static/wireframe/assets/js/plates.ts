@@ -294,9 +294,10 @@
       const shown = presentation(mode(), plate.state);
       const wantMount = shown.live && (plate.element !== null || plate.state.visible);
       if (!wantMount) unmount(plate);
-      showControls(plate, shown);
+      // The words go in first: a failure may move focus to them next.
       const words = statusWords(plate, shown, wantMount);
       plate.status.textContent = words;
+      showControls(plate, shown);
       plate.figure.dataset.wfPlateState = plate.state.failed
         ? "fallback"
         : (words || "waiting").toLowerCase();

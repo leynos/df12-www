@@ -19,7 +19,7 @@
   <li><code>receive_envelope</code> reads the next frame as an envelope.</li>
   <li><code>call_correlated</code> does both and fails with <code>ClientError::CorrelationMismatch</code> if the reply carries a different ID.</li>
 </ul>
-<p>Correlation IDs come from a per-client counter, also available through <code>next_correlation_id</code>. A wireframe server copies the request&rsquo;s ID onto its reply, so <code>call_correlated</code> against one matches when nothing else arrives first. It reads the next envelope, whatever it is: on a connection that also receives <a href="/wireframe/guides/streaming/#push">pushes</a>, a push that lands before the reply fails the call with <code>CorrelationMismatch</code> and leaves the reply unread. A protocol with pushes needs its own receive loop that tells notifications from replies.</p>
+<p>Correlation IDs come from a per-client counter, also available through <code>next_correlation_id</code>. A wireframe server copies the request&rsquo;s ID onto its reply, so <code>call_correlated</code> against one matches when nothing else arrives first. It reads the next envelope, whatever it is. On a connection that also receives <a href="/wireframe/guides/streaming/#push">pushes</a>, a push that lands before the reply is taken for it: one with a missing or different correlation ID fails the call with <code>CorrelationMismatch</code>, and one that carries the request&rsquo;s ID is returned as the reply. Either way the real reply is left unread, so a protocol with pushes needs its own receive loop that tells notifications from replies.</p>
 </section>
 
 <section aria-labelledby="streams"><h2 id="streams">Read a streamed reply</h2>

@@ -137,8 +137,8 @@ def _configured_routes() -> dict[str, Path]:
 
 
 def _code_lines(text: str) -> list[str]:
-    """Return ``text``'s lines, anchor markers dropped and line ends trimmed."""
-    return [line.rstrip() for line in text.split("\n") if not _ANCHOR_RE.match(line)]
+    """Return ``text``'s lines with anchor markers dropped, each kept verbatim."""
+    return [line for line in text.split("\n") if not _ANCHOR_RE.match(line)]
 
 
 def _dedented(lines: list[str]) -> list[str]:
@@ -150,9 +150,9 @@ def _panel_is_run_of(panel: str, source: str) -> bool:
     """Say whether a panel's code is consecutive lines of a sample, verbatim.
 
     Only what the excerpt macro and the highlighter remove is forgiven: anchor
-    lines, the indentation common to the run, the blank lines around it, and
-    trailing whitespace. Relative indentation and internal blank lines must
-    match, so a changed leading space inside a raw string is a difference.
+    lines, the indentation common to the run, and the blank lines around it.
+    Relative indentation, trailing spaces, and internal blank lines must
+    match, so a changed space inside a raw string is a difference.
     """
     excerpt = _dedented(_code_lines(panel.strip("\n")))
     lines = _code_lines(source)
@@ -277,16 +277,18 @@ def test_every_sample_panel_is_a_run_of_its_sample(built_site: Path) -> None:
     )
 
 
-#: A sample with a Rust raw string, whose leading spaces are part of the value.
-_RAW_STRING_SAMPLE = """fn main() {
-    // ANCHOR: body
-    let text = r#"first
-  second"#;
-
-    println!("{text}");
-    // ANCHOR_END: body
-}
-"""
+#: A sample with a Rust raw string, whose leading and trailing spaces are part
+#: of the value. Written with explicit newlines so no editor trims the space.
+_RAW_STRING_SAMPLE = (
+    "fn main() {\n"
+    "    // ANCHOR: body\n"
+    '    let text = r#"first \n'
+    '  second"#;\n'
+    "\n"
+    '    println!("{text}");\n'
+    "    // ANCHOR_END: body\n"
+    "}\n"
+)
 
 
 def _rendered_panel(excerpt: str) -> str:
@@ -301,17 +303,22 @@ def _rendered_panel(excerpt: str) -> str:
     ("excerpt", "matches"),
     [
         pytest.param(
-            '    let text = r#"first\n  second"#;\n\n    println!("{text}");',
+            '    let text = r#"first \n  second"#;\n\n    println!("{text}");',
             True,
             id="unchanged",
         ),
         pytest.param(
-            '    let text = r#"first\n second"#;\n\n    println!("{text}");',
+            '    let text = r#"first \n second"#;\n\n    println!("{text}");',
             False,
             id="raw-string-indent",
         ),
         pytest.param(
-            '    let text = r#"first\n  second"#;\n    println!("{text}");',
+            '    let text = r#"first\n  second"#;\n\n    println!("{text}");',
+            False,
+            id="raw-string-trailing-space",
+        ),
+        pytest.param(
+            '    let text = r#"first \n  second"#;\n    println!("{text}");',
             False,
             id="blank-line-dropped",
         ),
@@ -675,16 +682,17 @@ def test_pages_load_their_scripts(built_site: Path) -> None:
         assert (PUBLIC_SITE / "assets" / "js" / name).is_file()
 
 
-#: A 0.x release, with any prerelease identifiers (``0.4.0-alpha1``). The
-#: guards keep it from starting inside a longer number, from stopping short
-#: of an identifier, and from taking a sentence's closing full stop.
+#: A 0.x release, with any prerelease identifiers (``0.4.0-alpha1``), or its
+#: tag (``v0.4.0-alpha1``); only the version is captured. The guards keep it
+#: from starting inside a longer number, from stopping short of an
+#: identifier, and from taking a sentence's closing full stop.
 _VERSION_RE = re.compile(
-    r"(?<![\w.-])0\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?![\w-]|\.\w)"
+    r"(?<![\w.-])v?(0\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?)(?![\w-]|\.\w)"
 )
 
 
 def _unexpected_versions(text: str, allowed: cabc.Set[str]) -> set[str]:
-    """Return each complete version ``text`` names that ``allowed`` lacks."""
+    """Return each complete version ``text`` names, or tags, that ``allowed`` lacks."""
     return set(_VERSION_RE.findall(text)) - allowed
 
 
@@ -697,6 +705,10 @@ def _unexpected_versions(text: str, allowed: cabc.Set[str]) -> set[str]:
         ),
         pytest.param("Add wireframe 0.4.0 today.", {"0.4.0"}, id="bare-release"),
         pytest.param("Then 0.4.0-alpha1.2 ships.", {"0.4.0-alpha1.2"}, id="dotted"),
+        pytest.param("Check out v0.4.0-alpha1 first.", set(), id="documented-tag"),
+        pytest.param(
+            "Check out v0.4.0-alpha2 first.", {"0.4.0-alpha2"}, id="other-tag"
+        ),
     ],
 )
 def test_a_version_is_compared_whole(text: str, unexpected: set[str]) -> None:

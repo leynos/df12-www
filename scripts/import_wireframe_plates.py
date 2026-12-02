@@ -150,6 +150,24 @@ def _poster(scratch: Path, plate: str) -> Path:
     )
 
 
+def _module_header() -> bytes:
+    """Describe the generated runtime without changing its compiled body."""
+    return (
+        "/**\n"
+        " * @file Vendored Three.js <wireframe-plate> custom element and scenes.\n"
+        " *\n"
+        f" * Generated from {REPOSITORY} at {PIN}, after\n"
+        " * scripts/wireframe-plates/*.patch. Do not edit this bundle.\n"
+        " * src/static/wireframe/assets/js/plates.ts loads it on demand and\n"
+        " * mounts the element beside the page's HTML poster and caption.\n"
+        " * Inputs: plate (scene ID), paused, low-glow, allow-motion (explicit\n"
+        " * reduced-motion opt-in), tempo (0-2), approach and warp (0-1).\n"
+        " * Outputs: data-state (scanning, stable, paused, still, fallback,\n"
+        " * context-lost) and a plate-state event for each state change.\n"
+        " */\n"
+    ).encode()
+
+
 def _build(source: Path, scratch: Path) -> dict[str, Path]:
     """Build the pin; map each vendored name to its file."""
     files = {"wireframe-plate.js": build_sources(source, scratch)}
@@ -160,6 +178,8 @@ def _build(source: Path, scratch: Path) -> dict[str, Path]:
     if missing:
         message = f"missing built plate files: {', '.join(missing)}"
         raise PlateBuildError(message)
+    module = files["wireframe-plate.js"]
+    module.write_bytes(_module_header() + module.read_bytes())
     return files
 
 

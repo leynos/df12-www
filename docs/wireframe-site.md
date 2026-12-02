@@ -359,7 +359,7 @@ The first exports the pin, applies `scripts/wireframe-plates/*.patch`, runs the
 source's `make build` (Node.js 22 or later; `npm ci` against its lockfile,
 Three.js 0.182.0, esbuild 0.28.2), and writes the module, the posters, the
 licence, and `PROVENANCE.txt`; the second rebuilds and compares. Two builds
-matched byte for byte. The module is 605,998 bytes (about 166 KB gzipped),
+matched byte for byte. The module is 607,059 bytes (about 166 KB gzipped),
 because it bundles Three.js and all 33 scenes. The 25 posters total about 1.7
 MB, 17 to 177 KB each, and only the plates on a page are fetched.
 

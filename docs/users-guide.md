@@ -239,8 +239,9 @@ described above for the equivalent Netsuke and Weaver surfaces.
 ### 6.1. The main home page's Libraries group
 
 The df12 Productions home page carries a short Libraries list beneath its
-product grid. It links to [Cuprum](/cuprum/), [rstest-bdd](/rstest-bdd/) and
-[femtologging](/femtologging/).
+product grid. It links to
+[femtologging](/femtologging/), [Cuprum](/cuprum/), [rstest-bdd](/rstest-bdd/)
+and [wireframe](/wireframe/).
 
 ## 7. rstest-bdd
 
@@ -289,3 +290,73 @@ updating application code or configuration.
 For implementation detail rather than usage guidance, switch to the
 [developers' guide](developers-guide.md) or the
 [df12 Pages App Design](df12-pages-app-design.md).
+
+## 8. Wireframe
+
+Wireframe's documentation begins at [/wireframe/](/wireframe/). It is for
+developers building a binary protocol server or client in Rust with the
+wireframe library. The site documents wireframe 0.4.0-alpha1, which is not yet
+published, and its claims are checked against that alpha's source.
+
+### 8.1. Where to start
+
+[Getting started](/wireframe/getting-started/) takes a reader from a Cargo
+dependency to a first server running end to end. The
+[guides index](/wireframe/guides/) lists the topic guides, covering routing,
+codecs, middleware, streaming, large messages, the client, testing, and
+production use. The [architecture](/wireframe/architecture/) page describes the
+stack, layer by layer.
+
+### 8.2. Working examples
+
+Every working example is cut from a Cargo package in
+`templates/wireframe/samples/`, so the code on a page is code that compiles and
+runs. Each panel names its source file, and where it shows only part of that
+file, it shows the lines between a named anchor. Illustrations of an API's
+shape are labelled as illustrations and are not drawn from that package.
+
+Maintainers can compile and run the package with `make wireframe-samples`. The
+package pins `wireframe = "=0.4.0-alpha1"`, so the target requires that release
+to be published.
+
+### 8.3. Plate playback
+
+Each illustration is a Three.js scene with a poster image and a caption. The
+header's **Static / Animate** toggle sets the mode for the current tab. Choose
+**Static** to show the posters and stop the journey rail. Choose **Animate** to
+play illustrations and run the rail. Before you choose a mode, the site follows
+your browser's motion setting.
+
+- When illustrations play automatically, the hero loads with the page and
+  other plates start near the viewport. Hover over a plate or focus its **Pause
+  illustration** button to reveal the control in its top-right corner. On
+  touchscreens the button stays visible. Use **Resume illustration** to
+  continue. An off-screen plate stops drawing.
+- Under reduced motion, every plate shows its poster with a **Play
+  illustration** button. Pressing it plays that plate alone, and a **Show
+  still** button returns it to the poster. Scroll-linked movement does not run
+  under reduced motion, even after Play.
+- Without script, the poster and caption are the whole plate. Where the browser
+  has no WebGL 2 support or the scene fails to load, the poster stays and the
+  plate says "Live illustration unavailable; showing the still."
+
+### 8.4. Copying code
+
+Each code panel has a Copy button in its bar. Its label reports the outcome and
+returns to "Copy" after two seconds:
+
+- "Copied" means the panel's text is on the clipboard.
+- "Copy failed" means the browser refused the write.
+- "Copy unavailable" means the page has no clipboard, as on an insecure
+  connection.
+
+Command panels leave out their `$` prompts, so a copied command can be pasted
+and run as it stands. The outcome is also announced to screen readers. Without
+script, the code is still selectable text in a region that a keyboard can reach.
+
+### 8.5. Release status
+
+Wireframe 0.4.0-alpha1 is targeted for release on 2 December 2026. It is not
+yet published, so the pages describe that date as a target. Links to the
+library's source and API reference point at the `v0.4.0-alpha1` tag and at
+docs.rs, and they resolve once the release exists.

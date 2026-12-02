@@ -24,7 +24,8 @@ df12-www/
 │   ├── netsuke/
 │   ├── rstest-bdd/
 │   ├── stilyagi/
-│   └── weaver/
+│   ├── weaver/
+│   └── wireframe/
 ├── reference/
 ├── scripts/
 ├── src/
@@ -92,9 +93,9 @@ Scaleway-specific variants, and deployment configuration).
 
 Generated output directory. The main df12 site pages live at the top level.
 Sub-site output lands under path-prefixed subdirectories (`mxd/`, `episodic/`,
-`netsuke/`, `weaver/`, `stilyagi/`, `cuprum/`, `rstest-bdd/`), each containing
-the full static site including assets, doc pages, and shared content pages.
-This directory is the deployment root.
+`netsuke/`, `weaver/`, `stilyagi/`, `cuprum/`, `rstest-bdd/`, `wireframe/`),
+each containing the full static site including assets, doc pages, and shared
+content pages. This directory is the deployment root.
 
 ### `reference/`
 
@@ -131,28 +132,44 @@ Build-time scripts outside the Python package:
   API from a Cuprum checkout, with `ast` alone, and write the generated
   `templates/cuprum/data/api.jinja` the API reference renders; run through
   `make cuprum-api-data` and checked by `make check-cuprum-api-data`.
+- `build_wireframe_logo_assets.py` — Crops and keys the supplied `logotype.png`
+  master into the wireframe sub-site's lockup, wordmark, symbol, and favicon
+  images under `src/static/wireframe/assets/logos/`.
+- `generate_wireframe_pygments_css.py` — Writes
+  `src/styles/wireframe/syntax.css` from `SignalStyle`, the wireframe
+  sub-site's Pygments style.
+- `import_wireframe_plates.py` — Vendors the pinned `wireframe-3js` plate
+  module, posters, licence, and `PROVENANCE.txt` under
+  `src/static/wireframe/assets/vendor/plates/`, after the local patches in
+  `scripts/wireframe-plates/` are applied; run through `make wireframe-plates`,
+  and with `--check` through `make check-wireframe-plates`.
+- `render_wireframe_posters.py` — Renders reduced-motion poster stills of the
+  plates the local patches redraw, through `agent-browser`, into
+  `scripts/wireframe-plates/posters/`; run through `make wireframe-posters`.
 
 ### `src/`
 
 Frontend source files. `styles/` contains one Tailwind CSS entry point per
 compiled site — `site.css` for the main site, and `mxd.css`, `episodic.css`,
-`weaver.css`, `stilyagi.css`, `netsuke.css`, `cuprum.css` and `rstest-bdd.css`
-for those sub-sites — plus any plugins. Each is compiled to its own file under
-`public/`: `public/assets/site.css`, `public/mxd/assets/tailwind.css`,
-`public/episodic/assets/styles/tailwind.css`,
+`weaver.css`, `stilyagi.css`, `netsuke.css`, `cuprum.css`, `rstest-bdd.css`,
+`femtologging.css` and `wireframe.css` for those sub-sites — plus any plugins.
+Each is compiled to its own file under `public/`: `public/assets/site.css`,
+`public/mxd/assets/tailwind.css`, `public/episodic/assets/styles/tailwind.css`,
 `public/weaver/assets/styles/weaver.css`,
 `public/stilyagi/assets/styles/stilyagi.css`,
 `public/netsuke/assets/css/himotoshi.css`,
-`public/cuprum/assets/styles/cuprum.css`, and
-`public/rstest-bdd/assets/styles/rstest-bdd.css`.
+`public/cuprum/assets/styles/cuprum.css`,
+`public/rstest-bdd/assets/styles/rstest-bdd.css`,
+`public/femtologging/assets/styles/femtologging.css`, and
+`public/wireframe/assets/styles/wireframe.css`.
 
 An entry point that has grown past a single file keeps its partials in a
 directory beside it. `styles/episodic/`, `styles/weaver/`, `styles/stilyagi/`,
-`styles/netsuke/`, `styles/cuprum/` and `styles/rstest-bdd/` are the examples:
-the entry point declares the theme and imports partials named for what they
-style, each into an explicit cascade layer. Netsuke's
-`styles/netsuke/himotoshi.css` carries the generated Pygments block that
-`scripts/generate_himotoshi_pygments_css.py` owns.
+`styles/netsuke/`, `styles/cuprum/`, `styles/rstest-bdd/` and
+`styles/wireframe/` are the examples: the entry point declares the theme and
+imports partials named for what they style, each into an explicit cascade
+layer. Netsuke's `styles/netsuke/himotoshi.css` carries the generated Pygments
+block that `scripts/generate_himotoshi_pygments_css.py` owns.
 
 `static/` holds the hand-crafted assets — stylesheets, scripts, images, fonts,
 and favicons — that are published at the same path. Its layout mirrors the
@@ -175,26 +192,32 @@ same convention; their masks live under
 `src/static/rstest-bdd/assets/` holds its `syntax.css`, its fonts, its
 illustrations as 768- and 1536-pixel WebP pairs, the eight storybook chapters
 under `images/story/`, and the round felt guide badges, with transparent
-corners, under `images/badges/`.
+corners, under `images/badges/`. wireframe's `src/static/wireframe/assets/`
+holds its fonts, logos, icon sprite, and `vendor/plates/`, the plate runtime
+and posters that `scripts/import_wireframe_plates.py` vendors from a pinned
+`wireframe-3js` build, with their `PROVENANCE.txt`.
 
 ### `templates/`
 
 Per-sub-site Jinja template sets. Each subdirectory (`mxd/`, `episodic/`,
-`netsuke/`, `weaver/`, `stilyagi/`, `cuprum/`, `rstest-bdd/`) holds the
-templates for that sub-site's design system. Episodic, Netsuke, Cuprum, and
-rstest-bdd keep shared macros in `components.jinja`; Cuprum adds `_icons.jinja`,
-`_marks.jinja` for its fictional municipal marks, and `data/` for the lists
-its pages loop over; rstest-bdd adds `data/` for its guides, storybook, and
-roadmap, and `samples/`, a Cargo package whose files its pages include as code
-and `make rstest-bdd-samples` compiles and runs; Netsuke adds `chrome.jinja`
-for page furniture, `docs_nav.jinja` for the docs navigation,
-`examples_data.jinja` for the examples catalogue, and `forthcoming_data.jinja`
-for the forthcoming-capability preview catalogue. Netsuke, Weaver, Stilyagi,
-Cuprum, and rstest-bdd each centralize their chrome in a `_layout.jinja`: every
-Netsuke content page reaches it through `doc_page.jinja` and the homepage
-extends it directly; the one standalone document is
-`pages/icon-replacements.jinja`, which carries its own head and scripts. These
-are distinct from the main-site templates in `df12_pages/templates/`.
+`netsuke/`, `weaver/`, `stilyagi/`, `cuprum/`, `rstest-bdd/`, `wireframe/`)
+holds the templates for that sub-site's design system. Episodic, Netsuke,
+Cuprum, and rstest-bdd keep shared macros in `components.jinja`; Cuprum adds
+`_icons.jinja`, `_marks.jinja` for its fictional municipal marks, and `data/`
+for the lists its pages loop over; rstest-bdd adds `data/` for its guides,
+storybook, and roadmap, and `samples/`, a Cargo package whose files its pages
+include as code and `make rstest-bdd-samples` compiles and runs; wireframe has
+the same `samples/` arrangement, run by `make wireframe-samples`, with
+`_code.jinja` for its code panels and `data/` for its page and plate
+catalogues; Netsuke adds `chrome.jinja` for page furniture, `docs_nav.jinja`
+for the docs navigation, `examples_data.jinja` for the examples catalogue, and
+`forthcoming_data.jinja` for the forthcoming-capability preview catalogue.
+Netsuke, Weaver, Stilyagi, Cuprum, and rstest-bdd each centralize their chrome
+in a `_layout.jinja`: every Netsuke content page reaches it through
+`doc_page.jinja` and the homepage extends it directly; the one standalone
+document is `pages/icon-replacements.jinja`, which carries its own head and
+scripts. These are distinct from the main-site templates in
+`df12_pages/templates/`.
 
 ### `tests/`
 

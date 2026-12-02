@@ -1,0 +1,527 @@
+/* Scenes and interludes: the plates as part of the page rather than
+   pictures on it.
+
+   A scene is a full-bleed chapter of the Common Signal story. Its civic
+   plate fills the section behind the words and fades into the void at the
+   top and bottom, so one chapter's city clouds into the next. A fog falls
+   across the side the words sit on, and the words sit on a frosted panel of
+   their own, so their contrast never depends on a frame of the animation. A
+   diagram plate is projected beside them: screen-blended, so its dark ground
+   vanishes and only its light lands on the city, and tilted a little towards
+   the words. Its caption keeps a solid panel.
+
+   An interlude is a band of the city set into a guide's reading column that
+   breaks out of it, to the window's edge on the right and across the gutter
+   on the left, fading in from the text side.
+
+   Under ordinary motion, a scroll-driven focus pull blurs and dims a plate
+   as it enters and leaves, and the script in plates.ts ties the scene's own
+   camera and clock to the same scroll. None of that runs under reduced
+   motion; the poster and its Play button are the plate there. */
+
+/* `main` is the query container, so a band can reach the window's edge
+   with `cqw`. `100vw` would count the scrollbar and scroll sideways. */
+#main-content {
+  container-type: inline-size;
+}
+
+.wf-scene {
+  --wf-fog: rgb(4 9 17 / 92%);
+  --wf-fog-light: rgb(4 9 17 / 50%);
+
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: max(36rem, 92svh);
+  padding-block: clamp(5rem, 12vh, 9rem) clamp(7rem, 14vh, 10rem);
+  overflow: clip;
+  isolation: isolate;
+}
+
+/* The fog: darkest behind the words, thinning across the line, with a bank
+   of cloud low on the words' side. */
+.wf-scene::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(60% 45% at 18% 88%, var(--wf-fog-light), transparent 70%),
+    linear-gradient(90deg, var(--wf-fog) 0%, var(--wf-fog-light) 40%, transparent 72%);
+  content: "";
+  pointer-events: none;
+}
+
+.wf-scene--end::after {
+  background:
+    radial-gradient(60% 45% at 82% 88%, var(--wf-fog-light), transparent 70%),
+    linear-gradient(270deg, var(--wf-fog) 0%, var(--wf-fog-light) 40%, transparent 72%);
+}
+
+/* The backdrop plate. Its stage sits behind the fog; its controls and
+   caption, pinned to the scene's foot, sit above it. The figure makes no
+   stacking context of its own, so each can take its own layer. */
+.wf-plate--scene {
+  position: absolute;
+  inset: 0;
+}
+
+.wf-plate--scene .wf-plate__stage {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: auto;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 78%, transparent 100%);
+}
+
+.wf-plate--scene .wf-plate__controls,
+.wf-plate--scene .wf-plate__caption {
+  position: absolute;
+  z-index: 2;
+  bottom: 1.25rem;
+  max-width: min(24rem, calc(100% - 2rem));
+  padding: 0.6rem 0.85rem;
+  background: rgb(4 9 17 / 88%);
+  font-size: 0.8125rem;
+}
+
+.wf-plate--scene .wf-plate__caption {
+  right: max(1rem, calc((100cqw - 78rem) / 2 + 2rem));
+}
+
+.wf-plate--scene .wf-plate__controls {
+  left: max(1rem, calc((100cqw - 78rem) / 2 + 2rem));
+}
+
+/* On a narrow screen there is no room beside the words, so the backdrop's
+   controls and caption join the flow after them. The figure leaves
+   positioning to its stage, which still fills the scene behind. */
+@media (width < 640px) {
+  .wf-scene {
+    padding-block: 5rem 3rem;
+  }
+
+  .wf-plate--scene {
+    position: static;
+    order: 2;
+    margin-top: 2rem;
+  }
+
+  .wf-plate--scene .wf-plate__controls,
+  .wf-plate--scene .wf-plate__caption {
+    position: static;
+    max-width: none;
+  }
+
+  .wf-scene__body {
+    order: 1;
+  }
+
+  /* The words carry their own panel, so the fog can lift. */
+  .wf-scene::after,
+  .wf-scene--end::after {
+    background: rgb(4 9 17 / 35%);
+  }
+}
+
+.wf-scene__body {
+  position: relative;
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+  pointer-events: none;
+}
+
+.wf-scene__body > * {
+  pointer-events: auto;
+}
+
+@media (width >= 1024px) {
+  .wf-scene--diagram .wf-scene__body {
+    grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+    gap: 3.5rem;
+  }
+
+  .wf-scene--end .wf-scene__body {
+    justify-items: end;
+  }
+
+  .wf-scene--end.wf-scene--diagram .wf-scene__body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+    justify-items: stretch;
+  }
+
+  .wf-scene--end.wf-scene--diagram .wf-scene__copy {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .wf-scene--end.wf-scene--diagram .wf-plate--projection {
+    grid-row: 1;
+    grid-column: 1;
+  }
+}
+
+/* The words' panel: frosted over the city, edged in signal, and lifted off
+   it by a deep shadow. The shadow and the text shadow are tinted with the
+   void, never black. */
+.wf-scene__copy {
+  max-width: 36rem;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  border-left: 2px solid var(--color-signal);
+  background: rgb(4 9 17 / 72%);
+  box-shadow:
+    0 2.5rem 6rem -1rem rgb(2 5 10 / 80%),
+    0 0 0 1px rgb(99 235 244 / 8%);
+  text-shadow: 0 1px 0.75rem rgb(4 9 17 / 90%);
+  backdrop-filter: blur(14px) saturate(1.15);
+}
+
+.wf-scene__copy h1,
+.wf-scene__copy h2 {
+  margin: 0.5rem 0 0;
+  font-size: clamp(1.875rem, 1.3rem + 2.2vw, 3.25rem);
+  line-height: 1.08;
+}
+
+.wf-scene__copy p {
+  margin: 1rem 0 0;
+  color: var(--color-ink-muted);
+}
+
+.wf-scene__copy code {
+  color: var(--color-ink);
+}
+
+/* Scoped to the copy panel so they outrank `.wf-scene__copy p`. */
+.wf-scene__copy .wf-scene__lede {
+  color: var(--color-ink);
+  font-size: 1.1875rem;
+}
+
+.wf-scene__copy .wf-scene__chapter {
+  margin: 0;
+  color: var(--color-signal);
+  font: 700 0.8125rem / 1.4 var(--font-sans);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+/* What ships, said plainly at the end of every chapter. A proposal is
+   edged in notice yellow and dotted, as everywhere else on the site. */
+.wf-scene__status {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--color-rule);
+  font-size: 0.9375rem;
+}
+
+.wf-scene__status-label {
+  margin-right: 0.4rem;
+  color: var(--color-flow);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.wf-scene__status--proposed {
+  border-top: 2px dotted var(--color-notice);
+}
+
+.wf-scene__status--proposed .wf-scene__status-label {
+  color: var(--color-notice);
+}
+
+.wf-scene__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wf-scene__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 700;
+}
+
+/* A projected diagram. Screen blending drops its dark ground, so the
+   diagram's light lands on the city; the tilt turns it towards the words.
+   The labels the reader needs are in the caption and the alt text. The
+   tilt waits for a wide screen; on a phone it would push the projection's
+   corner past the window's edge. */
+.wf-plate--projection {
+  --wf-tilt: 0deg;
+
+  position: relative;
+}
+
+@media (width >= 1024px) {
+  .wf-plate--projection {
+    --wf-tilt: -8deg;
+  }
+
+  .wf-scene--end .wf-plate--projection {
+    --wf-tilt: 8deg;
+  }
+}
+
+/* A dark lens under the projection, so the diagram reads even where the
+   city behind it is brightest. It takes the scene's back layer, beside the
+   fog: a positioned layer at `auto` would paint over the caption. */
+.wf-plate--projection::before {
+  position: absolute;
+  z-index: -1;
+  inset: -12% -8%;
+  background: radial-gradient(ellipse 55% 50% at 50% 40%, rgb(4 9 17 / 88%) 45%, transparent 100%);
+  content: "";
+  pointer-events: none;
+}
+
+.wf-plate--projection .wf-plate__stage {
+  background: transparent;
+  mix-blend-mode: screen;
+  mask-image: radial-gradient(ellipse 54% 60% at 50% 50%, #000 70%, transparent 100%);
+  transform: perspective(1600px) rotateY(var(--wf-tilt));
+}
+
+.wf-plate--projection .wf-plate__controls,
+.wf-plate--projection .wf-plate__caption {
+  max-width: none;
+  padding: 0.75rem 1rem;
+  background: rgb(4 9 17 / 85%);
+}
+
+.wf-plate--projection .wf-plate__controls {
+  padding-bottom: 0;
+}
+
+/* An interlude breaks out of the reading column: across the gutter on a
+   narrow screen, and to the window's edge on the right of a wide one. */
+.wf-interlude {
+  margin-block: 3rem;
+  margin-inline: -1rem;
+}
+
+@media (width >= 640px) {
+  .wf-interlude {
+    margin-inline: -1.5rem;
+  }
+}
+
+@media (width >= 1024px) {
+  .wf-interlude {
+    margin-right: calc(-1 * (max(0px, (100cqw - 78rem) / 2) + 2rem));
+    margin-left: -2rem;
+  }
+}
+
+.wf-plate--interlude .wf-plate__stage {
+  height: clamp(14rem, 34vw, 30rem);
+  aspect-ratio: auto;
+  mask-image:
+    linear-gradient(to right, transparent 0, #000 16%),
+    linear-gradient(to bottom, transparent 0, #000 16%, #000 84%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.wf-plate--interlude .wf-plate__controls,
+.wf-plate--interlude .wf-plate__caption {
+  max-width: 48rem;
+  padding-inline: 1rem;
+}
+
+@media (width >= 640px) {
+  .wf-plate--interlude .wf-plate__controls,
+  .wf-plate--interlude .wf-plate__caption {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (width >= 1024px) {
+  .wf-plate--interlude .wf-plate__controls,
+  .wf-plate--interlude .wf-plate__caption {
+    padding-inline: 2rem;
+  }
+}
+
+/* The focus pull and the rise, tied to scroll. */
+@supports (animation-timeline: view()) {
+  [data-wf-motion="animate"] :is(.wf-plate--scene, .wf-plate--interlude) .wf-plate__stage {
+    animation: wf-focus-pull linear both;
+    animation-timeline: view();
+  }
+
+  [data-wf-motion="animate"] [data-wf-plate-paused] .wf-plate__stage {
+    animation-play-state: paused;
+  }
+
+  [data-wf-motion="animate"] .wf-scene__copy {
+    animation: wf-rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 40%;
+  }
+}
+
+@keyframes wf-focus-pull {
+  0% {
+    filter: blur(14px) brightness(0.55);
+  }
+
+  35%,
+  65% {
+    filter: none;
+  }
+
+  100% {
+    filter: blur(10px) brightness(0.5);
+  }
+}
+
+@keyframes wf-rise {
+  from {
+    transform: translateY(3rem);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+/* More contrast: no frosting, a solid panel, a heavier fog. */
+@media (prefers-contrast: more) {
+  .wf-scene__copy,
+  .wf-plate--projection .wf-plate__caption {
+    background: var(--color-void);
+    backdrop-filter: none;
+  }
+
+  .wf-scene {
+    --wf-fog-light: rgb(4 9 17 / 85%);
+  }
+}
+
+@media (forced-colors: active) {
+  .wf-scene__copy {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .wf-plate--projection .wf-plate__stage {
+    mix-blend-mode: normal;
+    transform: none;
+  }
+}
+
+/* Print each scene as its poster, then its words. */
+@media print {
+  .wf-scene {
+    display: block;
+    min-height: 0;
+    padding-block: 1rem;
+  }
+
+  .wf-scene::after {
+    display: none;
+  }
+
+  .wf-plate--scene {
+    position: static;
+  }
+
+  .wf-plate--scene .wf-plate__stage {
+    position: static;
+    z-index: auto;
+    inset: auto;
+  }
+
+  .wf-plate--scene .wf-plate__stage,
+  .wf-plate--interlude .wf-plate__stage {
+    height: auto;
+    aspect-ratio: 929 / 494;
+    mask-image: none;
+  }
+
+  .wf-plate--scene .wf-plate__caption {
+    position: static;
+  }
+
+  .wf-scene__copy {
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .wf-plate--projection .wf-plate__stage {
+    mix-blend-mode: normal;
+    transform: none;
+  }
+}
+
+/* The home page's fly-through doubles as the door to the story: its title
+   sits over the avenue on a frosted panel, like a sign at a crossing. */
+.wf-flythrough {
+  position: relative;
+}
+
+.wf-flythrough__story {
+  position: absolute;
+  top: clamp(1rem, 4vw, 3rem);
+  left: max(1rem, calc((100cqw - 78rem) / 2 + 2rem));
+  display: grid;
+  gap: 0.35rem;
+  max-width: min(26rem, calc(100% - 2rem));
+  padding: 1rem 1.25rem;
+  border-left: 2px solid var(--color-signal);
+  background: rgb(4 9 17 / 38%);
+  color: var(--color-ink-muted);
+  box-shadow: 0 1.5rem 4rem -1rem rgb(2 5 10 / 80%);
+  text-decoration: none;
+  backdrop-filter: blur(12px);
+}
+
+.wf-flythrough__story strong {
+  color: var(--color-ink);
+  font-size: clamp(1.375rem, 1rem + 1.4vw, 2rem);
+  line-height: 1.1;
+}
+
+.wf-flythrough__story:hover strong,
+.wf-flythrough__story:focus-visible strong {
+  color: var(--color-flow);
+  text-decoration: underline;
+}
+
+@media (width < 640px) {
+  .wf-flythrough:has(.wf-plate__pause:not([hidden])) .wf-flythrough__story {
+    top: 4rem;
+  }
+}
+
+.wf-flythrough__kicker {
+  color: var(--color-signal);
+  font: 700 0.75rem / 1.4 var(--font-sans);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+/* Four proposal diagrams, two by two on a wide screen. */
+.wf-proposal-plates {
+  display: grid;
+  gap: 2rem;
+  margin-block: 2rem;
+}
+
+@media (width >= 768px) {
+  .wf-proposal-plates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  .wf-flythrough__story {
+    position: static;
+  }
+}

@@ -1,0 +1,108 @@
+{% extends '_layout.jinja' %}
+{% import 'components.jinja' as ui with context %}
+{% block title %}Roadmap · wireframe{% endblock %}
+{% block description %}What wireframe {{ wireframe_version }} provides, what changed since 0.3.0, what it does not yet do, and what the road to 1.0 holds.{% endblock %}
+{% block content %}
+{% set rfcs = [
+  ('0003', 'rfc-0003-native-message-adapter-boundary', 'Native message adapter boundary', 'Keep the protocol’s identity: a typed boundary between native frames, application operations, and native replies, in place of mandatory envelope mapping.'),
+  ('0004', 'rfc-0004-duplex-session-driver', 'Duplex session driver', 'Give each direction room to move: a full-duplex lifecycle for reads, dispatch, unsolicited output, streams, and bounded termination.'),
+  ('0005', 'rfc-0005-negotiated-transport-entry-points', 'Negotiated transport entry points', 'Establish and transition connections, including negotiated upgrades and supplied streams, while keeping buffered bytes and transport ownership intact.'),
+  ('0006', 'rfc-0006-configurable-framing-primitives', 'Configurable framing primitives', 'Small, bounded framing primitives for native codecs, such as fixed-width lengths, short headers, and delimiters, without protocol state machines in core.'),
+  ('0007', 'rfc-0007-budgets-scheduling-and-assembly', 'Budgets, scheduling, and assembly', 'Capacity is part of the design: bound native frames, retained data, assembly, admitted work, and queued output across connections and streams.'),
+  ('0008', 'rfc-0008-external-adapter-conformance-harness', 'External adapter conformance harness', 'Show the working: test generic APIs and bounded protocol toys through public connectors and independent byte oracles. It is explicitly not certification.'),
+  ('0009', 'rfc-0009-datagram-session-transport', 'Datagram session transport', 'Expose packet boundaries and peer metadata to datagram adapters. Datagram boundaries and duplex progress are separate questions.'),
+] %}
+{{ ui.page_head([], 'This alpha, what changed, and what is next', wireframe_version ~ (' is an alpha for early adopters' if wireframe_published else ' is an alpha that is not yet published') ~ ': expect interfaces to change before 1.0, and pin the version. Beyond it, the upstream roadmap is a plan, and the proposals are proposals.', '06') }}
+<div class="wf-shell wf-landing">
+  <div class="wf-horizons">
+    <section class="wf-horizon" aria-labelledby="now">
+      <p class="wf-label">{{ ('Released ' ~ wireframe_released) if wireframe_published else ('Not yet published · targeted for ' ~ wireframe_released) }}</p>
+      <h2 id="now">In {{ wireframe_version }}</h2>
+      <ul>
+        <li>Routing by message ID, the bundled <code>Envelope</code> and custom <code>Packet</code> types, and correlation IDs.</li>
+        <li>Pluggable framing through <code>FrameCodec</code>, with length-delimited framing by default; preambles with a deadline.</li>
+        <li><code>Transform</code> middleware, connection setup and teardown hooks, and every <code>WireframeProtocol</code> hook, from <code>on_connection_setup</code> to <code>on_eof</code>.</li>
+        <li>Streamed and multi-packet replies through <code>route_response</code>, and server pushes through per-connection push queues and a <code>SessionRegistry</code>.</li>
+        <li>Codec recovery policies, consulted on every decoder failure.</li>
+        <li>Transport fragmentation, protocol message assembly, and three-tier memory budgets.</li>
+        <li>A client with correlated calls, streamed replies, streaming sends, hooks, tracing, and pools.</li>
+        <li>The <code>testkit</code> feature and the <code>wireframe_testing</code> crate.</li>
+      </ul>
+      <p>A connection dispatches one request at a time. A live request body or a streamed reply occupies the dispatch slot, and pushes can slip between reply frames.</p>
+    </section>
+    <section class="wf-horizon wf-horizon--next" aria-labelledby="changed">
+      <p class="wf-label">Since 0.3.0</p>
+      <h2 id="changed">What to act on</h2>
+      <p>The <a href="{{ source_base }}/docs/v0-4-0-migration-guide.md">migration guide</a> lists every change. The ones most likely to surprise are those that still compile.</p>
+      <ul>
+        <li><strong>A prepared application.</strong> <code>WireframeServer::new</code> calls its factory once per server run and shares the prepared application across connections. Per-connection state moves to <code>on_connection_setup</code>; <code>WireframeServer::from_app</code> takes an application already built, and <code>spawn</code> returns a <code>ServerShutdown</code>.</li>
+        <li><strong>Preamble deadlines.</strong> The preamble read has a 10-second default deadline, a preamble that encodes to no bytes reads nothing at all, and an error from the success handler now closes the connection.</li>
+        <li><strong>Bounded, exact decoding.</strong> The bundled bincode decoders cap peer-declared lengths at 16&nbsp;MiB for messages and 1&nbsp;KiB for preambles, and trailing bytes after an envelope are a decoding error.</li>
+        <li><strong>Binding totals and counted fragments.</strong> A declared <code>total_body_len</code> is a commitment, and fragment bytes count towards memory budgets.</li>
+        <li><strong>Every hook runs.</strong> <code>before_send</code> runs once on every outbound frame, including each fragment, and <code>on_command_end</code>, <code>handle_error</code>, and <code>on_eof</code> now fire too. Look for code that stood in for them.</li>
+        <li><strong>Hook values.</strong> <code>ProtocolHooks</code> is an enum; a struct literal becomes <code>CustomProtocolHooks { .. }.into()</code>. <code>ConnectionContext</code> is <code>#[non_exhaustive]</code>, and the protocol error parameter defaults to <code>NoProtocolError</code> rather than <code>()</code>.</li>
+        <li><strong>Extractors and <code>app_data</code> removed.</strong> <a href="{{ source_base }}/docs/adrs/adr-0017-remove-route-extractors-and-app-data.md">ADR 0017</a> removes APIs no dispatch path ever called; capture shared state in the handler&rsquo;s closure, as an <code>Arc</code>.</li>
+        <li><strong>Shutdown and teardown.</strong> <code>stop()</code> closes idle connections. The listener closes when the last accept loop exits, and tracked tasks can still delay the drain. Teardown runs once after errors and handler panics, but not if the connection future is dropped or aborted.</li>
+        <li><strong>Sessions and pushes.</strong> <code>SessionRegistry::insert</code> returns whether it published and refuses to replace a live entry, and <code>try_push</code> now obeys the rate limit.</li>
+        <li><strong>Metrics.</strong> <code>wireframe_connections_active</code> counts a connection from accept until its task ends, and an oversized frame&rsquo;s codec error is now <code>framing</code>, not <code>io</code>.</li>
+        <li><strong>Pool limits.</strong> At most <code>max_waiters</code> acquisitions may queue, closed pools say so, and interrupted work discards its socket.</li>
+        <li><strong>Reassembly caps.</strong> <code>FragmentationConfig</code> gains <code>max_concurrent_partials</code> and <code>max_buffered_bytes</code>, and <code>Reassembler::new</code> takes both.</li>
+        <li><strong>Error enums.</strong> <code>ClientError</code> is now <code>#[non_exhaustive]</code>, and it, <code>ServerError</code>, <code>PushError</code>, <code>MessageAssemblyError</code>, and <code>ReassemblyError</code> gain variants.</li>
+        <li><strong>No linger.</strong> <code>SocketOptions::linger</code> and the builder&rsquo;s <code>linger</code> are gone; <code>close().await</code> is the graceful path.</li>
+        <li><strong>Deprecations.</strong> <code>WireframeApp::handle_connection</code> and <code>handle_connection_result</code> rebuild the middleware chains for every connection. Prepare the application once and use <code>PreparedApp</code>. <code>with_push_dlq</code> is deprecated too; give the queue template a <code>dlq</code> sender.</li>
+        <li><strong>Dependencies.</strong> <code>metrics-exporter-prometheus</code> and <code>tracing-subscriber</code> are no longer brought along at run time. Declare them if the application uses them.</li>
+      </ul>
+    </section>
+    <section class="wf-horizon" aria-labelledby="main">
+      <p class="wf-label">In {{ wireframe_version }} · new since 0.3.0</p>
+      <h2 id="main">The connection, wired</h2>
+      <p>Every server connection now runs its own connection actor, so the parts 0.3.0 shipped as building blocks reach the wire. The upstream roadmap&rsquo;s phase 20, prepared applications and runtime ownership, is complete.</p>
+      <ul>
+        <li><strong>Streamed replies.</strong> <code>WireframeApp::route_response</code> takes a <code>ResponseHandler</code> that returns a <code>Response</code>: one frame, several, none, a stream, or a multi-packet channel, closed by the frame <code>stream_end_frame</code> returns.</li>
+        <li><strong>Streamed requests.</strong> Register a <a href="/wireframe/guides/streaming/#request"><code>streaming_route</code></a> to handle a request body in chunks.</li>
+        <li><strong>Server pushes.</strong> <code>with_push_queues</code> gives each connection its own queues, <code>on_connection_setup</code> receives its <code>PushHandle</code>, and <code>with_session_registry</code> lets any task find it. A frame a policy drops is counted by <code>wireframe_push_drops_total</code>.</li>
+        <li><strong>Every protocol hook runs.</strong> <code>before_send</code> on each outbound frame, <code>on_command_end</code> after each completed reply, <code>handle_error</code> on a streamed reply&rsquo;s protocol error, and <code>on_eof</code>, with the bytes that arrived, when a peer vanishes mid-frame.</li>
+        <li><strong>Recovery policies.</strong> A <code>RecoveryPolicyHook</code> is consulted on decoder failures, and each failure is counted by <code>wireframe_codec_errors_total</code>. With no hook installed, a failure still closes the connection.</li>
+      </ul>
+    </section>
+    <section class="wf-horizon wf-horizon--next" aria-labelledby="boundary">
+      <p class="wf-label">Limits of this release</p>
+      <h2 id="boundary">Before you build on it</h2>
+      <p>Four things to plan around. <a href="{{ source_base }}/README.md#release-and-development-status">The README</a> lists them, and <a href="{{ source_base }}/docs/users-guide.md">the users&rsquo; guide</a> says how far each goes.</p>
+      <ul>
+        <li><strong>Request streaming is opt-in.</strong> Ordinary routes receive buffered messages. Streaming routes bypass middleware.</li>
+        <li><strong>One request at a time.</strong> Other requests wait behind a live body or a streamed reply. Pushes can slip between reply frames.</li>
+        <li><strong>Idle peers stay connected.</strong> <code>read_timeout_ms</code> is a housekeeping interval, not an idle timeout, so bound quiet peers in the protocol. Shutdown closes idle connections. Tracked tasks can still delay the drain.</li>
+        <li><strong>No built-in TLS.</strong> Terminate it in front of the server.</li>
+      </ul>
+    </section>
+    <section class="wf-horizon wf-horizon--proposed" aria-labelledby="proposed">
+      <p class="wf-label">Proposed · none implemented in {{ wireframe_version }}</p>
+      <h2 id="proposed">Seven proposals</h2>
+      <p>Seven requests for comments describe where the runtime could go next. Their documents have merged; their runtime has not, and the roadmap calls them &ldquo;proposed work, not shipped guarantees&rdquo;. Each link is the proposal as it stands in {{ wireframe_version }}.</p>
+      <ul>
+        {%- for number, slug, title, summary in rfcs %}
+        <li><a href="{{ source_base }}/docs/rfcs/{{ slug }}.md">RFC {{ number }}, {{ title }}</a>. {{ summary }}</li>
+        {%- endfor %}
+      </ul>
+      <div class="wf-proposal-plates">
+        {{ ui.plate('33') }}
+        {{ ui.plate('10') }}
+        {{ ui.plate('11') }}
+        {{ ui.plate('21') }}
+      </div>
+      <p>The first consumers proposed for these contracts are mxd serving Hotline, Modbus TCP, and a toy for the Agent Client Protocol. The toy is a prospective consumer test of bounded framing and duplex progress; it is not shipped, and the protocol&rsquo;s own semantics stay outside wireframe.</p>
+    </section>
+    <section class="wf-horizon wf-horizon--later" aria-labelledby="later">
+      <p class="wf-label">Planned · upstream roadmap</p>
+      <h2 id="later">Toward 1.0</h2>
+      <ul>
+        <li>Zero-copy payloads through the public byte APIs. This is not in the alpha: <code>Serializer::serialize</code> still returns <code>Vec&lt;u8&gt;</code>.</li>
+        <li>Alternative transports beyond raw TCP, a formal message versioning system, and built-in middleware or guides for TLS.</li>
+        <li>Formal verification of message assembly and dispatch: bounded model checks with Kani, model checks with Stateright, and proofs with Verus.</li>
+      </ul>
+      <p>Track the detail in the <a href="{{ source_base }}/docs/roadmap.md">upstream roadmap</a> and the <a href="{{ source_base }}/CHANGELOG.md">changelog</a>.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

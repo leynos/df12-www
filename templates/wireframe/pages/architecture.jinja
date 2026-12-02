@@ -1,0 +1,58 @@
+{% extends '_article.jinja' %}
+{% import 'components.jinja' as ui with context %}
+{% from 'data/pages.jinja' import catalogue %}
+{% set article = catalogue['architecture'] %}
+{% set crumbs = [] %}
+{% set plate_key = '03' %}
+{% block article_body %}
+<section aria-labelledby="vocabulary"><h2 id="vocabulary">Four nouns</h2>
+<p>wireframe keeps each layer&rsquo;s vocabulary separate, so transport concerns do not leak into routing and routing does not leak into the domain.</p>
+<dl class="wf-defs">
+  <div><dt>Frame</dt><dd>The transport unit a <code>FrameCodec</code> cuts from the byte stream and writes back to it. It knows its own length and, perhaps, a correlation ID; it does not know what its payload means.</dd></div>
+  <div><dt>Fragment</dt><dd>A bounded slice of an oversized payload, with a header saying which message it belongs to and where it falls. Optional, and invisible above the transport.</dd></div>
+  <div><dt>Envelope</dt><dd>The routable wrapper decoded from a frame&rsquo;s payload: a message ID, an optional correlation ID, and the payload bytes. <code>Packet</code> is the trait; <code>Envelope</code> is the bundled type.</dd></div>
+  <div><dt>Message</dt><dd>The typed value inside an envelope&rsquo;s payload, encoded by the serializer. Bincode by default.</dd></div>
+</dl>
+</section>
+
+<section aria-labelledby="inbound"><h2 id="inbound">Inbound</h2>
+<ol class="wf-article-steps">
+  <li><strong>Accept.</strong> A worker accepts a TCP connection. The application was prepared once, before the server reported readiness, and every connection shares it.</li>
+  <li><strong>Preamble.</strong> If one is configured, the server reads it first, up to 1&nbsp;KiB under a 10-second deadline by default. Bytes read past it are replayed. Without one, nothing is read, and the connection goes straight to the application, which may speak first.</li>
+  <li><strong>Decode frames.</strong> The codec cuts frames from the stream.</li>
+  <li><strong>Deserialize.</strong> The serializer decodes an envelope, which must fill the frame exactly. A metadata-aware serializer can read routing fields first, but the framework still deserializes fully unless <code>should_deserialize_after_parse</code> returns false.</li>
+  <li><strong>Reassemble.</strong> With fragmentation on, fragments carried in envelopes are rejoined into whole messages.</li>
+  <li><strong>Assemble.</strong> With a message assembler installed, protocol-level multi-frame messages are joined for ordinary routes. A streaming route can start receiving chunks before assembly is complete.</li>
+  <li><strong>Route.</strong> The message ID selects one route. No route: the message is logged and dropped.</li>
+  <li><strong>Middleware and handler.</strong> The buffered route&rsquo;s middleware stack runs, outermost first, around the handler. <a href="/wireframe/guides/streaming/#request">Streaming routes</a> call their handlers directly.</li>
+</ol>
+</section>
+
+<section aria-labelledby="outbound"><h2 id="outbound">Outbound</h2>
+<p>A <code>route</code> reply goes back out through the middleware and is rebuilt as an envelope with the request&rsquo;s message ID and correlation ID. A <code>route_response</code> handler returns a <code>Response</code>, which may be one frame, several, a stream, or nothing; each frame takes the request&rsquo;s correlation ID. A <code>streaming_route</code> can return a payload to send under the request&rsquo;s IDs. The connection&rsquo;s actor writes each frame: fragmented if it is too large and fragmentation is on, then serialized, wrapped by the codec, passed to <code>before_send</code>, and encoded. The order is fixed, so each fragment is its own frame. A stream&rsquo;s terminator skips fragmentation and serialization but still meets <code>before_send</code>, and so do pushes, which are written between replies and between the frames of a streamed one.</p>
+</section>
+
+<section aria-labelledby="state"><h2 id="state">Where state lives</h2>
+<div class="wf-table-scroll" tabindex="0" role="region" aria-label="Where state lives"><table>
+<thead><tr><th scope="col">Scope</th><th scope="col">Mechanism</th></tr></thead>
+<tbody>
+<tr><td>Application-wide</td><td>Values captured by handler and middleware closures, typically an <code>Arc</code></td></tr>
+<tr><td>Per connection</td><td>The value returned by <code>on_connection_setup</code>, handed to <code>on_connection_teardown</code></td></tr>
+<tr><td>Per middleware layer</td><td>Fields of the <code>Transform</code>, such as the counter in <a href="/wireframe/guides/middleware/#transform">the middleware guide</a></td></tr>
+<tr><td>Across connections</td><td><code>SessionRegistry</code>, holding weak push handles by connection ID. Server connections add themselves before <code>on_connection_setup</code> runs and leave when their task ends; share one with <code>with_session_registry</code></td></tr>
+</tbody></table></div>
+</section>
+
+<section aria-labelledby="not-yet"><h2 id="not-yet">What this release does not do</h2>
+<p>A frank list, because every one of these appears somewhere in the upstream design documents. <a href="{{ source_base }}/README.md#release-and-development-status">The README</a> lists what to know before building on this release:</p>
+<ul>
+  <li>A <code>route</code> handler observes and does not reply; middleware answers for it. A <code>route_response</code> handler returns its reply.</li>
+  <li><code>middleware::from_fn</code> cannot be passed to <code>WireframeApp::wrap</code>.</li>
+  <li>A connection serves one request at a time. A live request body or a long streamed reply delays the next dispatch. Pushes can slip between reply frames.</li>
+  <li><code>ConnectionContext</code> cannot hold your own data.</li>
+  <li>Idle connections stay open while the server runs. Shutdown closes them. Running tasks can still delay the drain.</li>
+  <li>There is no built-in TLS.</li>
+</ul>
+<p>The <a href="/wireframe/roadmap/">roadmap</a> says what is in progress.</p>
+</section>
+{% endblock %}

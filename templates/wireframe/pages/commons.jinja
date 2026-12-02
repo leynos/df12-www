@@ -1,0 +1,76 @@
+{% extends '_layout.jinja' %}
+{% import 'components.jinja' as ui with context %}
+{% block title %}Keeping the commons · wireframe{% endblock %}
+{% block description %}How wireframe keeps a connection fair, told as civic engineering: one steward per connection, queues that wait in plain sight, budgets with visible gauges, a bounded passage, and the proposals for two decks and a change of guard.{% endblock %}
+{% block content %}
+{#- The Common Signal story. Each chapter is a scene: a civic plate behind
+    the words, and, where one helps, a diagram projected beside them. Every
+    chapter ends by saying what ships in the release and what is only
+    proposed, so the city never claims more than the code. -#}
+<div class="wf-commons">
+{% call ui.scene('prologue', '26', drive='approach', chapter='Common Signal · seven public works') %}
+<h1 id="prologue-title">Keeping the commons</h1>
+<p class="wf-scene__lede">A connection is shared ground. A peer&rsquo;s requests, the server&rsquo;s replies, a background task&rsquo;s notices, and the order to close all cross one socket, and each would happily take the whole road.</p>
+<p>A protocol server is a small public works department. It keeps traffic moving, puts its rules where people can read them, and does not let the loudest user decide for everyone. This is how wireframe keeps that ground, told as a city. Each chapter ends by saying what ships in {{ wireframe_version }} and what is still a proposal.</p>
+{% endcall %}
+
+{% call ui.scene('steward', '18', drive='approach', align='end', diagram='31', chapter='I · The connection actor') %}
+<h2 id="steward-title">One steward per street</h2>
+<p>Every connection gets a steward: a <code>ConnectionActor</code>, one task that owns everything the connection says. It listens to five sources in a fixed order, the order to shut down first, then high-priority pushes, low-priority pushes, a multi-packet channel, and the current response, and writes them as one ordered stream. There is no second writer to slip half a frame into the middle of another.</p>
+<p>A fixed order alone would let the urgent starve the routine. On a server connection, a low-priority frame gets through after at most eight high-priority ones; an actor driven by hand can tune that, and add a time slice, through <code>FairnessConfig</code>.</p>
+<p class="wf-scene__status"><span class="wf-scene__status-label">Status</span> In {{ wireframe_version }}, every server connection runs one.</p>
+{% endcall %}
+
+{% call ui.scene('queues', '09', drive='hold strain', diagram='32', chapter='II · Back-pressure') %}
+<h2 id="queues-title">Queues at the lights</h2>
+<p>When the road ahead is full, a well-run city makes traffic wait where everyone can see it, not in a basement nobody audits. wireframe&rsquo;s queues are bounded. <code>Response::with_channel</code> hands a producer a sender whose <code>send</code> waits while the channel is full, so a slow reader slows the producer instead of growing a buffer.</p>
+<p>Pushes wait too. <code>push_high_priority</code> and <code>push_low_priority</code> wait for room, and then for the rate limiter, 100 pushes a second by default. <code>try_push</code> never waits. With no permit it refuses with <code>RateLimited</code>; with a full queue its <code>PushPolicy</code> returns an error, drops the frame, or warns and drops it, and a dropped frame goes to the dead-letter queue if one is configured. Without one, <code>DropIfFull</code> loses the frame with only a count in <code>wireframe_push_drops_total</code> to show for it. That is a policy; choose it on purpose.</p>
+<p class="wf-scene__status"><span class="wf-scene__status-label">Status</span> Both ship in {{ wireframe_version }}, and the server uses both: handlers stream through <code>route_response</code>, and <code>with_push_queues</code> gives every connection its own queues.</p>
+{% endcall %}
+
+{% call ui.scene('reservoir', '13', drive='approach', align='end', diagram='15', chapter='III · Memory budgets') %}
+<h2 id="reservoir-title">The reservoir and its gauges</h2>
+<p>A partial message is water held behind a dam. A peer can leave message after message unfinished, each holding bytes in memory. <code>MemoryBudgets</code> caps the size of one message, bytes held by the connection, and bytes in flight.</p>
+<p>Left unset, the caps derive from the frame limit: 16, 64, and 64&nbsp;KiB for the default 1,024-byte frame. The message cap counts metadata and body together. An oversized buffered message is rejected before dispatch. A streaming handler may already have read earlier chunks when a later chunk crosses the cap.</p>
+<p class="wf-scene__status"><span class="wf-scene__status-label">Status</span> In {{ wireframe_version }}. Fragmentation, message assembly, and streaming request bodies all use these budgets.</p>
+{% endcall %}
+
+{% call ui.scene('pressure', '12', drive='strain', diagram='17', chapter='IV · Pressure') %}
+<h2 id="pressure-title">Two marks on the gauge</h2>
+<p>A dam with only a burst limit is not engineering. At 80% of the smaller aggregate cap, the connection waits 5&nbsp;ms before each read. The sender feels it as a slower socket, which is the oldest back-pressure there is. Past the cap, the connection closes.</p>
+<p>Fragment and assembly bytes fill the same gauge, alongside queued body chunks and completed messages waiting behind a streaming request. Fragments still count with message assembly off.</p>
+<p class="wf-scene__status"><span class="wf-scene__status-label">Status</span> In {{ wireframe_version }}.</p>
+{% endcall %}
+
+{% call ui.scene('passage', '16', drive='approach', align='end', chapter='V · Fragmentation') %}
+<h2 id="passage-title">Nothing wider than the passage</h2>
+<p>Every frame has a limit, 1,024 bytes by default. Fragmentation lets a larger message through by cutting it into fragments that fit, each its own frame, and rejoining them before protocol message assembly.</p>
+<p><code>enable_fragmentation()</code> derives the rest from the frame limit: messages up to sixteen frames&rsquo; worth, partial messages evicted after 30 seconds, and caps on how much a peer may leave unfinished. Exceed those caps and the connection closes.</p>
+<p class="wf-scene__status"><span class="wf-scene__status-label">Status</span> In {{ wireframe_version }}, off by default. Both ends must speak the format, and <code>WireframeClient</code> does not.</p>
+{% endcall %}
+
+{% call ui.scene('decks', '22', drive='approach', diagram='33', chapter='VI · Proposed: a duplex session') %}
+<h2 id="decks-title">Two decks, one writer</h2>
+<p>A routed connection in {{ wireframe_version }} dispatches one request at a time. A live request body or reply keeps the next request waiting. Some protocols cannot live like that. An agent may need to send its own requests while the host&rsquo;s prompt is still pending.</p>
+<p>RFC&nbsp;0004 proposes a duplex session driver: one session that owns its reader, its only writer, bounded queues, and bounded child work, and keeps reading while a write or a handler waits. Admission reserves item, byte, and work capacity before it accepts anything. A graceful close stops new work and drains only what was already accepted, before a deadline.</p>
+<p class="wf-scene__status wf-scene__status--proposed"><span class="wf-scene__status-label">Proposed</span> RFC 0004. None of it has a runtime in {{ wireframe_version }}. <a href="{{ source_base }}/docs/rfcs/rfc-0004-duplex-session-driver.md">Review the proposal</a></p>
+{% endcall %}
+
+{% call ui.scene('guard', '04', drive='hold', align='end', diagram='10', chapter='VII · Proposed: phase transitions') %}
+<h2 id="guard-title">Changing the guard</h2>
+<p>Some protocols change their rules in the middle of a conversation: a TLS upgrade, or a move from untagged start-up to tagged frames. Swap the parser at the wrong moment and bytes already buffered are lost or misread.</p>
+<p>RFC&nbsp;0005 proposes that a phase transition wait at a flush barrier the session&rsquo;s writer owns. Everything already encoded is written out first. Work that was accepted but not yet encoded is cancelled, and may be retried under the new rules. Unread bytes pass to the new phase exactly once.</p>
+<p class="wf-scene__status wf-scene__status--proposed"><span class="wf-scene__status-label">Proposed</span> RFC 0005. None of it has a runtime in {{ wireframe_version }}. <a href="{{ source_base }}/docs/rfcs/rfc-0005-negotiated-transport-entry-points.md">Review the proposal</a></p>
+{% endcall %}
+
+{% call ui.scene('coda', '30', drive='approach', chapter='Coda') %}
+<h2 id="coda-title">What we connect, we should understand.</h2>
+<p>None of this is clever. Bounded queues, gauges anyone can read, one writer, a fixed order, a barrier before the rules change: the habits that keep a city&rsquo;s water clean and its trains on time. They are written down so that anyone can check them.</p>
+<ul class="wf-scene__links">
+  <li><a href="/wireframe/guides/streaming/">Streaming, push, and sessions</a></li>
+  <li><a href="/wireframe/guides/large-messages/">Fragmentation and memory budgets</a></li>
+  <li><a href="/wireframe/roadmap/#proposed">The seven proposals</a></li>
+</ul>
+{% endcall %}
+</div>
+{% endblock %}

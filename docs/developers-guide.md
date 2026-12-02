@@ -56,7 +56,7 @@ bun run build              # build:static, build:js, build:css, build:images, bu
 bun run build:static       # copy src/static/ verbatim, except .ts (scripts/copy-static.ts)
 bun run build:js           # compile the browser scripts to public/ (scripts/compile-browser-scripts.ts)
 bun run build:css          # compile every Tailwind entrypoint: main, mxd, Episodic, Weaver, Stilyagi, Netsuke,
-                           # Cuprum, and rstest-bdd
+                           # Cuprum, rstest-bdd, and wireframe
 bun run build:css:mxd      # just the mxd entrypoint, for iterating on one sub-site
 bun run build:css:episodic # just the Episodic entrypoint
 bun run build:css:weaver   # just the Weaver entrypoint
@@ -64,6 +64,7 @@ bun run build:css:stilyagi # just the Stilyagi entrypoint
 bun run build:css:netsuke  # just the Netsuke entrypoint
 bun run build:css:cuprum   # just the Cuprum entrypoint
 bun run build:css:rstest-bdd # just the rstest-bdd entrypoint
+bun run build:css:wireframe # just the wireframe entrypoint
 bun run build:images       # generate responsive image variants (scripts/generate-image-variants.ts)
 bun run build:pages        # uv run pages generate --all-sites
 bun run build:search       # build the Netsuke and Episodic search indices
@@ -315,6 +316,7 @@ carries its reasoning in the file:
 | `src/static/stilyagi/assets/styles/syntax.css`           | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked. |
 | `src/static/cuprum/assets/styles/syntax.css`             | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked. |
 | `src/static/rstest-bdd/assets/styles/syntax.css`         | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked. |
+| `src/styles/wireframe/syntax.css`                        | The whole file is generated, one rule per line, from SignalStyle. Formatting it would put the formatter and the generator in a loop, each undoing the other — see section 4.4. The formatter is off for the whole file.                     |
 | `src/static/episodic/assets/search/episodic-search.json` | Episodic's MiniSearch builder owns the serialized index. Reformatting it would make the committed projection differ from its generator.                                                                                                     |
 | `**/*.svg`                                               | The a11y rules that fire on standalone SVGs are written for inline JSX, where the `<svg>` is part of a document's accessibility tree.                                                                                                       |
 | `**/*.css` (linter only)                                 | Formatting is enforced; the CSS lint rules belong to stylelint, see section 2.5.                                                                                                                                                            |
@@ -392,6 +394,13 @@ Everything under `public/` is build output and is git-ignored in its entirety.
 Files placed there by hand are invisible to review and are lost the moment
 anyone rebuilds from a clean tree.
 
+The minified Wireframe plate runtime is checked-in third-party build output.
+`.codescene/code-health-rules.json` sets nine authored-code rule weights to
+zero for `src/static/wireframe/assets/vendor/plates/wireframe-plate.js`.
+`biome.jsonc` excludes the vendor directories, and `typos.local.toml` excludes
+that bundle from spelling checks. Use `make check-wireframe-plates` to rebuild
+the runtime from its pin and compare the checked-in files.
+
 Every published file has a source elsewhere in the repository:
 
 | Published under `public/`                 | Comes from                                                                    |
@@ -405,6 +414,7 @@ Every published file has a source elsewhere in the repository:
 | `netsuke/assets/css/himotoshi.css`        | Tailwind compiling `src/styles/`                                              |
 | `cuprum/assets/styles/cuprum.css`         | Tailwind compiling `src/styles/`                                              |
 | `rstest-bdd/assets/styles/rstest-bdd.css` | Tailwind compiling `src/styles/`                                              |
+| `wireframe/assets/styles/wireframe.css`   | Tailwind compiling `src/styles/`                                              |
 | `images/*.webp`, `images/*.avif`          | `scripts/generate-image-variants.ts`                                          |
 | `*/assets/js/*.js`                        | `scripts/compile-browser-scripts.ts` compiling `src/static/**/assets/js/*.ts` |
 | `netsuke/assets/search/*.json`            | `scripts/build-netsuke-search-index.mjs`                                      |
@@ -429,14 +439,14 @@ local or in CI — discards it silently.
 ## 4. The Pygments CSS generators
 
 This is the source of truth for how build-time syntax highlighting is wired
-together on the Episodic, Netsuke, Stilyagi, Cuprum, and rstest-bdd sub-sites,
-referenced from the
+together on the Episodic, Netsuke, Stilyagi, Cuprum, rstest-bdd, and wireframe
+sub-sites, referenced from the
 [Netsuke update execution plan](execplans/netsuke-update.md).
 
 ### 4.1. Styles, lexers, and the highlight filter
 
-Code blocks on the Episodic, Netsuke, Stilyagi, Cuprum, and rstest-bdd
-sub-sites are highlighted at build time by the MiniJinja filter block
+Code blocks on the Episodic, Netsuke, Stilyagi, Cuprum, rstest-bdd, and
+wireframe sub-sites are highlighted at build time by the MiniJinja filter block
 `{% filter highlight(lexer, css_class) %} ... {% endfilter %}`, implemented in
 `df12_pages/jinja_highlight.py`. The filter is `highlight_code()`; an unknown
 lexer alias raises `RuntimeError` naming the alias rather than silently
@@ -449,7 +459,7 @@ stylesheet makes scrollable (`SCROLLING_CSS_CLASSES`) also receives
 `Netsukefile` example with `{{ ins }}` placeholders — must be wrapped in
 `{% raw %}` inside the filter block.
 
-Five Pygments styles supply the colours:
+Six Pygments styles supply the colours:
 
 - `EpisodicStyle` in `df12_pages/episodic_highlighting.py`, for the Episodic
   sub-site.
@@ -464,15 +474,18 @@ Five Pygments styles supply the colours:
   sub-site.
 - `LanternStyle` in `df12_pages/rstest_bdd_highlighting.py`, for the
   rstest-bdd sub-site.
+- `SignalStyle` in `df12_pages/wireframe_highlighting.py`, for the wireframe
+  sub-site.
 
-`EpisodicStyle`, `CuprumStyle`, and `LanternStyle` are imported directly by
-their generators; nothing resolves them by name, because the highlight filter
-emits token classes and the colours arrive from the generated stylesheet. The
-Netsuke custom lexers and the `HimotoshiStyle` and `StilyagiStyle` classes are
-registered with Pygments through the `pygments.lexers` and `pygments.styles`
-entry points in `pyproject.toml`, so `get_lexer_by_name("netsuke")` and
-`get_style_by_name("stilyagi")` resolve anywhere in the pipeline without an
-explicit import.
+`EpisodicStyle`, `CuprumStyle`, `LanternStyle`, and `SignalStyle` are imported
+directly by their generators; nothing resolves them by name, because the
+highlight filter emits token classes and the colours arrive from the generated
+stylesheet. The Netsuke custom lexers and the `HimotoshiStyle` and
+`StilyagiStyle` classes are registered with Pygments through the
+`pygments.lexers` and `pygments.styles` entry points in `pyproject.toml`, so
+`get_lexer_by_name("netsuke")` and `get_style_by_name("stilyagi")` resolve
+anywhere in the pipeline without an explicit import. `SignalStyle` has no entry
+point.
 
 ### 4.2. The shared helper and the division of responsibility
 
@@ -482,8 +495,9 @@ translation from a Pygments `Style` to CSS rules, shared by
 `scripts/generate_episodic_pygments_css.py`,
 `scripts/generate_himotoshi_pygments_css.py`,
 `scripts/generate_stilyagi_pygments_css.py`,
-`scripts/generate_cuprum_pygments_css.py`, and
-`scripts/generate_rstest_bdd_pygments_css.py`. The generated `:root` variables
+`scripts/generate_cuprum_pygments_css.py`,
+`scripts/generate_rstest_bdd_pygments_css.py`, and
+`scripts/generate_wireframe_pygments_css.py`. The generated `:root` variables
 and token rules are shared output. Site-specific chrome stays at each site's
 established boundary: Himotoshi's remains in its generator, while the layout
 rules for Stilyagi's `.code-scroll`, `.stilyagi-syntax`, and
@@ -509,6 +523,10 @@ preserving Pygments' class strings.
 The Stilyagi, Cuprum, and rstest-bdd generators emit only the `:root` variables
 and token rules. Their layout rules stay outside the marked block so padding,
 scrolling, and chrome can be edited directly as CSS.
+
+The wireframe generator writes the whole of `src/styles/wireframe/syntax.css`,
+as the Episodic generator does, and adds a `.wf-syntax` background rule of its
+own. Its semantic panel layout lives in `src/styles/wireframe/content.css`.
 
 `variable_name(token, prefix)` derives one custom-property name from a Pygments
 token type: `Literal.String.Escape` with the prefix `--netsuke-syntax-` gives
@@ -565,27 +583,32 @@ long as the style declares parents before children.
   `generate_himotoshi_pygments_css.py` itself, alongside the generated token
   rules.
 - Rerun the relevant generator after any change to `EpisodicStyle`,
-  `HimotoshiStyle`, `StilyagiStyle`, `CuprumStyle`, or `LanternStyle`.
+  `HimotoshiStyle`, `StilyagiStyle`, `CuprumStyle`, `LanternStyle`, or
+  `SignalStyle`.
 - The generators write to the tracked source —
   `src/static/episodic/assets/styles/syntax.css`,
   `src/styles/netsuke/himotoshi.css`,
   `src/static/stilyagi/assets/styles/syntax.css`,
-  `src/static/cuprum/assets/styles/syntax.css`, and
-  `src/static/rstest-bdd/assets/styles/syntax.css` — never to `public/`.
-  Writing to `public/` would lose the change on the next clean build.
+  `src/static/cuprum/assets/styles/syntax.css`,
+  `src/static/rstest-bdd/assets/styles/syntax.css`, and
+  `src/styles/wireframe/syntax.css` — never to `public/`. Writing to `public/`
+  would lose the change on the next clean build.
 - A test asserts the committed marked block matches what the generator would
   produce (`test_committed_stylesheet_matches_the_generator` in each test
-  module below). A stale stylesheet fails the commit gates.
-- All five generated stylesheets are excluded from the Biome formatter, in the
+  module below). The wireframe file has no marked block, so its check is
+  `test_the_syntax_partial_is_generated` in `tests/test_wireframe_build.py`,
+  which compares the whole file. A stale stylesheet fails the commit gates.
+- All six generated stylesheets are excluded from the Biome formatter, in the
   `src/static/stilyagi/assets/styles/syntax.css`,
   `src/styles/netsuke/himotoshi.css`,
   `src/static/episodic/assets/styles/syntax.css`,
-  `src/static/cuprum/assets/styles/syntax.css`, and
-  `src/static/rstest-bdd/assets/styles/syntax.css` override in `biome.jsonc`.
-  `token_rules` emits one rule per line, which the formatter would expand; the
-  next generator run would collapse it again, and the tools would undo each
-  other on alternate runs — with the test above failing on whichever ran last.
-  Formatting is the generator's output shape, so if it needs to change, change
+  `src/static/cuprum/assets/styles/syntax.css`,
+  `src/static/rstest-bdd/assets/styles/syntax.css`, and
+  `src/styles/wireframe/syntax.css` override in `biome.jsonc`. `token_rules`
+  emits one rule per line, which the formatter would expand; the next generator
+  run would collapse it again, and the tools would undo each other on alternate
+  runs — with the test above failing on whichever ran last. Formatting is the
+  generator's output shape, so if it needs to change, change
   `scripts/pygments_css.py` and regenerate. Do not remove the exclusion to tidy
   a diff.
 - Stylelint is handled by the generators themselves rather than by the config.
@@ -594,10 +617,13 @@ long as the style declares parents before children.
   emit a `/* stylelint-disable */` marker after `BEGIN` and a
   `/* stylelint-enable */` marker before `END`; the Episodic generator, which
   writes the whole file, emits a `/* stylelint-disable */` in its header. The
-  rest of each file is still linted. `stylelint --fix` leaves a disabled range
-  alone, so `make fmt` and the generators do not fight; a lint finding inside
-  the markers means the generator's output has changed shape and the generator,
-  not the stylesheet, is what to change.
+  wireframe generator, which also writes the whole file, opens its
+  `/* stylelint-disable -- ... */` on the second line and closes it with
+  `/* stylelint-enable */` at the end. The rest of each file is still linted.
+  `stylelint --fix` leaves a disabled range alone, so `make fmt` and the
+  generators do not fight; a lint finding inside the markers means the
+  generator's output has changed shape and the generator, not the stylesheet,
+  is what to change.
 
 ### 4.5. Regenerating and verifying
 
@@ -607,17 +633,22 @@ uv run python scripts/generate_himotoshi_pygments_css.py
 uv run python scripts/generate_stilyagi_pygments_css.py
 uv run python scripts/generate_cuprum_pygments_css.py
 uv run python scripts/generate_rstest_bdd_pygments_css.py
+uv run python scripts/generate_wireframe_pygments_css.py
 uv run pytest tests/test_episodic_highlight.py tests/test_netsuke_highlight.py \
-  tests/test_stilyagi_highlight.py tests/test_cuprum_highlight.py tests/test_rstest_bdd_highlight.py
+  tests/test_stilyagi_highlight.py tests/test_cuprum_highlight.py \
+  tests/test_rstest_bdd_highlight.py tests/test_wireframe_build.py
 bunx biome check src/static/episodic/assets/styles src/styles/netsuke src/static/stilyagi/assets/styles \
-  src/static/cuprum/assets/styles src/static/rstest-bdd/assets/styles
+  src/static/cuprum/assets/styles src/static/rstest-bdd/assets/styles \
+  src/styles/wireframe
 ```
 
 Each script is idempotent: rerunning it without changing the corresponding
 style leaves the stylesheet untouched, and it reports whether it wrote a
-change. The Biome check confirms the handwritten stylesheets beside each
-generated one are still formatted, and that the exclusion is holding: it should
-report the generated files as unchanged rather than reformatting them.
+change. The wireframe generator writes its file unconditionally and reports
+nothing, so a rerun leaves the same bytes in place without saying so. The Biome
+check confirms the handwritten stylesheets beside each generated one are still
+formatted, and that the exclusion is holding: it should report the generated
+files as unchanged rather than reformatting them.
 
 Regenerating is also how to recover a generated stylesheet that has been
 reformatted or otherwise edited by mistake — the script rewrites the marked
@@ -632,6 +663,7 @@ block outright, so a run restores it without needing the previous content.
 | Stilyagi   | `StilyagiStyle`  | `python`                                           | `stilyagi-syntax` | `--stilyagi-syntax-` | `700`       | `src/static/stilyagi/assets/styles/syntax.css`   |
 | Cuprum     | `CuprumStyle`    | `python`, `console`                                | `cuprum-syntax`   | `--cuprum-syntax-`   | `600`       | `src/static/cuprum/assets/styles/syntax.css`     |
 | rstest-bdd | `LanternStyle`   | `rust`, `gherkin`, `toml`, `console`               | `lantern-syntax`  | `--lantern-syntax-`  | `600`       | `src/static/rstest-bdd/assets/styles/syntax.css` |
+| wireframe  | `SignalStyle`    | `rust`, `toml`                                     | `wf-syntax`       | `--wf-syntax-`       | `600`       | `src/styles/wireframe/syntax.css`                |
 
 _Table 4: Pygments styles, the lexers each sub-site's templates actually name
 in a `highlight` filter, and the generator parameters that produce each
@@ -641,9 +673,10 @@ The lexer list reflects what the templates currently use, not the full set
 Pygments supports; `bash`, `console`, `gherkin`, `json`, `make`, `rust`, `toml`,
 `powershell`, and `xml` are stock Pygments lexers used unmodified. The bold
 weight differs because the sub-sites' monospace faces read differently at the
-same weight: Episodic, Netsuke, Cuprum, and rstest-bdd stop at semibold —
-Cuprum ships IBM Plex Mono only up to 600, and rstest-bdd JetBrains Mono at 400
-and 600 — while Stilyagi's lighter face goes to full bold.
+same weight: Episodic, Netsuke, Cuprum, rstest-bdd, and wireframe stop at
+semibold — Cuprum ships IBM Plex Mono only up to 600, rstest-bdd JetBrains Mono
+at 400 and 600, and wireframe Monaspace Krypton at 400 and 600 — while
+Stilyagi's lighter face goes to full bold.
 
 ### 4.7. The Weaver icon generator
 
@@ -1455,23 +1488,155 @@ the footer's `footer_art` block, which credits the illustrations, and
 page at 390 and 1440 pixels, checks that no page scrolls sideways at 320
 pixels, and drives the storybook.
 
+### 5.10. wireframe's logotype, plates, samples, and copy controls
+
+The wireframe sub-site at `/wireframe/` follows the Common Signal identity;
+[wireframe sub-site](wireframe-site.md) records it, the release facts the copy
+rests on, and the provenance of the art. Four mechanisms are specific to it.
+
+- **Keyed logotype.** `scripts/build_wireframe_logo_assets.py` derives the
+  lockup, wordmark, symbol, and favicons in
+  `src/static/wireframe/assets/logos/` from the supplied raster master, keying
+  its black ground to alpha. Pass it the master's path; numpy and Pillow are
+  dev dependencies for it. `test_the_logo_is_the_supplied_artwork` holds every
+  brand image to the keyed files, and `test_the_protected_logos_are_unchanged`
+  holds the files to `tests/fixtures/wireframe-logos.sha256`.
+- **Plates.** Every illustration is a Three.js scene from
+  `leynos/wireframe-3js`.
+  `make wireframe-plates WIREFRAME_3JS_SOURCE=../wireframe-3js` exports the pin
+  in `scripts/import_wireframe_plates.py`, applies
+  `scripts/wireframe-plates/*.patch`, builds it with the source's own
+  `make build`, and vendors the self-contained module and the chosen posters
+  under `src/static/wireframe/assets/vendor/plates/` with a `PROVENANCE.txt` of
+  hashes. `make check-wireframe-plates` exports the pin and applies the patches
+  in a scratch directory, then runs the upstream build there. The build uses
+  `npm ci`, which can need network access. The check compares this fresh output
+  with the vendored files and leaves them untouched.
+  `templates/wireframe/data/plates.jinja` catalogues each plate's title, alt
+  text, caption, and status, and the `plate` macro renders the poster, hidden
+  controls, and caption. `plates.ts` sets the initial motion mode in the head
+  so a poster never flashes before a live scene's paint-in. It imports the
+  module on demand and mounts `<wireframe-plate>`: on load for the hero and on
+  intersection for the rest when animation is enabled. The header toggle saves
+  an explicit choice in session storage and sets `data-wf-motion` on the
+  document root to coordinate CSS and the controller. Static removes the
+  scenes, and each autoplaying plate's pause overlay stops its clock and scroll
+  drive. When the browser requests reduced motion, a Play click opts in one
+  plate through the local `allow-motion` patch. It is rung 6 because the scene
+  is a vendored custom element with its own canvas lifecycle; the site's own
+  code stays a rung-5 script. The `scene` macro sets a plate full-bleed behind
+  a chapter's words with a diagram projected beside them, and `interlude`
+  breaks a plate out of a guide's column; both live in
+  `src/styles/wireframe/scenes.css`. `data-wf-drive` ties a plate's camera,
+  clock, or glass to the scroll under ordinary motion. A patch that redraws a
+  scene needs its still re-rendered with `make wireframe-posters`, which runs
+  `scripts/render_wireframe_posters.py`. That target needs `agent-browser` on
+  `PATH` and the local GPU stack. It writes the stills to
+  `scripts/wireframe-plates/posters/`, which the importer copies over the
+  source's posters. It is not a commit gate, and `make check-wireframe-plates`
+  (`--check`) does not re-render the stills. A newly redrawn plate also needs
+  its ID added to `PATCHED` in the script.
+- **Anchored samples.** `_code.jinja`'s `code(file, anchor)` macro includes a
+  file from the Cargo package under `templates/wireframe/samples/` and keeps
+  the lines between `// ANCHOR: name` and `// ANCHOR_END: name`.
+  `test_every_sample_panel_is_a_run_of_its_sample` and
+  `test_every_anchor_a_panel_names_exists` hold panels and anchors to the
+  files, and `make wireframe-samples` compiles and runs the package. It needs a
+  Rust toolchain and the network, so it is not one of the commit gates. Until
+  0.4.0-alpha1 is published that target fails, and the samples run through a
+  scratch patch instead; see [wireframe sub-site](wireframe-site.md).
+- **Copy controls.** `copy-code.ts` is rstest-bdd's copy button with
+  `data-wf-copy` attributes and no telemetry hook. Command panels draw their
+  `$` prompt in CSS, so it never reaches the clipboard.
+
+The Bun tests load `presentation`, `driven`, `evictionCandidate`,
+`createPlateController` and `MAX_LIVE` from `plates.ts`. `MAX_LIVE` is a soft
+limit on renderers. The controller evicts only when mounting, and it keeps
+every visible plate mounted. See
+[the playback rules](wireframe-site.md#playback). The copy script exposes
+`createCopyController`, `stripPrompts`, `copyLabel` and `panelText` to its
+tests.
+
+The plate controller composes the motion preference, cached runtime loader,
+eviction query and DOM rendering helpers. It orders mount and focus updates
+together so a runtime import that completes after a preference change uses the
+plate's current state. The early head script selects the initial mode at the
+browser boundary before the controller binds any controls.
+
+`_code.jinja` is kept apart from `components.jinja` because the shared
+legal-page renderer does not load the `highlight` extension, and the layout
+imports `components.jinja` on every page, legal notices included. The text
+checks that the wireframe build tests share live in
+`tests/support/wireframe_checks.py`, so that each can be tested without a
+build. The helpers are pure functions:
+
+- `panel_is_run_of(panel, source)` holds a rendered code panel to consecutive
+  lines of its sample, verbatim. Only anchor lines, the indentation common to
+  the run, and the blank lines around it may differ. The check refuses to
+  remove common indentation from a run that touches a multiline Rust string,
+  since doing so can change its value.
+- `unexpected_versions(text, allowed)` returns each release, or `v`-tag, that
+  `text` names and `allowed` lacks. It recognizes any numeric major version and
+  compares the full version, including its prerelease suffix.
+- `unexpected_page_versions` checks prose one sentence at a time and allows
+  earlier release references in migration and mxd discussion.
+
+The wireframe suites are these. `docs/wireframe-site.md`'s Checks section lists
+what the build suite asserts in full.
+
+- `tests/test_wireframe_build.py` runs against the built `public/` tree, through
+  the `built_site` fixture that runs `bun run build`. It covers routes, local
+  links and fragments, sample parity, the generated syntax partial and keyed
+  logotype, the protected logo bytes, the vendored plates, the home page's
+  section order, and the legal pages.
+- `tests/test_wireframe_browser.py`, marked `playwright`, runs axe over every
+  page at 390 and 1440 pixels, checks that at 320 only a code or table region
+  scrolls sideways, and drives the plate runtime in both motion modes.
+- `tests/test_wireframe_plate_runtime.py`, also marked `playwright`, drives the
+  vendored `<wireframe-plate>` runtime's `tempo`, `approach`, and `warp`
+  attributes on the home page's hero plate, and reads back the element's clock
+  and the renderer's `approach` and `warp`. A bounded Hypothesis test feeds
+  generated attribute values through the live runtime to check clamping and
+  defaults.
+- `tests/test_wireframe_logo_assets.py` unit-tests the logo build.
+- `tests/test_wireframe_plate_tools.py` covers plate import, drift checks, and
+  poster rendering.
+- `tests/test_wireframe_plate_inventory.py` holds the poster override inventory
+  to the scenes changed by the patches.
+- `tests/test_wireframe_checks.py` unit-tests `panel_is_run_of` and
+  `unexpected_versions`, rendering the panel cases through the real highlight
+  filter. Hypothesis varies source windows, literal changes and complete
+  version strings.
+- `tests/js/wireframe-plates.test.mjs` holds plate playback to the motion table
+  in the identity specification, with fake media queries, observers, and
+  runtime loaders. It also property-tests the live-plate cap and `driven`'s
+  ranges with fast-check.
+- `tests/js/wireframe-copy-code.test.mjs` covers the copy controls' DOM, their
+  controller under a manual clock, and the clipboard behaviour, and holds
+  `stripPrompts` to a line-wise oracle.
+
+`SKIP_PLAYWRIGHT=1` deselects the `playwright`-marked suites from `make test`.
+
 ## 6. Browser-side components
 
 Browser-side scripts under `src/static/<site>/assets/js/` are TypeScript files
 that follow one shared convention: a plain immediately invoked function
 expression (IIFE) module, guarded by the same `module.exports` hook described
-below. Loading and bootstrap otherwise differ by site. Eighteen of the
-twenty-one scripts (Netsuke, Stilyagi, Episodic, Cuprum, and rstest-bdd's
-`copy-code.ts` and `storybook.ts`) are loaded with `<script defer>` and guard
-their own initialization on `document.readyState` (running immediately if the
-document has already finished loading, or waiting for `DOMContentLoaded`
-otherwise). Three scripts are the exception: Weaver's `telemetry.ts` and
-`mobile-nav.ts`, and rstest-bdd's `telemetry.ts`. Each is loaded with a plain
-`<script>` at the end of `<body>` and runs immediately and unconditionally,
-with no `readyState`/`DOMContentLoaded` gate. Where a component's behaviour has
-a pure decision worth testing in isolation — no DOM, no timers — that function
-is exported via `module.exports` at the end of the IIFE, guarded by
-`typeof module !== "undefined"` so the same file still runs unmodified as a
+below. Loading and bootstrap otherwise differ by site. Nineteen of the
+twenty-three scripts (Netsuke, Stilyagi, Episodic, Cuprum, rstest-bdd's
+`copy-code.ts` and `storybook.ts`, and Wireframe's `copy-code.ts`) are loaded
+with `<script defer>` and guard their own initialization on
+`document.readyState` (running immediately if the document has already finished
+loading, or waiting for `DOMContentLoaded` otherwise). Weaver's `telemetry.ts`
+and `mobile-nav.ts`, and rstest-bdd's `telemetry.ts`. Each is loaded with a
+plain `<script>` at the end of `<body>` and runs immediately and
+unconditionally, with no `readyState`/`DOMContentLoaded` gate. Wireframe's
+`plates.ts` runs as a plain script in the head so it can set motion mode before
+the browser paints a poster. It waits for `DOMContentLoaded` when
+`document.readyState` says the parser is still running. Where a component's
+behaviour has a pure decision worth testing in isolation — no DOM, no timers —
+that function is exported via `module.exports` at the end of the IIFE, guarded
+by `typeof module !== "undefined"` so the same file still runs unmodified as a
 plain browser script. `docs-scrollspy.ts` exports `pickActiveIndex` (which
 heading is currently being read); `config-keys.ts` exports `nextTabIndex`
 (which tab an arrow/Home/End keypress should move to). `mobile-nav.ts` has no

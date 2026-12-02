@@ -1,0 +1,479 @@
+diff --git a/src/catalog.js b/src/catalog.js
+index 1e98fba..f085b9e 100644
+--- a/src/catalog.js
++++ b/src/catalog.js
+@@ -54,12 +54,12 @@ const plates = [
+   [
+     "Flush barrier",
+     1,
+-    "Three processing lanes meet a marked transition boundary.",
++    "Encoded frames flush before a writer-owned barrier, accepted work that was never encoded is cancelled, and unread bytes pass once to the new phase.",
+   ],
+   [
+     "Streams and datagrams",
+     1,
+-    "A continuous stream sits above three separate datagram frames.",
++    "A continuous TCP stream sits above discrete datagram events, one of them a duplicate and one truncated.",
+   ],
+   [
+     "Inside the channel",
+@@ -73,9 +73,9 @@ const plates = [
+     "A closer view reveals the concentric boundaries around the core.",
+   ],
+   [
+-    "Independent budgets",
++    "Memory budgets",
+     2,
+-    "Three separate channel gauges illustrate independently bounded capacity.",
++    "Three gauges show the per-message, per-connection and in-flight memory budgets, with an 80% soft limit and a hard cap.",
+   ],
+   [
+     "The bounded passage",
+@@ -83,9 +83,9 @@ const plates = [
+     "A red cube accelerates down the octagonal passage. As it vanishes, the beam draws another cube at the entrance.",
+   ],
+   [
+-    "Buffer instruments",
++    "Buffer pressure",
+     2,
+-    "Segmented instruments depict allocation and outbound capacity.",
++    "A segmented gauge of buffered fragment and assembly bytes reads on below 80%, pauses at the soft limit and closes over the hard cap.",
+   ],
+   ["Civic sphere", 3, "A geodesic shell encloses an illuminated skyline."],
+   [
+@@ -101,7 +101,7 @@ const plates = [
+   [
+     "Conformance harness",
+     2,
+-    "A fixture bank connects through a checking stage to a toy server.",
++    "A scripted raw peer drives a toy adapter through a golden-bytes check.",
+   ],
+   [
+     "Service interchange",
+@@ -144,6 +144,21 @@ const plates = [
+     0,
+     "Coloured packets travel along the interchange as the view pulls back from street traffic to the full network.",
+   ],
++  [
++    "The connection actor",
++    1,
++    "Shutdown, high-priority, low-priority, multi-packet and response sources feed one biased select and one ordered output.",
++  ],
++  [
++    "Push queues",
++    2,
++    "A push handle waits for room in a full bounded queue and then for a rate permit, or tries once and is refused, returns an error, drops, or warns and drops.",
++  ],
++  [
++    "Duplex session driver",
++    1,
++    "One session owns a reader, a sole writer and bounded work, so reads advance while writes wait.",
++  ],
+ ];
+ export const catalog = plates.map(([title, movement, caption], index) => ({
+   id: String(index + 1).padStart(2, "0"),
+diff --git a/src/corridor.js b/src/corridor.js
+index 95e41a2..14ae051 100644
+--- a/src/corridor.js
++++ b/src/corridor.js
+@@ -172,8 +172,9 @@ export function corridor(d, id) {
+       const line = d.positions.length,
+         face = d.faces.length,
+         halo = d.halos.length;
+-      block(d, x, t, 1.02, 1.24, 0.89, C.red, 3.4);
+-      d.halo([x, 0.44, t], 1.12, C.red, 0.09);
++      // df12-www: queued frames wait on capacity; they have not failed.
++      block(d, x, t, 1.02, 1.24, 0.89, C.pink, 3.4);
++      d.halo([x, 0.44, t], 1.12, C.pink, 0.09);
+       d.loop(
+         [
+           [x - 0.51, 0.4, t - 0.62],
+@@ -181,7 +182,7 @@ export function corridor(d, id) {
+           [x + 0.51, 0.4, t + 0.62],
+           [x - 0.51, 0.4, t + 0.62],
+         ],
+-        C.red,
++        C.pink,
+         1.6,
+       );
+       packets.push({
+diff --git a/src/plates.js b/src/plates.js
+index aea6c7b..163d3f3 100644
+--- a/src/plates.js
++++ b/src/plates.js
+@@ -8,126 +8,264 @@ import { IcosahedronGeometry, SphereGeometry } from "three";
+ import { C, TAU, Drawing } from "./drawing.js";
+ import { city } from "./city.js";
+ 
++// df12-www: the diagram plates are redrawn to say what wireframe and its
++// RFCs actually say. Plates 31 to 33 are new in the same instrument style.
+ function instrument(d, id) {
+   const panel = (x, y, w, h, c = C.blue) =>
+     d.box(x, y - h / 2, 0, w, h, 0.18, c, 0.85);
+   const title = (s) => d.label(s, 0, 3.8, 0.2, 0.5);
+-  if (id === 6) {
+-    title("SEVEN REQUESTS FOR COMMENTS");
+-    d.circle(0, -0.3, 0, 1, C.cyan);
+-    d.label("PR #845", 0, -0.3, 0.2, 0.34);
+-    for (let i = 0; i < 7; i++) {
+-      const a = (i * TAU) / 7 - Math.PI / 2,
+-        x = 4 * Math.cos(a),
+-        y = -0.3 + 2.6 * Math.sin(a);
++  const text = (s, x, y, size = 0.22, c = C.white) => d.label(s, x, y, 0.2, size, c);
++  const arrow = (points, c = C.green, k = 1.4) => {
++    d.path(points, c, k);
++    const [x1, y1] = points[points.length - 2],
++      [x2, y2] = points[points.length - 1];
++    const a = Math.atan2(y2 - y1, x2 - x1);
++    for (const s of [-1, 1])
+       d.path(
+         [
+-          [x * 0.37, y * 0.38, 0],
+-          [x * 0.84, y * 0.84, 0],
++          [x2 - 0.28 * Math.cos(a + s * 0.5), y2 - 0.28 * Math.sin(a + s * 0.5), 0],
++          [x2, y2, 0],
+         ],
+-        C.blue,
+-      );
+-      d.circle(x, y, 0, 0.76, C.cyan, 1, 6);
+-      d.label("RFC 000" + (3 + i), x, y, 0.1, 0.2);
+-    }
+-  } else if (id === 10) {
+-    title("NEGOTIATED TRANSITION");
+-    panel(-6, 0, 1, 5);
+-    for (let i = 0; i < 3; i++) {
+-      const y = 2 - i * 1.8;
+-      panel(0, y, 10, 0.98);
+-      d.label(
+-        ["INBOUND READS", "APP EXECUTION", "OUTBOUND WRITES"][i],
+-        -3,
+-        y,
+-        0.2,
+-        0.27,
++        c,
++        k,
+       );
+-    }
+-    d.path(
+-      [
+-        [1.4, -2.7, 0.4],
+-        [1.4, 2.85, 0.4],
+-      ],
+-      C.red,
+-      1.7,
+-    );
+-    d.label("FLUSH BARRIER", 1.4, 3.05, 0.4, 0.25, C.red);
+-  } else if (id === 11) {
+-    title("STREAMS AND DATAGRAMS");
+-    panel(0, 1.55, 13, 1.35);
+-    d.label("TCP STREAM", -4.5, 1.55, 0.2, 0.32);
+-    d.path(
+-      [
+-        [-2.6, 1.55, 0.3],
+-        [5.8, 1.55, 0.3],
+-      ],
+-      C.cyan,
+-    );
+-    panel(0, -1.65, 13, 2.9, C.pink);
+-    for (let i = 0; i < 3; i++) {
+-      const x = (i - 1) * 4;
+-      panel(x, -1.6, 3, 1.2, C.green);
+-      d.label("DATAGRAM " + (i + 1), x, -1.6, 0.2, 0.25);
+-    }
+-  } else if (id === 15) {
+-    title("INDEPENDENT RESOURCE BUDGETS");
+-    for (let i = 0; i < 3; i++) {
+-      const x = (i - 1) * 4.7,
+-        c = i === 1 ? C.red : C.green;
+-      d.label("CHANNEL " + ["A", "B", "C"][i], x, 2.85, 0.1, 0.29);
+-      d.circle(x, 1.25, 0, 1.1, c, 1, 40, 0, Math.PI);
+-      const angle = [2.1, 0.28, 2.45][i];
+-      d.path(
+-        [
+-          [x, 1.25, 0.2],
+-          [x + 0.88 * Math.cos(angle), 1.25 + 0.88 * Math.sin(angle), 0.2],
+-        ],
+-        C.white,
+-      );
+-      panel(x, -1.35, 3, 3.5, c);
+-      panel(x, -1.2, 2.3, 0.67, c);
+-      d.label("FRAME", x, -1.2, 0.2, 0.25);
+-    }
+-  } else if (id === 17) {
+-    ["ALLOCATED MEMORY", "OUTBOUND BUFFER"].forEach((name, row) => {
+-      const y = 1.9 - row * 3.5;
+-      panel(0, y, 13, 2.4);
+-      for (let i = 0; i < 21; i++)
+-        panel(
+-          -5.9 + i * 0.59,
+-          y + 0.2,
+-          0.45,
+-          1.15,
+-          row ? (i < 8 ? C.green : C.red) : i < 15 ? C.cyan : C.blue,
++  };
++  const scenes = {
++    6() {
++      title("SEVEN REQUESTS FOR COMMENTS");
++      d.circle(0, -0.3, 0, 1, C.cyan);
++      d.label("PR #845", 0, -0.3, 0.2, 0.34);
++      for (let i = 0; i < 7; i++) {
++        const a = (i * TAU) / 7 - Math.PI / 2,
++          x = 4 * Math.cos(a),
++          y = -0.3 + 2.6 * Math.sin(a);
++        d.path(
++          [
++            [x * 0.37, y * 0.38, 0],
++            [x * 0.84, y * 0.84, 0],
++          ],
++          C.blue,
+         );
+-      d.label(name, -3.5, y - 0.83, 0.2, 0.31);
+-    });
+-  } else {
+-    title("ADAPTER CONFORMANCE HARNESS");
+-    for (const side of [-1, 1]) {
+-      const x = side * 4.8;
+-      panel(x, 0, 3.9, 5, C.cyan);
+-      d.label(
+-        side < 0 ? "RAW WIRE FIXTURES" : "WIRE-FRAME TOY SERVER",
+-        x,
+-        1.96,
+-        0.3,
+-        0.23,
+-      );
+-      for (let i = 0; i < 3; i++)
+-        panel(x, 1 - i * 1.2, 3, 0.68, i === 1 ? C.green : C.blue);
+-      d.path(
+-        [
+-          [side * 2.85, 0.65, 0],
+-          [side * 0.65, 0.65, 0],
+-        ],
+-        C.green,
+-      );
+-    }
+-    panel(0, 0.65, 1.3, 0.62);
+-    d.label("CHECK", 0, 0.65, 0.2, 0.21);
+-  }
++        d.circle(x, y, 0, 0.76, C.cyan, 1, 6);
++        d.label("RFC 000" + (3 + i), x, y, 0.1, 0.2);
++      }
++    },
++    // RFC 0005: a phase transition waits on a writer-owned flush barrier.
++    10() {
++      title("PHASE TRANSITION");
++      panel(0, 0, 14.4, 6);
++      text("OLD PHASE", -3.4, 2.55, 0.2, C.cyan);
++      text("NEW PHASE", 4.3, 2.55, 0.2, C.cyan);
++      const lanes = [
++        ["ENCODED FRAMES", C.green, "FLUSHED FIRST"],
++        ["ACCEPTED, NOT ENCODED", C.red, "CANCELLED, MAY RETRY"],
++        ["UNREAD BYTES", C.cyan, "HANDED OVER ONCE"],
++      ];
++      lanes.forEach(([name, c, fate], i) => {
++        const y = 1.35 - i * 1.6;
++        panel(0, y, 13.6, 1.1);
++        text(name, -5.0, y, 0.22);
++        if (i === 2) {
++          arrow([[-2.9, y, 0], [2.6, y, 0]], c, 1.6);
++        } else {
++          for (let k = 0; k < 3; k++) panel(-2.4 + k * 0.95, y, 0.7, 0.62, c);
++          if (i === 0) arrow([[-0.2, y, 0], [0.45, y, 0]], c);
++        }
++        text(fate, 4.4, y, 0.22, c);
++      });
++      d.path([[0.75, -3.25, 0.4], [0.75, 3.0, 0.4]], C.red, 1.7);
++      d.label("FLUSH BARRIER", 0.75, -3.55, 0.4, 0.25, C.red);
++    },
++    // RFC 0009: datagrams arrive as discrete, possibly duplicated, events.
++    11() {
++      title("STREAMS AND DATAGRAMS");
++      panel(0, 1.75, 14, 1.3);
++      text("TCP STREAM", -5.2, 1.75, 0.3);
++      d.path([[-3.4, 1.75, 0.3], [6.4, 1.75, 0.3]], C.cyan);
++      panel(0, -1.45, 14, 3.6);
++      text("DATAGRAM EVENTS", -4.6, 0.0, 0.22, C.cyan);
++      const cells = [
++        ["DATAGRAM 1", C.green, "ONE UNIT, ONCE", 2.7],
++        ["DATAGRAM 2", C.green, "", 2.7],
++        ["DATAGRAM 2", C.green, "DUPLICATE: OWN EVENT", 2.7],
++        ["DATAGRAM 3", C.yellow, "TRUNCATED: MARKED", 1.9],
++      ];
++      cells.forEach(([name, c, note, w], i) => {
++        const x = -4.95 + i * 3.3 - (2.7 - w) / 2;
++        panel(x, -1.35, w, 1.2, c);
++        text(name, x, -1.35, 0.2);
++        if (note) text(note, x + (2.7 - w) / 2, -2.45, 0.2, c);
++      });
++    },
++    // The three per-connection MemoryBudgets caps that ship in 0.4.0-alpha1.
++    15() {
++      title("MEMORY BUDGETS");
++      const gauges = [
++        ["PER MESSAGE", "16 KiB", 0.4, ["OVER: MESSAGE", "REJECTED"]],
++        ["PER CONNECTION", "64 KiB", 0.86, ["80%: READS PAUSE", "OVER: CLOSE"]],
++        ["IN FLIGHT", "64 KiB", 0.55, ["80%: READS PAUSE", "OVER: CLOSE"]],
++      ];
++      gauges.forEach(([name, value, level, notes], i) => {
++        const x = (i - 1) * 4.7,
++          y = 1.25,
++          soft = i > 0;
++        text(name, x, 2.85, 0.27);
++        const at = (f) => Math.PI * (1 - f);
++        d.circle(x, y, 0, 1.1, C.green, 1, 40, at(soft ? 0.8 : 1), Math.PI);
++        if (soft) d.circle(x, y, 0, 1.1, C.yellow, 1.2, 10, 0, at(0.8));
++        d.path([[x + 1.0, y, 0], [x + 1.32, y, 0]], C.red, 1.8);
++        const a = at(level);
++        d.path(
++          [
++            [x, y, 0.2],
++            [x + 0.88 * Math.cos(a), y + 0.88 * Math.sin(a), 0.2],
++          ],
++          C.white,
++        );
++        text(value, x, 0.55, 0.26, C.cyan);
++        panel(x, -1.35, 3.6, 2.4);
++        text(notes[0], x, -0.95, 0.21, soft ? C.yellow : C.red);
++        text(notes[1], x, -1.75, 0.21, C.red);
++      });
++      text("DEFAULTS FOR A 1 KiB FRAME LIMIT", 0, -3.2, 0.2);
++    },
++    // Fragment and assembly bytes share one pressure gauge.
++    17() {
++      title("BUFFERED BYTES");
++      panel(0, 1.25, 13.4, 2.3);
++      for (let i = 0; i < 20; i++) {
++        const filled = i < 17;
++        const c = !filled ? C.blue : i < 16 ? C.green : C.yellow;
++        panel(-5.7 + i * 0.6, 1.4, 0.45, 1.15, c);
++      }
++      d.path([[3.6, 0.35, 0.3], [3.6, 2.5, 0.3]], C.yellow, 1.6);
++      d.path([[6.05, 0.35, 0.3], [6.05, 2.5, 0.3]], C.red, 1.8);
++      text("SOFT LIMIT 80%", 3.0, 2.75, 0.22, C.yellow);
++      text("HARD CAP", 6.05, 3.15, 0.22, C.red);
++      text("FRAGMENT AND ASSEMBLY BYTES, COUNTED TOGETHER", -1.2, 0.45, 0.2);
++      const tiers = [
++        ["BELOW 80%", "READ ON", C.green],
++        ["AT 80%", "PAUSE 5 MS PER READ", C.yellow],
++        ["OVER THE CAP", "CLOSE", C.red],
++      ];
++      tiers.forEach(([when, act, c], i) => {
++        const x = (i - 1) * 4.45;
++        panel(x, -1.9, 4.1, 1.7, c);
++        text(when, x, -1.55, 0.2, c);
++        text(act, x, -2.2, 0.2);
++      });
++    },
++    // RFC 0008: scripted raw peers check a toy adapter against golden bytes.
++    21() {
++      title("CONFORMANCE HARNESS");
++      const sides = [
++        ["SCRIPTED RAW PEER", ["SHORT READS", "BYTE-BOUNDARY FAULTS", "CONTROLLED TIME"]],
++        ["TOY ADAPTER", ["SETUP", "FRAMES", "CANCELLATION"]],
++      ];
++      sides.forEach(([name, rows], k) => {
++        const side = k ? 1 : -1,
++          x = side * 4.8;
++        panel(x, 0, 3.9, 5, C.cyan);
++        text(name, x, 1.96, 0.23);
++        rows.forEach((row, i) => {
++          panel(x, 1 - i * 1.2, 3, 0.68, i === 1 ? C.green : C.blue);
++          text(row, x, 1 - i * 1.2, 0.2);
++        });
++        d.path([[side * 2.85, 0.65, 0], [side * 0.95, 0.65, 0]], C.green);
++      });
++      panel(0, 0.65, 1.9, 0.62);
++      text("GOLDEN BYTES", 0, 0.65, 0.2);
++      text("A VERIFIED TOY, NOT CERTIFICATION", 0, -3.2, 0.2);
++    },
++    // ConnectionActor: one biased select over five sources, in this order.
++    31() {
++      title("THE CONNECTION ACTOR");
++      const sources = [
++        ["1  SHUTDOWN", C.red],
++        ["2  HIGH PRIORITY", C.cyan],
++        ["3  LOW PRIORITY", C.blue],
++        ["4  MULTI-PACKET", C.green],
++        ["5  RESPONSE STREAM", C.green],
++      ];
++      sources.forEach(([name, c], i) => {
++        const y = 2.2 - i * 1.1;
++        panel(-4.9, y, 4.2, 0.78, c);
++        text(name, -4.9, y, 0.21);
++        d.path([[-2.8, y, 0], [-0.15, y * 0.4, 0]], c, 1.2);
++      });
++      panel(1.0, 0, 2.3, 5.4, C.cyan);
++      text("BIASED", 1.0, 0.35, 0.26, C.cyan);
++      text("SELECT", 1.0, -0.35, 0.26, C.cyan);
++      arrow([[2.15, 0, 0], [7.0, 0, 0]], C.green, 1.6);
++      text("ONE ORDERED OUTPUT", 4.6, 0.45, 0.19, C.green);
++      text("FAIRNESS: 1 LOW AFTER 8 HIGH", 0, -3.3, 0.19);
++    },
++    // PushHandle: wait for room, then for a rate permit, or try once.
++    32() {
++      title("PUSH QUEUES");
++      panel(-6.3, 0.8, 2.2, 1.3, C.cyan);
++      text("PUSH", -6.3, 1.05, 0.2, C.cyan);
++      text("HANDLE", -6.3, 0.6, 0.2, C.cyan);
++      arrow([[-5.2, 0.8, 0], [-4.75, 0.8, 0]], C.green);
++      panel(-2.45, 0.8, 4.4, 1.1, C.pink);
++      for (let i = 0; i < 6; i++) panel(-4.25 + i * 0.72, 0.8, 0.5, 0.7, C.pink);
++      text("PUSH: WAITS FOR ROOM", -2.45, 2.1, 0.19, C.green);
++      text("BOUNDED, FULL", -2.45, -0.05, 0.2, C.pink);
++      arrow([[-0.25, 0.8, 0], [0.75, 0.8, 0]], C.green);
++      panel(1.6, 0.8, 1.6, 1.1);
++      text("RATE", 1.6, 1.0, 0.2);
++      text("100/S", 1.6, 0.6, 0.2);
++      text("THEN A PERMIT", 1.6, 2.1, 0.19, C.green);
++      arrow([[2.4, 0.8, 0], [3.7, 0.8, 0]], C.green);
++      panel(4.7, 0.8, 1.9, 1.1, C.cyan);
++      text("ACTOR", 4.7, 0.8, 0.2, C.cyan);
++      d.path([[-6.3, 0.15, 0], [-6.3, -2.1, 0], [-1.0, -2.1, 0]], C.yellow, 1.2);
++      text("TRY_PUSH: NO WAIT", -3.7, -1.7, 0.2, C.yellow);
++      const outcomes = [
++        ["RATE LIMITED", C.red],
++        ["RETURN ERROR", C.red],
++        ["DROP", C.red],
++        ["WARN AND DROP", C.yellow],
++      ];
++      outcomes.forEach(([name, c], i) => {
++        const y = -0.85 - i * 0.8;
++        d.path([[-1.0, -2.1, 0], [0.1, y, 0]], c, 1.1);
++        panel(1.6, y, 3.0, 0.6, c);
++        text(name, 1.6, y, 0.19);
++        if (i > 1) arrow([[3.1, y, 0], [4.35, -2.85, 0]], C.blue, 1.0);
++      });
++      panel(5.6, -2.85, 2.4, 1.0);
++      text("DEAD LETTERS", 5.6, -2.85, 0.2);
++      text("IF CONFIGURED", 5.6, -3.65, 0.2);
++    },
++    // RFC 0004: one session owns its reader, its writer, and bounded work.
++    33() {
++      title("DUPLEX SESSION DRIVER");
++      panel(-7.5, 0, 1.3, 4.2, C.cyan);
++      text("PEER", -7.5, 0, 0.2, C.cyan);
++      panel(0.3, 0, 10.6, 5.4);
++      text("ONE SESSION", 0.3, 2.3, 0.22);
++      const boxes = [
++        ["READER", -2.6, 1.0, C.green],
++        ["SOLE WRITER", -2.6, -1.0, C.cyan],
++        ["BOUNDED WORK", 1.5, 1.0, C.pink],
++        ["BOUNDED QUEUES", 1.5, -1.0, C.pink],
++      ];
++      for (const [name, x, y, c] of boxes) {
++        panel(x, y, 2.9, 0.95, c);
++        text(name, x, y, 0.19);
++      }
++      arrow([[-6.85, 1.0, 0], [-4.05, 1.0, 0]], C.green, 1.5);
++      arrow([[-1.15, 1.0, 0], [0.05, 1.0, 0]], C.green);
++      arrow([[1.5, 0.52, 0], [1.5, -0.52, 0]], C.green);
++      arrow([[0.05, -1.0, 0], [-1.15, -1.0, 0]], C.cyan);
++      arrow([[-4.05, -1.0, 0], [-6.85, -1.0, 0]], C.cyan, 1.5);
++      text("CANCELLATION", 4.4, 0.35, 0.2);
++      text("DEADLINES", 4.4, -0.35, 0.2);
++      text("READS ADVANCE WHILE WRITES WAIT", 0.3, -3.2, 0.19);
++    },
++  };
++  scenes[id]?.();
+ }
+ 
+ function tunnel(d, id) {

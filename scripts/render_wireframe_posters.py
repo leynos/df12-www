@@ -148,14 +148,19 @@ def main() -> None:
             (dist / "poster-stage.html").write_text(STAGE, encoding="utf-8")
             OUTPUT.mkdir(parents=True, exist_ok=True)
             with _serve(dist) as port:
-                _browser("set", "viewport", "1440", "1000")
-                _browser("set", "media", "dark", "reduced-motion")
                 try:
+                    _browser("set", "viewport", "1440", "1000")
+                    _browser("set", "media", "dark", "reduced-motion")
                     for plate in args.plates:
                         (OUTPUT / f"{plate}.webp").write_bytes(_render(port, plate))
                         print(f"rendered plate {plate}")
                 finally:
-                    _browser("close")
+                    failure = sys.exception()
+                    try:
+                        _browser("close")
+                    except PosterRenderError:
+                        if failure is None:
+                            raise
     except (plates.PlateBuildError, PosterRenderError) as error:
         if isinstance(error, plates.PlateBuildError):
             sys.stderr.write(error.stdout)

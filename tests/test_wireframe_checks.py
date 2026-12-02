@@ -38,7 +38,7 @@ def _rendered_panel(excerpt: str) -> str:
     """Return the text a reader sees once ``excerpt`` is highlighted."""
     html = highlight_code(excerpt, "rust", "wf-syntax")
     code = BeautifulSoup(str(html), "html.parser").select_one("pre")
-    assert isinstance(code, Tag)
+    assert isinstance(code, Tag), f"highlight omitted pre for {excerpt!r}"
     return code.get_text()
 
 
@@ -74,7 +74,9 @@ def _in_function(body: str) -> str:
 )
 def test_a_panel_is_held_to_its_sample_verbatim(excerpt: str, matches: bool) -> None:  # noqa: FBT001 - parametrized expectation
     """A panel matches its sample only when the run's relative layout is kept."""
-    assert panel_is_run_of(_rendered_panel(excerpt), _RAW_STRING_SAMPLE) is matches
+    assert panel_is_run_of(_rendered_panel(excerpt), _RAW_STRING_SAMPLE) is matches, (
+        f"unexpected match for {excerpt!r}"
+    )
 
 
 @pytest.mark.parametrize(
@@ -91,7 +93,9 @@ def test_a_blanked_line_in_a_raw_string_is_a_difference(
     """The highlighter's dedent blanks a whitespace-only line, which is lossy."""
     body = f'const TEXT: &str = r#"first\n{blank}\nsecond"#;'
     sample = f"// ANCHOR: body\n{body}\n// ANCHOR_END: body\n"
-    assert panel_is_run_of(_rendered_panel(body), sample) is matches
+    assert panel_is_run_of(_rendered_panel(body), sample) is matches, (
+        f"unexpected match for {body!r}"
+    )
 
 
 @pytest.mark.parametrize(
@@ -158,13 +162,17 @@ def test_a_margin_cannot_be_removed_from_a_raw_string(
     matches: bool,  # noqa: FBT001 - parametrized expectation
 ) -> None:
     """Dedenting a run changes a raw string that runs on, so it never matches."""
-    assert panel_is_run_of(_rendered_panel(body), _in_function(body)) is matches
+    assert panel_is_run_of(_rendered_panel(body), _in_function(body)) is matches, (
+        f"unexpected match for {body!r}"
+    )
 
 
 def test_a_window_inside_a_multiline_string_keeps_its_indent() -> None:
     """A panel cannot dedent a run that begins after the string opener."""
     sample = 'const TEXT: &str = r#"first\n    second\n    third\n"#;\n'
-    assert not panel_is_run_of(_rendered_panel("second\nthird"), sample)
+    assert not panel_is_run_of(_rendered_panel("second\nthird"), sample), (
+        "the excerpt lost indentation inside the raw string"
+    )
 
 
 @pytest.mark.parametrize(
@@ -186,47 +194,67 @@ def test_a_window_inside_a_multiline_string_keeps_its_indent() -> None:
 )
 def test_a_version_is_compared_whole(text: str, unexpected: set[str]) -> None:
     """A prerelease is part of the version, so another one is not allowed."""
-    assert unexpected_versions(text, {"0.4.0-alpha1"}) == unexpected
+    assert unexpected_versions(text, {"0.4.0-alpha1"}) == unexpected, text
 
 
 def test_old_release_is_allowed_only_in_its_own_context() -> None:
     """An installation sentence cannot borrow a migration exception nearby."""
     release = "0.4.0-alpha1"
     mxd_release = "0.3.0"
-    assert not unexpected_page_versions("Moving from 0.3.0?", release, mxd_release)
+    assert not unexpected_page_versions("Moving from 0.3.0?", release, mxd_release), (
+        "migration reference was rejected"
+    )
     assert unexpected_page_versions(
         "Install wireframe 0.3.0. Moving from 0.3.0?", release, mxd_release
-    ) == {"0.3.0"}
+    ) == {"0.3.0"}, "installation borrowed the migration exception"
     assert not unexpected_page_versions(
         "mxd depends on wireframe 0.3.0.", release, mxd_release
-    )
+    ), "mxd release reference was rejected"
 
 
-def test_a_proposal_label_belongs_to_the_link_or_its_status_container() -> None:
-    """A sibling or an empty proposal container cannot label an RFC link."""
-    cases = (
-        ('<div><p>Proposed</p><p><a href="/docs/rfcs/a">RFC</a></p></div>', False),
-        ('<div class="wf-proposal"><p><a href="/docs/rfcs/a">RFC</a></p></div>', False),
-        ('<p>Proposed <a href="/docs/rfcs/a">RFC</a></p>', True),
-        (
+@pytest.mark.parametrize(
+    ("html", "expected"),
+    [
+        pytest.param(
+            '<div><p>Proposed</p><p><a href="/docs/rfcs/a">RFC</a></p></div>',
+            False,
+            id="unrelated-sibling",
+        ),
+        pytest.param(
+            '<div class="wf-proposal"><p><a href="/docs/rfcs/a">RFC</a></p></div>',
+            False,
+            id="unlabelled-container",
+        ),
+        pytest.param(
+            '<p>Proposed <a href="/docs/rfcs/a">RFC</a></p>',
+            True,
+            id="own-paragraph",
+        ),
+        pytest.param(
             (
                 '<div class="wf-proposal"><p class="wf-proposal__label">Proposed</p>'
                 '<p><a href="/docs/rfcs/a">RFC</a></p></div>'
             ),
             True,
+            id="shared-visible-label",
         ),
-        (
+        pytest.param(
             (
                 '<div class="wf-proposal"><p class="wf-proposal__label" hidden>'
                 'Proposed</p><p><a href="/docs/rfcs/a">RFC</a></p></div>'
             ),
             False,
+            id="shared-hidden-label",
         ),
-    )
-    for html, expected in cases:
-        link = BeautifulSoup(html, "html.parser").select_one("a")
-        assert isinstance(link, Tag)
-        assert proposal_link_is_labelled(link) is expected
+    ],
+)
+def test_a_proposal_label_belongs_to_the_link_or_its_status_container(
+    html: str, *, expected: bool
+) -> None:
+    """A sibling or an empty proposal container cannot label an RFC link."""
+    link = BeautifulSoup(html, "html.parser").select_one("a")
+    assert isinstance(link, Tag), f"no RFC link in {html}"
+    assert proposal_link_is_labelled(link) is expected, html
 
 
 @pytest.mark.parametrize(
@@ -247,34 +275,40 @@ def test_a_hidden_wrapper_cannot_supply_a_proposal_label(hide: str) -> None:
         "html.parser",
     )
     link = soup.select_one("a")
-    assert isinstance(link, Tag)
+    assert isinstance(link, Tag), f"no RFC link with wrapper {hide}"
     assert not proposal_link_is_labelled(link), (
         f"label wrapper {hide} was treated as visible"
     )
 
 
-def test_release_checkout_commands_pin_the_documented_version() -> None:
-    """A command panel may checkout the alpha, but not an old release."""
-    release = "0.4.0-alpha1"
-    good = BeautifulSoup(
+@pytest.mark.parametrize(
+    ("command", "unexpected"),
+    [
+        pytest.param("git checkout v0.4.0-alpha1", set(), id="pinned-checkout"),
+        pytest.param("git checkout v0.3.0", {"0.3.0"}, id="old-checkout"),
+        pytest.param("cargo add wireframe@=0.4.0-alpha1", set(), id="pinned-cargo"),
+        pytest.param("cargo add wireframe@0.3.0", {"0.3.0"}, id="old-cargo"),
+        pytest.param("npm install other@3.2.1", set(), id="unrelated-tool"),
+    ],
+)
+def test_command_panels_name_only_the_documented_release(
+    command: str, unexpected: set[str]
+) -> None:
+    """Prose filtering leaves command panels intact for release validation."""
+    html = (
         '<main><figure class="wf-code" data-wf-sample="Cargo.toml">'
         '<pre><code>bincode = "2.0.1"</code></pre></figure>'
         '<figure class="wf-code wf-code--command"><pre><code>'
-        "git checkout v0.4.0-alpha1\n"
-        "</code></pre></figure></main>",
-        "html.parser",
-    ).select_one("main")
-    bad = BeautifulSoup(
-        '<main><figure class="wf-code wf-code--command"><pre><code>'
-        "git checkout v0.3.0\n"
-        "</code></pre></figure></main>",
-        "html.parser",
-    ).select_one("main")
-    assert isinstance(good, Tag)
-    assert isinstance(bad, Tag)
-    assert not unexpected_checkout_versions(good, release)
-    assert not list(version_reference_blocks(good))
-    assert unexpected_checkout_versions(bad, release) == {"0.3.0"}
+        f"{command}\n</code></pre></figure></main>"
+    )
+    main = BeautifulSoup(html, "html.parser").select_one("main")
+    assert isinstance(main, Tag), f"no main in {html}"
+    panel_count = len(main.select(".wf-code"))
+    assert not list(version_reference_blocks(main)), html
+    assert unexpected_checkout_versions(main, "0.4.0-alpha1") == unexpected, html
+    assert len(main.select(".wf-code")) == panel_count, (
+        "prose scan removed a code panel"
+    )
 
 
 @given(
@@ -293,17 +327,19 @@ def test_version_boundaries_hold_for_numeric_releases(
     major, minor, patch, suffix = version
     release = f"{major}.{minor}.{patch}{suffix}"
     prefix = "v" if tagged else ""
-    assert not unexpected_versions(f"wireframe {prefix}{release}.", {release})
+    assert not unexpected_versions(f"wireframe {prefix}{release}.", {release}), (
+        f"exact release {prefix}{release} was rejected"
+    )
     changed_major = f"{major + 1}.{minor}.{patch}{suffix}"
     assert unexpected_versions(f"wireframe {prefix}{changed_major}.", {release}) == {
         changed_major
-    }
+    }, f"major change from {release} to {changed_major} was accepted"
     changed_suffix = (
         f"{major}.{minor}.{patch}{'-rc2.1' if suffix != '-rc2.1' else '-alpha1'}"
     )
     assert unexpected_versions(f"wireframe {prefix}{changed_suffix}.", {release}) == {
         changed_suffix
-    }
+    }, f"suffix change from {release} to {changed_suffix} was accepted"
 
 
 @given(
@@ -320,7 +356,9 @@ def test_ordinary_sample_windows_keep_common_indentation(
     source = (
         f"fn main() {{\n{indent}// ANCHOR: run\n{body}\n{indent}// ANCHOR_END: run\n}}"
     )
-    assert panel_is_run_of(_rendered_panel(body), source)
+    assert panel_is_run_of(_rendered_panel(body), source), (
+        f"ordinary indented panel did not match {source!r}"
+    )
 
 
 @given(
@@ -331,5 +369,9 @@ def test_mutating_a_multiline_raw_literal_is_rejected(first: str, second: str) -
     """A changed character inside a generated raw literal changes the panel."""
     source = f'let text = r#"{first}\n  {second}"#;'
     changed = f'let text = r#"{first}\n  z{second[1:]}"#;'
-    assert panel_is_run_of(_rendered_panel(source), source)
-    assert not panel_is_run_of(_rendered_panel(changed), source)
+    assert panel_is_run_of(_rendered_panel(source), source), (
+        f"unchanged raw literal did not match {source!r}"
+    )
+    assert not panel_is_run_of(_rendered_panel(changed), source), (
+        f"changed raw literal matched {source!r}"
+    )

@@ -315,14 +315,9 @@ runs. Each panel names its source file, and where it shows only part of that
 file, it shows the lines between a named anchor. Illustrations of an API's
 shape are labelled as illustrations and are not drawn from that package.
 
-Maintainers can compile and run the package with:
-
-```bash
-make wireframe-samples
-```
-
-The package pins `wireframe = "=0.4.0-alpha1"`, and the target runs it against
-that crate, so the target fails until the release is published.
+Maintainers can compile and run the package with `make wireframe-samples`. The
+package pins `wireframe = "=0.4.0-alpha1"`, so the target requires that release
+to be published.
 
 ### 8.3. Plate playback
 

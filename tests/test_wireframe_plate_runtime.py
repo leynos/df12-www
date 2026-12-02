@@ -134,6 +134,47 @@ def test_scroll_updates_do_not_hold_the_clock_still(
     assert moved > MOVING, f"the clock moved {moved:.2f}s in {SPAN_MS}ms of updates"
 
 
+@pytest.mark.timeout(300)
+def test_resizing_preserves_playback_and_redraws_a_paused_plate(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """A run of resizes keeps time, and a paused plate redraws on resize."""
+    _open_home(drive, served)
+    assert _await_hero(drive) in PLAYING, "the hero never started"
+    drive(
+        "eval",
+        f"""(() => {{
+  const plate = {HERO};
+  let flip = false;
+  const resize = () => {{
+    flip = !flip;
+    plate.style.width = flip ? '480px' : '481px';
+    window.__wfResize = requestAnimationFrame(resize);
+  }};
+  resize();
+}})()""",
+    )
+    try:
+        start = _clock(drive)
+        drive("wait", str(SPAN_MS))
+        moved = _clock(drive) - start
+    finally:
+        drive("eval", "cancelAnimationFrame(window.__wfResize)")
+    assert moved > MOVING, f"the clock moved {moved:.2f}s in {SPAN_MS}ms of resizes"
+
+    drive("eval", f"{HERO}.setAttribute('paused', '')")
+    drive("wait", "200")
+    before = int(
+        _evaluate(drive, f"JSON.stringify({HERO}.renderer.gpu.domElement.width)")
+    )
+    drive("eval", f"{HERO}.style.width = '400px'")
+    drive("wait", "300")
+    after = int(
+        _evaluate(drive, f"JSON.stringify({HERO}.renderer.gpu.domElement.width)")
+    )
+    assert after != before, "the paused renderer did not resize its drawing buffer"
+
+
 def _attribute_levels(
     drive: cabc.Callable[..., str], values: list[float | None]
 ) -> list[list[float]]:
@@ -342,9 +383,11 @@ def test_state_listener_keeps_only_one_animation_frame(
         drive("wait", "500")
         result = _evaluate(
             drive,
-            "JSON.stringify([window.__wfRafProbe.triggered, window.__wfRafProbe.peak])",
+            "JSON.stringify([window.__wfRafProbe.triggered, window.__wfRafProbe.peak, "
+            "document.querySelector('#wf-test-plate').renderer.glass.uniforms.glow.value])",
         )
         assert result[0], "the state listener did not reschedule the frame"
         assert result[1] <= 1, f"the listener left {result[1]} frames pending"
+        assert result[2] == 0, "low-glow did not disable the glow pass"
     finally:
         drive("eval", "window.__wfRafProbe.restore()")

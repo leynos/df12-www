@@ -202,15 +202,15 @@ def proposal_link_is_labelled(link: Tag) -> bool:
 
 def version_reference_blocks(main: Tag) -> cabc.Iterator[str]:
     """Yield visible prose outside sample and command panels."""
-    for sample in main.select(".wf-code"):
-        sample.decompose()
     for block in main.select("p, li, dd, h1, h2, h3, figcaption"):
+        if block.find_parent(class_="wf-code"):
+            continue
         if not block.find_parent(["p", "li", "dd", "figcaption"]):
             yield block.get_text(" ")
 
 
 def unexpected_checkout_versions(main: Tag, release: str) -> set[str]:
-    """Check release checkout commands without scanning dependency examples."""
+    """Check checkout and wireframe command lines, not other tool versions."""
     codes = main.select(".wf-code--command pre code")
     if len(codes) != len(main.select(".wf-code--command")):
         msg = "command panel has no code"
@@ -219,6 +219,6 @@ def unexpected_checkout_versions(main: Tag, release: str) -> set[str]:
     return {
         version
         for line in lines
-        if re.search(r"\bgit\s+(?:checkout|switch)\b", line)
+        if re.search(r"\bgit\s+(?:checkout|switch)\b|\bwireframe\b", line)
         for version in unexpected_versions(line, {release})
     }

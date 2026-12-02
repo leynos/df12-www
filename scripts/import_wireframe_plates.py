@@ -123,12 +123,18 @@ def build_sources(
     Raises
     ------
     PlateBuildError
-        A required tool is absent or an export, patch, or build command fails.
+        A required tool or patch is absent, or an export, patch, or build
+        command fails.
     """
+    patch_directory = PATCHES.resolve()
+    patches = sorted(path for path in patch_directory.glob("*.patch") if path.is_file())
+    if not patches:
+        message = f"no plate patches found in {patch_directory}"
+        raise PlateBuildError(message)
     git, tar, make = (tool_lookup(name) for name in ("git", "tar", "make"))
     archive = runner([git, "-C", str(source.resolve()), "archive", PIN], scratch, None)
     runner([tar, "-x"], scratch, archive)
-    for patch in sorted(PATCHES.resolve().glob("*.patch")):
+    for patch in patches:
         runner([git, "apply", "--verbose", str(patch)], scratch, None)
     runner([make, "build"], scratch, None)
     return scratch / "dist" / "wireframe-plate.js"
@@ -150,6 +156,10 @@ def _build(source: Path, scratch: Path) -> dict[str, Path]:
     files["three-LICENSE.txt"] = scratch / "node_modules" / "three" / "LICENSE"
     for plate in POSTERS:
         files[f"posters/{plate}.webp"] = _poster(scratch, plate)
+    missing = sorted(name for name, path in files.items() if not path.is_file())
+    if missing:
+        message = f"missing built plate files: {', '.join(missing)}"
+        raise PlateBuildError(message)
     return files
 
 
@@ -173,7 +183,7 @@ def _provenance(files: dict[str, Path]) -> str:
 
 
 def _differences(files: dict[str, Path], record: str) -> list[str]:
-    """List vendored files that do not match a fresh build."""
+    """List changed, missing or unexpected files in the vendored copy."""
     drift = [
         name
         for name, built in sorted(files.items())
@@ -183,6 +193,13 @@ def _differences(files: dict[str, Path], record: str) -> list[str]:
     recorded = DESTINATION / "PROVENANCE.txt"
     if not recorded.is_file() or recorded.read_text(encoding="utf-8") != record:
         drift.append("PROVENANCE.txt")
+    expected = files.keys() | {"PROVENANCE.txt"}
+    actual = {
+        path.relative_to(DESTINATION).as_posix()
+        for path in DESTINATION.rglob("*")
+        if not path.is_dir()
+    }
+    drift.extend(sorted(actual - expected))
     return drift
 
 

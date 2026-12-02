@@ -1,8 +1,8 @@
 diff --git a/src/renderer.js b/src/renderer.js
-index 22e4604..13f50de 100644
+index 22e4604..2034866 100644
 --- a/src/renderer.js
 +++ b/src/renderer.js
-@@ -47,11 +47,14 @@ uniform vec2 pixel;
+@@ -47,17 +47,22 @@ uniform vec2 pixel;
  uniform float glow;
  uniform float wideBloom;
  uniform vec4 background;
@@ -12,14 +12,28 @@ index 22e4604..13f50de 100644
    vec2 centered=uvScreen*2.-1.;
 -  vec2 uv=.5+.5*centered*(1.+.021*dot(centered,centered));
 -  vec3 core=texture2D(beams,uv).rgb, halo=vec3(0.);
+-  for(int i=0;i<8;i++){
+-    float a=float(i)*.785398;
+-    vec2 delta=vec2(cos(a),sin(a))*pixel;
+-    halo+=texture2D(beams,uv+delta*1.5).rgb*.13;
+-    halo+=texture2D(beams,uv+delta*3.5).rgb*.085;
+-    halo+=texture2D(beams,uv+delta*6.5).rgb*.038;
 +  vec2 uv=.5+.5*centered*(1.+(.021+.17*warp)*dot(centered,centered));
 +  // df12-www: under strain the glass splits the beams into their primaries.
 +  vec2 split=centered*warp*.011;
 +  vec3 core=vec3(texture2D(beams,uv+split).r,texture2D(beams,uv).g,texture2D(beams,uv-split).b), halo=vec3(0.);
-   for(int i=0;i<8;i++){
-     float a=float(i)*.785398;
-     vec2 delta=vec2(cos(a),sin(a))*pixel;
-@@ -124,6 +127,7 @@ export class PlateRenderer {
++  if(glow>0.){
++    for(int i=0;i<8;i++){
++      float a=float(i)*.785398;
++      vec2 delta=vec2(cos(a),sin(a))*pixel;
++      halo+=texture2D(beams,uv+delta*1.5).rgb*.13;
++      halo+=texture2D(beams,uv+delta*3.5).rgb*.085;
++      halo+=texture2D(beams,uv+delta*6.5).rgb*.038;
++    }
+   }
+   // Coarser levels average progressively wider areas of the actual beams.
+   // Retain the fine lattice and allow the bright knots to spill across it.
+@@ -124,6 +129,7 @@ export class PlateRenderer {
          glow: { value: 1 },
          wideBloom: { value: 0 },
          background: { value: new T.Vector4() },
@@ -27,7 +41,7 @@ index 22e4604..13f50de 100644
        },
        vertexShader:
          "varying vec2 uvScreen; void main(){uvScreen=uv; gl_Position=vec4(position.xy,0.,1.);}",
-@@ -400,11 +404,20 @@ export class PlateRenderer {
+@@ -400,11 +406,20 @@ export class PlateRenderer {
        );
        this.camera.lookAt(...this.target);
      }
@@ -49,7 +63,7 @@ index 22e4604..13f50de 100644
        this.camera.top = half;
        this.camera.bottom = -half;
 diff --git a/src/wireframe-plate.js b/src/wireframe-plate.js
-index bd4b983..09a59cf 100644
+index bd4b983..776a0de 100644
 --- a/src/wireframe-plate.js
 +++ b/src/wireframe-plate.js
 @@ -7,9 +7,25 @@ const SCAN_SECONDS = 3.2;
@@ -87,7 +101,19 @@ index bd4b983..09a59cf 100644
    }
    connectedCallback() {
      this.canvas.addEventListener("webglcontextlost", this.lost);
-@@ -67,11 +84,12 @@ class WireframePlate extends HTMLElement {
+@@ -30,7 +47,10 @@ class WireframePlate extends HTMLElement {
+     this.intersection.observe(this);
+     this.resize = new ResizeObserver(() => {
+       this.resized = true;
+-      this.schedule();
++      // Reuse a pending frame so a run of resizes cannot reset playback time.
++      // Still request a draw when paused or respecting reduced motion.
++      if (this.isConnected && this.visible && !document.hidden && this.plate && !this.failed && !this.frame)
++        this.frame = requestAnimationFrame(this.tick);
+     });
+     this.resize.observe(this);
+     document.addEventListener("visibilitychange", this.schedule);
+@@ -67,11 +87,12 @@ class WireframePlate extends HTMLElement {
    attributeChangedCallback(name) {
      if (!this.isConnected) return;
      if (name === "plate") this.setPlate();
@@ -101,7 +127,7 @@ index bd4b983..09a59cf 100644
      this.schedule();
    }
    state(value) {
-@@ -81,6 +99,7 @@ class WireframePlate extends HTMLElement {
+@@ -81,6 +102,7 @@ class WireframePlate extends HTMLElement {
    }
    schedule = () => {
      cancelAnimationFrame(this.frame);
@@ -109,7 +135,7 @@ index bd4b983..09a59cf 100644
      this.last = null;
      if (!this.plate || this.failed) {
        this.state("fallback");
-@@ -90,6 +109,7 @@ class WireframePlate extends HTMLElement {
+@@ -90,6 +112,7 @@ class WireframePlate extends HTMLElement {
        this.frame = requestAnimationFrame(this.tick);
    };
    tick = (now) => {
@@ -117,7 +143,7 @@ index bd4b983..09a59cf 100644
      const w = this.clientWidth,
        h = this.clientHeight;
      if (!w || !h) return;
-@@ -122,19 +142,30 @@ class WireframePlate extends HTMLElement {
+@@ -122,19 +145,30 @@ class WireframePlate extends HTMLElement {
        this.last === null ? 0 : Math.min(0.25, (now - this.last) / 1000);
      const paused = this.hasAttribute("paused"),
        reduced = this.reduced.matches && !this.hasAttribute("allow-motion");
@@ -153,7 +179,7 @@ index bd4b983..09a59cf 100644
      this.state(
        reduced
          ? "still"
-@@ -144,11 +175,10 @@ class WireframePlate extends HTMLElement {
+@@ -144,11 +178,10 @@ class WireframePlate extends HTMLElement {
              ? "stable"
              : "scanning",
      );

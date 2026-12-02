@@ -217,16 +217,18 @@ def test_the_plate_check_passes_when_the_vendored_copy_matches(
 
 
 def test_the_plate_check_names_each_differing_file(vendored: dict[str, Path]) -> None:
-    """``--check`` exits non-zero and names the changed and missing files."""
+    """``--check`` names changed, missing and unexpected files."""
     assert "posters/03.webp" in vendored
     (plates.DESTINATION / "posters" / "03.webp").write_text("edited\n", "utf-8")
     (plates.DESTINATION / "three-LICENSE.txt").unlink()
+    (plates.DESTINATION / "posters" / "stale.webp").touch()
     with pytest.raises(SystemExit) as excinfo:
         plates.main()
     message = excinfo.value.code
     assert isinstance(message, str), "a mismatch must exit non-zero"
     assert "posters/03.webp" in message
     assert "three-LICENSE.txt" in message
+    assert "posters/stale.webp" in message
     assert "wireframe-plate.js" not in message, "an unchanged file was reported"
 
 
@@ -272,6 +274,47 @@ def test_build_sources_accepts_a_runner_and_tool_lookup(
         "/fake/make",
     ]
     assert calls[1][1] == b"archive"
+
+
+@pytest.mark.parametrize("directory_exists", [False, True], ids=["missing", "empty"])
+def test_build_refuses_to_run_without_patches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, directory_exists: bool
+) -> None:
+    """An absent or empty patch directory stops the import before export."""
+    patch_directory = tmp_path / "patches"
+    if directory_exists:
+        patch_directory.mkdir()
+    monkeypatch.setattr(plates, "PATCHES", patch_directory)
+
+    def refuse_tool(name: str) -> str:
+        """Fail if the build attempts to resolve a tool."""
+        pytest.fail(f"looked up {name} before checking the patches")
+
+    with pytest.raises(plates.PlateBuildError, match="no plate patches found"):
+        plates.build_sources(tmp_path, tmp_path, tool_lookup=refuse_tool)
+
+
+def test_import_keeps_the_vendored_copy_when_built_files_are_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An incomplete build is reported before any vendored file is replaced."""
+    destination = tmp_path / "vendor"
+    destination.mkdir()
+    existing = destination / "wireframe-plate.js"
+    existing.write_bytes(b"previous build")
+    monkeypatch.setattr(plates, "DESTINATION", destination)
+    monkeypatch.setattr(plates, "OVERRIDES", tmp_path / "overrides")
+    monkeypatch.setattr(plates, "POSTERS", ("03",))
+    monkeypatch.setattr(
+        plates, "build_sources", lambda _source, scratch: scratch / existing.name
+    )
+    monkeypatch.setattr(sys, "argv", ["import", str(tmp_path)])
+    with pytest.raises(SystemExit, match="missing built plate files") as excinfo:
+        plates.main()
+    assert "posters/03.webp" in str(excinfo.value)
+    assert "three-LICENSE.txt" in str(excinfo.value)
+    assert "wireframe-plate.js" in str(excinfo.value)
+    assert existing.read_bytes() == b"previous build"
 
 
 def test_plate_tool_and_process_failures_are_typed(
@@ -449,6 +492,31 @@ def test_the_browser_session_is_closed_when_rendering_fails(
         "the session was left open after a failed render"
     )
     assert not list(poster_build.glob("*.webp")), "a refused still was written"
+
+
+def test_failed_browser_cleanup_preserves_the_setup_failure(
+    poster_build: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed setup still closes the session and reports the original error."""
+    calls: list[tuple[str, ...]] = []
+
+    def failing_browser(*argv: str) -> str:
+        """Fail both the media setup and the subsequent close."""
+        calls.append(argv)
+        if argv[0] == "close":
+            message = "cleanup failed"
+            raise posters.PosterRenderError(message)
+        if argv[:2] == ("set", "media"):
+            message = "media setup failed"
+            raise posters.PosterRenderError(message)
+        return ""
+
+    monkeypatch.setattr(posters, "_browser", failing_browser)
+    monkeypatch.setattr(sys, "argv", ["render", "../wireframe-3js", "10"])
+    with pytest.raises(SystemExit, match="media setup failed"):
+        posters.main()
+    assert calls[-1] == ("close",), "the session was left open after failed setup"
+    assert not list(poster_build.glob("*.webp")), "setup failure generated a poster"
 
 
 @dc.dataclass(frozen=True)

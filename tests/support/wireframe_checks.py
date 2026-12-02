@@ -224,7 +224,7 @@ def unexpected_checkout_versions(main: Tag, release: str) -> set[str]:
     lines = (
         line
         for code in codes
-        for line in code.get_text().replace("\\\n", " ").splitlines()
+        for line in code.get_text().replace("\\\n", "").splitlines()
     )
     return {
         version

@@ -298,6 +298,7 @@ def test_a_hidden_wrapper_cannot_supply_a_proposal_label(hide: str) -> None:
     [
         pytest.param("git checkout v0.4.0-alpha1", set(), id="pinned-checkout"),
         pytest.param("git checkout v0.3.0", {"0.3.0"}, id="old-checkout"),
+        pytest.param("git checkout v0.3.\\\n0", {"0.3.0"}, id="continued-version"),
         pytest.param("cargo add wireframe@=0.4.0-alpha1", set(), id="pinned-cargo"),
         pytest.param("cargo add wireframe@0.3.0", {"0.3.0"}, id="old-cargo"),
         pytest.param("npm install other@3.2.1", set(), id="unrelated-tool"),

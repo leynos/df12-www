@@ -85,7 +85,7 @@
   <div class="wf-shell wf-journey__grid">
     <div class="wf-journey__intro">
       <h2 id="journey-title">Frame. Route. Handle.</h2>
-      <p><strong>Follow the message.</strong> A codec identifies frame boundaries. The routing layer selects a handler by message ID. Middleware surrounds the application work. The reply retraces the way it came, and the architecture guide explains each boundary.</p>
+      <p><strong>Follow the message.</strong> A codec identifies frame boundaries. The routing layer selects a handler by message ID. Middleware wraps buffered handlers. The reply retraces the way it came, and the architecture guide explains each boundary.</p>
       <p class="wf-journey__note">Fragment reassembly is a transport step and optional. Message assembly, for protocols that spread one message across several frames, is a separate step that runs after it.</p>
       <a class="wf-arrow-link" href="/wireframe/architecture/">The stack, layer by layer {{ ui.icon('arrow-right') }}</a>
     </div>

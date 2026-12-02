@@ -24,8 +24,14 @@ _ANCHOR_RE = re.compile(r"^\s*(?://|#)\s*ANCHOR(?:_END)?:")
 
 
 def _code_lines(text: str) -> list[str]:
-    """Return ``text``'s lines with anchor markers dropped, each kept verbatim."""
-    return [line for line in text.split("\n") if not _ANCHOR_RE.match(line)]
+    """Drop genuine anchor comments, preserving anchor text inside literals."""
+    lines = text.split("\n")
+    in_literal = _multiline_literal_lines(lines)
+    return [
+        line
+        for line, literal in zip(lines, in_literal, strict=True)
+        if literal or not _ANCHOR_RE.match(line)
+    ]
 
 
 def _common_prefix(strings: list[str]) -> str:
@@ -215,7 +221,11 @@ def unexpected_checkout_versions(main: Tag, release: str) -> set[str]:
     if len(codes) != len(main.select(".wf-code--command")):
         msg = "command panel has no code"
         raise ValueError(msg)
-    lines = (line for code in codes for line in code.get_text().splitlines())
+    lines = (
+        line
+        for code in codes
+        for line in code.get_text().replace("\\\n", " ").splitlines()
+    )
     return {
         version
         for line in lines

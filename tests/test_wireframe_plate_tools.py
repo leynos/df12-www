@@ -42,18 +42,20 @@ def vendored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]
     return files
 
 
+@pytest.mark.usefixtures("vendored")
 def test_the_plate_check_passes_when_the_vendored_copy_matches(
-    vendored: dict[str, Path], capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """``--check`` accepts a vendored copy identical to the build."""
-    assert vendored
     plates.main()
-    assert "vendored plates match" in capsys.readouterr().out
+    assert "vendored plates match" in capsys.readouterr().out, (
+        "matching vendored files were not accepted"
+    )
 
 
 def test_the_plate_check_names_each_differing_file(vendored: dict[str, Path]) -> None:
     """``--check`` names changed, missing and unexpected files."""
-    assert "posters/03.webp" in vendored
+    assert "posters/03.webp" in vendored, "fixture lacks the poster to corrupt"
     (plates.DESTINATION / "posters" / "03.webp").write_text("edited\n", "utf-8")
     (plates.DESTINATION / "three-LICENSE.txt").unlink()
     (plates.DESTINATION / "posters" / "stale.webp").touch()
@@ -61,9 +63,9 @@ def test_the_plate_check_names_each_differing_file(vendored: dict[str, Path]) ->
         plates.main()
     message = excinfo.value.code
     assert isinstance(message, str), "a mismatch must exit non-zero"
-    assert "posters/03.webp" in message
-    assert "three-LICENSE.txt" in message
-    assert "posters/stale.webp" in message
+    assert "posters/03.webp" in message, "changed poster was not reported"
+    assert "three-LICENSE.txt" in message, "missing licence was not reported"
+    assert "posters/stale.webp" in message, "unexpected poster was not reported"
     assert "wireframe-plate.js" not in message, "an unchanged file was reported"
 
 
@@ -77,7 +79,9 @@ def test_precomputed_plate_comparison_never_runs_a_build(
         pytest.fail("precomputed comparison invoked the build")
 
     monkeypatch.setattr(plates, "_build", refuse_build)
-    assert plates._differences(vendored, plates._provenance(vendored)) == []
+    assert plates._differences(vendored, plates._provenance(vendored)) == [], (
+        "precomputed matching files were reported as drift"
+    )
 
 
 def test_build_sources_accepts_a_runner_and_tool_lookup(
@@ -101,14 +105,16 @@ def test_build_sources_accepts_a_runner_and_tool_lookup(
         runner=runner,
         tool_lookup=lambda name: f"/fake/{name}",
     )
-    assert built == tmp_path / "dist" / "wireframe-plate.js"
+    assert built == tmp_path / "dist" / "wireframe-plate.js", (
+        "the injected build returned the wrong module path"
+    )
     assert [args[0][0] for args in calls] == [
         "/fake/git",
         "/fake/tar",
         "/fake/git",
         "/fake/make",
-    ]
-    assert calls[1][1] == b"archive"
+    ], "the injected build ran an unexpected command sequence"
+    assert calls[1][1] == b"archive", "the archive was not piped to tar"
 
 
 @pytest.mark.parametrize("directory_exists", [False, True], ids=["missing", "empty"])
@@ -146,10 +152,10 @@ def test_import_keeps_the_vendored_copy_when_built_files_are_missing(
     monkeypatch.setattr(sys, "argv", ["import", str(tmp_path)])
     with pytest.raises(SystemExit, match="missing built plate files") as excinfo:
         plates.main()
-    assert "posters/03.webp" in str(excinfo.value)
-    assert "three-LICENSE.txt" in str(excinfo.value)
-    assert "wireframe-plate.js" in str(excinfo.value)
-    assert existing.read_bytes() == b"previous build"
+    assert "posters/03.webp" in str(excinfo.value), "missing poster was not reported"
+    assert "three-LICENSE.txt" in str(excinfo.value), "missing licence was not reported"
+    assert "wireframe-plate.js" in str(excinfo.value), "missing module was not reported"
+    assert existing.read_bytes() == b"previous build", "the old vendor copy was changed"
 
 
 def test_plate_tool_and_process_failures_are_typed(
@@ -163,17 +169,16 @@ def test_plate_tool_and_process_failures_are_typed(
     monkeypatch.setattr(plates.subprocess, "run", lambda *_args, **_kwargs: failed)
     with pytest.raises(plates.PlateBuildError, match="git exited 3") as excinfo:
         plates._run(["git"], Path())
-    assert excinfo.value.stdout == "out"
-    assert excinfo.value.stderr == "bad"
+    assert excinfo.value.stdout == "out", "stdout was lost from the typed error"
+    assert excinfo.value.stderr == "bad", "stderr was lost from the typed error"
 
 
+@pytest.mark.usefixtures("vendored")
 def test_plate_cli_reports_a_typed_build_failure(
-    vendored: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The CLI prints subprocess details and exits nonzero on build failure."""
-    assert vendored
 
     def fail_build(_source: Path, _scratch: Path) -> dict[str, Path]:
         """Simulate a failed process behind the build helper."""
@@ -183,7 +188,9 @@ def test_plate_cli_reports_a_typed_build_failure(
     monkeypatch.setattr(plates, "_build", fail_build)
     with pytest.raises(SystemExit, match="make build exited 2"):
         plates.main()
-    assert capsys.readouterr().err == "build output\nfailed\n"
+    assert capsys.readouterr().err == "build output\nfailed\n", (
+        "the CLI did not print the captured process output"
+    )
 
 
 #: A stand-in for agent-browser: it logs each argv and answers ``eval`` with
@@ -243,13 +250,15 @@ def poster_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def test_render_returns_the_webp_still_the_browser_exports(browser_log: Path) -> None:
     """A WebP data URL from the browser decodes to the still's bytes."""
-    assert posters._render(8080, "10") == WEBP_BYTES
+    assert posters._render(8080, "10") == WEBP_BYTES, "the exported WebP bytes changed"
     calls = _browser_calls(browser_log)
     assert [call[:3] for call in calls] == [
         ["--session", posters.SESSION, "open"],
         ["--session", posters.SESSION, "eval"],
-    ]
-    assert calls[0][3] == "http://127.0.0.1:8080/poster-stage.html?plate=10"
+    ], "the browser did not open and evaluate the plate"
+    assert calls[0][3] == "http://127.0.0.1:8080/poster-stage.html?plate=10", (
+        "the browser opened the wrong plate URL"
+    )
 
 
 def test_browser_tool_and_runner_can_be_injected() -> None:
@@ -266,8 +275,10 @@ def test_browser_tool_and_runner_can_be_injected() -> None:
             "close", tool_lookup=lambda _name: "/fake/browser", runner=runner
         )
         == "ready"
+    ), "the injected browser response was not returned"
+    assert calls == [["/fake/browser", "--session", posters.SESSION, "close"]], (
+        "the injected browser ran an unexpected command"
     )
-    assert calls == [["/fake/browser", "--session", posters.SESSION, "close"]]
     with pytest.raises(posters.PosterRenderError, match="not on PATH"):
         posters._browser("close", tool_lookup=lambda _name: None, runner=runner)
 
@@ -309,8 +320,10 @@ def test_positional_plate_ids_replace_the_patched_default(
     monkeypatch.setattr(posters, "_browser", lambda *_argv: "")
     monkeypatch.setattr(sys, "argv", ["render", "../wireframe-3js", *requested])
     posters.main()
-    assert rendered == expected
-    assert sorted(path.stem for path in poster_build.iterdir()) == sorted(expected)
+    assert rendered == expected, "the renderer ignored the requested plate IDs"
+    assert sorted(path.stem for path in poster_build.iterdir()) == sorted(expected), (
+        "the generated poster names differ from the requested plate IDs"
+    )
 
 
 def test_the_browser_session_is_closed_when_rendering_fails(
@@ -322,7 +335,9 @@ def test_the_browser_session_is_closed_when_rendering_fails(
     with pytest.raises(SystemExit, match="did not export a WebP still"):
         posters.main()
     calls = _browser_calls(browser_log)
-    assert ["--session", posters.SESSION, "eval"] in [call[:3] for call in calls]
+    assert ["--session", posters.SESSION, "eval"] in [call[:3] for call in calls], (
+        "the browser never attempted to export the plate"
+    )
     assert calls[-1] == ["--session", posters.SESSION, "close"], (
         "the session was left open after a failed render"
     )

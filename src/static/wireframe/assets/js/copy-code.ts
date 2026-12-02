@@ -110,11 +110,16 @@
     var button = deps.document.createElement("button");
     button.type = "button";
     button.className = "wf-copy";
-    var label = panel.dataset.wfCopyLabel;
-    if (label) {
-      button.setAttribute("aria-label", `Copy ${label}`);
+    var panelName = panel.dataset.wfCopyLabel;
+
+    function showLabel(words: string): void {
+      button.textContent = words;
+      if (panelName) {
+        button.setAttribute("aria-label", `${words} ${panelName}`);
+      }
     }
-    button.textContent = copyLabel("idle");
+
+    showLabel(copyLabel("idle"));
     slot.append(button);
 
     var resetTimer = 0;
@@ -122,14 +127,14 @@
     /* Show and announce an outcome, then restore "Copy" after a pause. */
     function report(outcome: CopyOutcome): void {
       var words = copyLabel(outcome);
-      button.textContent = words;
+      showLabel(words);
       announcer.textContent = "";
       deps.clock.setTimeout(() => {
         announcer.textContent = words;
       }, ANNOUNCE_DELAY_MS);
       deps.clock.clearTimeout(resetTimer);
       resetTimer = deps.clock.setTimeout(() => {
-        button.textContent = copyLabel("idle");
+        showLabel(copyLabel("idle"));
       }, RESET_MS);
     }
 

@@ -230,5 +230,8 @@ def test_patched_names_exactly_the_plates_the_patches_redraw_or_add() -> None:
         )
     )
     assert len(set(posters.PATCHED)) == len(posters.PATCHED), "PATCHED repeats a plate"
-    assert set(posters.PATCHED) == derived
+    assert set(posters.PATCHED) == derived, (
+        f"PATCHED omits {sorted(derived - set(posters.PATCHED))}; "
+        f"lists unchanged plates {sorted(set(posters.PATCHED) - derived)}"
+    )
     assert derived <= set(plates.POSTERS), "a patched plate is not published"

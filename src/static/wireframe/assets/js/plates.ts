@@ -112,6 +112,8 @@
     visible: boolean;
     /** The runtime or WebGL is unavailable for this plate. */
     failed: boolean;
+    /** A mounted scene is waiting for its WebGL context to return. */
+    recovering: boolean;
     paused: boolean;
   }
 
@@ -190,6 +192,17 @@
         showStill: false,
         showPause: false,
         status: "Still",
+      };
+    }
+    if (state.recovering) {
+      return {
+        live: true,
+        allowMotion: state.optIn,
+        showControls: true,
+        showPlay: false,
+        showStill: false,
+        showPause: false,
+        status: "Graphics interrupted; waiting for the illustration to resume.",
       };
     }
     if (mode === "normal") {
@@ -294,11 +307,21 @@
   }
 
   function statusWords(plate: Plate, shown: Presentation, wantMount: boolean): string {
+    if (plate.state.recovering) return shown.status;
     if (plate.state.paused && shown.live) return "Paused";
     const reported = plate.element ? ELEMENT_STATUS[plate.element.dataset.state ?? ""] : undefined;
     if (reported) return reported;
     if (wantMount) return "Loading";
     return shown.live ? "" : shown.status;
+  }
+
+  function focusTarget(
+    plate: Plate,
+    mode: Mode,
+    toggle: HTMLButtonElement | null,
+  ): HTMLButtonElement | null {
+    if (mode === "static") return toggle;
+    return [plate.pause, plate.still, plate.play].find((button) => !button.hidden) ?? null;
   }
 
   function restoreFocus(
@@ -307,20 +330,18 @@
     mode: Mode,
     toggle: HTMLButtonElement | null,
   ): void {
+    const waiting = plate.state.failed || plate.state.recovering;
+    const returning = focused === plate.status && !waiting;
     const focusedButton = [plate.play, plate.still, plate.pause].find(
       (button) => button === focused,
     );
-    if (!focusedButton?.hidden) return;
-    if (plate.state.failed) {
+    if (!returning && !focusedButton?.hidden) return;
+    if (waiting) {
       plate.status.tabIndex = -1;
       plate.status.focus();
-    } else if (mode === "static") {
-      toggle?.focus();
-    } else if (!plate.pause.hidden) {
-      plate.pause.focus();
-    } else if (!plate.play.hidden) {
-      plate.play.focus();
+      return;
     }
+    focusTarget(plate, mode, toggle)?.focus();
   }
 
   /* Map a presentation to the light-DOM status and controls. Status is set
@@ -339,9 +360,10 @@
     plate.pause.hidden = !shown.showPause;
     plate.pause.textContent = plate.state.paused ? "Resume illustration" : "Pause illustration";
     plate.figure.toggleAttribute("data-wf-plate-paused", plate.state.paused && shown.showPause);
-    plate.figure.dataset.wfPlateState = plate.state.failed
-      ? "fallback"
-      : (words || "waiting").toLowerCase();
+    plate.figure.dataset.wfPlateState =
+      plate.state.failed || plate.state.recovering
+        ? "fallback"
+        : (words || "waiting").toLowerCase();
     restoreFocus(plate, context.focused, context.mode, context.toggle);
   }
 
@@ -384,6 +406,7 @@
       if (!plate.element) return;
       plate.element.remove();
       plate.element = null;
+      plate.state.recovering = false;
       plate.figure.dataset.wfPlateLive = "false";
     }
 
@@ -399,6 +422,8 @@
       element.addEventListener("plate-state", (event) => {
         const detail = (event as CustomEvent<string>).detail;
         if (detail === "fallback") plate.state.failed = true;
+        if (detail === "context-lost") plate.state.recovering = true;
+        else if (detail !== "fallback") plate.state.recovering = false;
         render(plate);
       });
       plate.element = element;
@@ -499,7 +524,13 @@
         status,
         element: null,
         seen: 0,
-        state: { optIn: false, visible: false, failed: !deps.webgl, paused: false },
+        state: {
+          optIn: false,
+          visible: false,
+          failed: !deps.webgl,
+          recovering: false,
+          paused: false,
+        },
       };
       plates.push(plate);
       play.addEventListener("click", () => onPlay(plate));

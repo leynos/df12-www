@@ -63,7 +63,7 @@ index 22e4604..2034866 100644
        this.camera.top = half;
        this.camera.bottom = -half;
 diff --git a/src/wireframe-plate.js b/src/wireframe-plate.js
-index bd4b983..776a0de 100644
+index bd4b983..29026ac 100644
 --- a/src/wireframe-plate.js
 +++ b/src/wireframe-plate.js
 @@ -7,9 +7,25 @@ const SCAN_SECONDS = 3.2;
@@ -113,7 +113,23 @@ index bd4b983..776a0de 100644
      });
      this.resize.observe(this);
      document.addEventListener("visibilitychange", this.schedule);
-@@ -67,11 +87,12 @@ class WireframePlate extends HTMLElement {
+@@ -40,12 +60,14 @@ class WireframePlate extends HTMLElement {
+   lost = (e) => {
+     e.preventDefault();
+     this.failed = true;
++    this.contextLost = true;
+     this.canvas.hidden = true;
+-    this.state("fallback");
++    this.state("context-lost");
+     this.schedule();
+   };
+   restored = () => {
+     this.failed = false;
++    this.contextLost = false;
+     this.resized = true;
+     this.schedule();
+   };
+@@ -67,11 +89,12 @@ class WireframePlate extends HTMLElement {
    attributeChangedCallback(name) {
      if (!this.isConnected) return;
      if (name === "plate") this.setPlate();
@@ -127,15 +143,18 @@ index bd4b983..776a0de 100644
      this.schedule();
    }
    state(value) {
-@@ -81,6 +102,7 @@ class WireframePlate extends HTMLElement {
+@@ -81,18 +104,26 @@ class WireframePlate extends HTMLElement {
    }
    schedule = () => {
      cancelAnimationFrame(this.frame);
 +    this.frame = 0;
      this.last = null;
      if (!this.plate || this.failed) {
-       this.state("fallback");
-@@ -90,6 +112,7 @@ class WireframePlate extends HTMLElement {
+-      this.state("fallback");
++      this.state(this.contextLost ? "context-lost" : "fallback");
+       return;
+     }
+     if (this.isConnected && this.visible && !document.hidden)
        this.frame = requestAnimationFrame(this.tick);
    };
    tick = (now) => {
@@ -143,7 +162,24 @@ index bd4b983..776a0de 100644
      const w = this.clientWidth,
        h = this.clientHeight;
      if (!w || !h) return;
-@@ -122,19 +145,30 @@ class WireframePlate extends HTMLElement {
++    // Resizing the drawing buffer clears it. Wait until a frame can draw
++    // before applying a pending size, and keep playback's last timestamp.
++    if (this.last !== null && now - this.last < 1000 / 30 - 1) {
++      this.frame = requestAnimationFrame(this.tick);
++      return;
++    }
+     try {
+       if (!this.renderer) {
+         this.renderer = new PlateRenderer(this.canvas, +this.plate.id);
+@@ -114,27 +145,34 @@ class WireframePlate extends HTMLElement {
+       this.state("fallback");
+       return;
+     }
+-    if (this.last !== null && now - this.last < 1000 / 30 - 1) {
+-      this.frame = requestAnimationFrame(this.tick);
+-      return;
+-    }
+     const dt =
        this.last === null ? 0 : Math.min(0.25, (now - this.last) / 1000);
      const paused = this.hasAttribute("paused"),
        reduced = this.reduced.matches && !this.hasAttribute("allow-motion");
@@ -179,7 +215,7 @@ index bd4b983..776a0de 100644
      this.state(
        reduced
          ? "still"
-@@ -144,11 +178,10 @@ class WireframePlate extends HTMLElement {
+@@ -144,11 +182,10 @@ class WireframePlate extends HTMLElement {
              ? "stable"
              : "scanning",
      );

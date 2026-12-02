@@ -19,16 +19,16 @@
   {'id': 'deflection', 'name': 'Deflection', 'line': 'Route by message ID',
    'detail': 'One handler per ID. An ID with no route is logged and dropped; registering an ID twice fails at setup.'},
   {'id': 'modulation', 'name': 'Modulation', 'line': 'Wrap the handler',
-   'detail': 'The route’s middleware wraps its handler, so it sees the request on the way in and the reply on the way out.'},
+   'detail': 'Middleware wraps route and route_response handlers. A streaming_route handler performs its own authentication and validation.'},
   {'id': 'dwell', 'name': 'Dwell', 'line': 'Handle the message',
-   'detail': 'The handler runs with the envelope it was sent. A route handler returns nothing, and the default reply echoes the payload; a route_response handler returns the reply itself.'},
+   'detail': 'A route handler receives the envelope and returns nothing, so the default reply echoes the payload. A route_response handler returns a reply. A streaming_route handler receives the body in chunks.'},
   {'id': 'retrace', 'name': 'Retrace', 'line': 'Serialize, frame, send',
    'detail': 'Every reply, streamed or not, keeps the request’s correlation ID and leaves through the connection’s actor: optional fragmentation, the serializer, the codec’s wrapper, the before_send hook, and the encoder.'},
 ] %}
 {% set capabilities = [
   {'icon': 'route', 'name': 'Routing', 'line': 'By message ID, one handler each', 'href': '/wireframe/guides/routing/'},
   {'icon': 'frame', 'name': 'Codecs', 'line': 'One trait for any wire format', 'href': '/wireframe/guides/codecs/'},
-  {'icon': 'gates', 'name': 'Middleware', 'line': 'Wraps every route, in and out', 'href': '/wireframe/guides/middleware/'},
+  {'icon': 'gates', 'name': 'Middleware', 'line': 'Wraps buffered routes', 'href': '/wireframe/guides/middleware/'},
   {'icon': 'outbound', 'name': 'Client', 'line': 'The same codec and envelope, outbound', 'href': '/wireframe/guides/client/'},
 ] %}
 
@@ -121,7 +121,7 @@
       <a class="wf-bento__cell" href="/wireframe/guides/middleware/">
         <span class="wf-bento__icon">{{ ui.icon('gates') }}</span>
         <h3>Answer in middleware</h3>
-        <p>A <code>Transform</code> wraps every route&rsquo;s handler. Setup and teardown hooks carry per-connection state.</p>
+        <p>A <code>Transform</code> wraps <code>route</code> and <code>route_response</code> handlers. Setup and teardown hooks carry per-connection state.</p>
       </a>
       <a class="wf-bento__cell wf-bento__cell--raised" href="/wireframe/guides/streaming/">
         <span class="wf-bento__icon">{{ ui.icon('pulses') }}</span>

@@ -554,13 +554,51 @@ describe("fallback", () => {
     expect(page.status("27")).toContain("unavailable");
   });
 
-  test("a lost context returns the plate to its poster", async () => {
+  test("an initial renderer failure returns the plate to its poster", async () => {
     const page = setup(["27"]);
     await page.see("27");
     page.live("27").dispatchEvent(new CustomEvent("plate-state", { detail: "fallback" }));
     await settle();
     expect(page.live("27")).toBeNull();
     expect(page.status("27")).toContain("unavailable");
+  });
+
+  test("a lost context retains its element and poster until playback recovers", async () => {
+    const page = setup(["27"]);
+    await page.see("27");
+    const live = page.live("27");
+    page.pause("27").focus();
+    live.dataset.state = "context-lost";
+    live.dispatchEvent(new CustomEvent("plate-state", { detail: "context-lost" }));
+    const status = page.fig("27").querySelector("[data-wf-plate-status]");
+    expect(page.live("27")).toBe(live);
+    expect(page.fig("27").dataset.wfPlateState).toBe("fallback");
+    expect(page.pause("27").hidden).toBe(true);
+    expect(document.activeElement).toBe(status);
+    expect(page.status("27")).toContain("waiting");
+    live.dataset.state = "scanning";
+    live.dispatchEvent(new CustomEvent("plate-state", { detail: "scanning" }));
+    expect(page.live("27")).toBe(live);
+    expect(page.fig("27").dataset.wfPlateState).toBe("playing");
+    expect(page.pause("27").hidden).toBe(false);
+    expect(document.activeElement).toBe(page.pause("27"));
+  });
+
+  test("recovery returns status focus to Show still under reduced motion", async () => {
+    const page = setup(["27"], { reduced: true });
+    await page.see("27");
+    page.play("27").click();
+    await settle();
+    const live = page.live("27");
+    page.still("27").focus();
+    live.dataset.state = "context-lost";
+    live.dispatchEvent(new CustomEvent("plate-state", { detail: "context-lost" }));
+    const status = page.fig("27").querySelector("[data-wf-plate-status]");
+    expect(document.activeElement).toBe(status);
+    live.dataset.state = "scanning";
+    live.dispatchEvent(new CustomEvent("plate-state", { detail: "scanning" }));
+    expect(document.activeElement).toBe(page.still("27"));
+    expect(page.live("27")).toBe(live);
   });
 });
 

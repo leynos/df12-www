@@ -439,7 +439,8 @@ rail and scroll-driven scenes.
 | Play under reduced motion                        | That plate alone plays, with **Show still** to return it to the poster                       |
 | Browser preference changes without a site choice | Reduced motion removes scenes and forgets opt-ins. Ordinary motion lets visible plates play  |
 | No JavaScript                                    | The poster and caption; controls stay hidden                                                 |
-| No WebGL 2, a failed import, or context loss     | The poster, with "Live illustration unavailable; showing the still."                         |
+| No WebGL 2 or failed runtime setup               | The poster, with "Live illustration unavailable; showing the still."                         |
+| The WebGL context is lost                        | The poster stays visible until playback can draw again                                       |
 | `prefers-contrast: more` or forced colours       | Live scenes draw with low glow                                                               |
 | Print                                            | The poster and caption; no controls                                                          |
 

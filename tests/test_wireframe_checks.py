@@ -175,6 +175,18 @@ def test_a_window_inside_a_multiline_string_keeps_its_indent() -> None:
     )
 
 
+def test_an_anchor_looking_line_inside_a_raw_string_is_literal_content() -> None:
+    """Dropping anchor-looking string text changes the value of the sample."""
+    source = 'let text = r#"first\n// ANCHOR: note\nlast"#;'
+    changed = 'let text = r#"first\nlast"#;'
+    assert panel_is_run_of(_rendered_panel(source), source), (
+        "the complete raw string did not match its sample"
+    )
+    assert not panel_is_run_of(_rendered_panel(changed), source), (
+        "an anchor-looking line was dropped from the raw string"
+    )
+
+
 @pytest.mark.parametrize(
     ("text", "unexpected"),
     [
@@ -289,6 +301,8 @@ def test_a_hidden_wrapper_cannot_supply_a_proposal_label(hide: str) -> None:
         pytest.param("cargo add wireframe@=0.4.0-alpha1", set(), id="pinned-cargo"),
         pytest.param("cargo add wireframe@0.3.0", {"0.3.0"}, id="old-cargo"),
         pytest.param("npm install other@3.2.1", set(), id="unrelated-tool"),
+        pytest.param("git checkout \\\nv0.3.0", {"0.3.0"}, id="continued-checkout"),
+        pytest.param("cargo add wireframe@\\\n0.3.0", {"0.3.0"}, id="continued-cargo"),
     ],
 )
 def test_command_panels_name_only_the_documented_release(

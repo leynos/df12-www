@@ -175,6 +175,84 @@ def test_resizing_preserves_playback_and_redraws_a_paused_plate(
     assert after != before, "the paused renderer did not resize its drawing buffer"
 
 
+@pytest.mark.timeout(300)
+def test_resize_waits_until_a_frame_can_draw(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """A throttled tick leaves the drawing buffer intact until it can redraw."""
+    _open_home(drive, served)
+    assert _await_hero(drive) in PLAYING, "the hero never started"
+    skipped, drawn = _evaluate(
+        drive,
+        f"""JSON.stringify((() => {{
+  const plate = {HERO};
+  cancelAnimationFrame(plate.frame);
+  plate.frame = 0;
+  const renderer = plate.renderer;
+  const originalSize = renderer.size;
+  const originalDraw = renderer.draw;
+  let sizes = 0, draws = 0;
+  renderer.size = (...args) => {{
+    sizes++;
+    return originalSize.apply(renderer, args);
+  }};
+  renderer.draw = (...args) => {{
+    draws++;
+    return originalDraw.apply(renderer, args);
+  }};
+  const now = performance.now();
+  plate.last = now;
+  plate.resized = true;
+  plate.tick(now + 5);
+  const skipped = [sizes, draws, plate.resized];
+  cancelAnimationFrame(plate.frame);
+  plate.frame = 0;
+  plate.tick(now + 40);
+  const drawn = [sizes, draws, plate.resized];
+  renderer.size = originalSize;
+  renderer.draw = originalDraw;
+  plate.schedule();
+  return [skipped, drawn];
+}})())""",
+    )
+    assert skipped == [0, 0, True], f"throttled resize mutated the buffer: {skipped}"
+    assert drawn == [1, 1, False], f"eligible resize did not redraw once: {drawn}"
+
+
+@pytest.mark.timeout(300)
+def test_recoverable_context_loss_keeps_the_plate_mounted(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """The poster covers a lost context, then the same element resumes."""
+    _open_home(drive, served)
+    assert _await_hero(drive) in PLAYING, "the hero never started"
+    lost = _evaluate(
+        drive,
+        f"""JSON.stringify((() => {{
+  const plate = {HERO};
+  window.__wfRecoveringElement = plate;
+  const canvas = plate.shadowRoot.querySelector('canvas');
+  canvas.dispatchEvent(new Event('webglcontextlost', {{ cancelable: true }}));
+  return [plate.dataset.state, plate.isConnected,
+    plate.closest('[data-wf-plate]').dataset.wfPlateState];
+}})())""",
+    )
+    assert lost == ["context-lost", True, "fallback"], f"lost context state: {lost}"
+    drive(
+        "eval",
+        f"{HERO}.shadowRoot.querySelector('canvas').dispatchEvent("
+        "new Event('webglcontextrestored'))",
+    )
+    resumed = _await_hero(drive)
+    assert resumed in PLAYING, f"the lost context did not resume: {resumed}"
+    same_element = _evaluate(
+        drive,
+        f"JSON.stringify({HERO} === window.__wfRecoveringElement && "
+        "window.__wfRecoveringElement.isConnected)",
+    )
+    assert same_element, "the recovering element was replaced"
+
+
 def _attribute_levels(
     drive: cabc.Callable[..., str], values: list[float | None]
 ) -> list[list[float]]:
@@ -308,21 +386,25 @@ def test_reduced_motion_draw_keeps_the_scan_position(
     _open_home(drive, served)
     assert _await_hero(drive) in PLAYING, "the runtime never loaded"
     drive("eval", ADD_UNMANAGED.format(tempo="1", extra=""))
-    assert _await_unmanaged(drive, "scanning") == "scanning"
+    state = _await_unmanaged(drive, "scanning")
+    assert state == "scanning", f"expected scanning before pause, got {state}"
     drive("eval", f"{UNMANAGED}.setAttribute('paused', '')")
-    assert _await_unmanaged(drive, "paused") == "paused"
+    state = _await_unmanaged(drive, "paused")
+    assert state == "paused", f"expected paused before reduction, got {state}"
     progress = float(_evaluate(drive, f"JSON.stringify({UNMANAGED}.scanTime)"))
     assert 0 < progress < SCAN_SECONDS, f"the interrupted scan was at {progress:.2f}s"
 
     drive("set", "media", "dark", "reduced-motion")
     try:
-        assert _await_unmanaged(drive, "still") == "still"
+        state = _await_unmanaged(drive, "still")
+        assert state == "still", f"expected still under reduced motion, got {state}"
         still = float(_evaluate(drive, f"JSON.stringify({UNMANAGED}.scanTime)"))
         assert still == progress, "the reduced-motion draw advanced the stored scan"
     finally:
         drive("set", "media", "dark")
 
-    assert _await_unmanaged(drive, "paused") == "paused"
+    state = _await_unmanaged(drive, "paused")
+    assert state == "paused", f"expected paused after reduction, got {state}"
     drive("eval", f"{UNMANAGED}.removeAttribute('paused')")
     drive("wait", "700")
     resumed = float(_evaluate(drive, f"JSON.stringify({UNMANAGED}.scanTime)"))
@@ -379,7 +461,8 @@ def test_state_listener_keeps_only_one_animation_frame(
 })()""",
     )
     try:
-        assert _await_unmanaged(drive, "scanning") == "scanning"
+        state = _await_unmanaged(drive, "scanning")
+        assert state == "scanning", f"expected scanning in RAF probe, got {state}"
         drive("wait", "500")
         result = _evaluate(
             drive,
@@ -387,7 +470,7 @@ def test_state_listener_keeps_only_one_animation_frame(
             "document.querySelector('#wf-test-plate').renderer.glass.uniforms.glow.value])",
         )
         assert result[0], "the state listener did not reschedule the frame"
-        assert result[1] <= 1, f"the listener left {result[1]} frames pending"
+        assert result[1] == 1, f"the probe saw {result[1]} peak pending tick frames"
         assert result[2] == 0, "low-glow did not disable the glow pass"
     finally:
         drive("eval", "window.__wfRafProbe.restore()")

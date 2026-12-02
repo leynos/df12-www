@@ -233,10 +233,12 @@ describe("the copy controller", () => {
     const [first] = controller.buttons;
     await first.copy();
     expect(first.button.textContent).toBe("Copy unavailable");
+    expect(first.button.getAttribute("aria-label")).toBe("Copy unavailable Pin tokio-util");
     clock.advance(ANNOUNCE_DELAY_MS);
     expect(controller.announcer.textContent).toBe("Copy unavailable");
     clock.advance(RESET_MS);
     expect(first.button.textContent).toBe("Copy");
+    expect(first.button.getAttribute("aria-label")).toBe("Copy Pin tokio-util");
   });
 
   test("a refused write says the copy failed", async () => {
@@ -246,6 +248,7 @@ describe("the copy controller", () => {
     await second.copy();
     expect(clipboard.written).toHaveLength(1);
     expect(second.button.textContent).toBe("Copy failed");
+    expect(second.button.getAttribute("aria-label")).toBe("Copy failed The application");
   });
 
   test("a second copy restarts the reset pause", async () => {
@@ -256,6 +259,7 @@ describe("the copy controller", () => {
     await first.copy();
     clock.advance(RESET_MS - 1);
     expect(first.button.textContent).toBe("Copied");
+    expect(first.button.getAttribute("aria-label")).toBe("Copied Pin tokio-util");
     clock.advance(1);
     expect(first.button.textContent).toBe("Copy");
   });

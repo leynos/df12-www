@@ -132,6 +132,31 @@ def _decode_json(raw: bytes) -> typ.Any:  # noqa: ANN401 -- arbitrary JSON docum
         return None
 
 
+def _utc_now() -> dt.datetime:
+    """Return the current time in UTC."""
+    return dt.datetime.now(dt.UTC)
+
+
+@dc.dataclass(frozen=True, slots=True)
+class CheckContext:
+    """What every check shares: its HTTP client, its clock, and its warning window.
+
+    Attributes
+    ----------
+    http_get : HttpGet
+        HTTP client; defaults to :func:`urllib_get`.
+    now : datetime.datetime
+        Timezone-aware current time; defaults to the system clock when the
+        context is created.
+    warn_within : datetime.timedelta
+        An expiry no further away than this is reported as approaching.
+    """
+
+    http_get: HttpGet = urllib_get
+    now: dt.datetime = dc.field(default_factory=_utc_now)
+    warn_within: dt.timedelta = DEFAULT_WARN_WITHIN
+
+
 def _as_mapping(value: object) -> dict[str, typ.Any]:
     """Return *value* when it is a JSON object, otherwise an empty dict."""
     return value if isinstance(value, dict) else {}
@@ -212,11 +237,7 @@ def classify_expiry(
 
 
 def _classify_reported_expiry(
-    credential: str,
-    raw_expiry: object,
-    *,
-    now: dt.datetime,
-    warn_within: dt.timedelta,
+    credential: str, raw_expiry: object, ctx: CheckContext
 ) -> CredentialCheck:
     """Classify an expiry field as the issuer returned it."""
     try:
@@ -227,7 +248,9 @@ def _classify_reported_expiry(
             CheckOutcome.UNVERIFIED,
             f"accepted, but its expiry date {raw_expiry!r} could not be read",
         )
-    return classify_expiry(credential, expires_at, now=now, warn_within=warn_within)
+    return classify_expiry(
+        credential, expires_at, now=ctx.now, warn_within=ctx.warn_within
+    )
 
 
 def _unreachable(credential: str, service: str, exc: OSError) -> CredentialCheck:
@@ -240,12 +263,7 @@ def _unreachable(credential: str, service: str, exc: OSError) -> CredentialCheck
 
 
 def check_scaleway_key(
-    access_key: str,
-    secret_key: str,
-    *,
-    http_get: HttpGet = urllib_get,
-    now: dt.datetime,
-    warn_within: dt.timedelta = DEFAULT_WARN_WITHIN,
+    access_key: str, secret_key: str, ctx: CheckContext | None = None
 ) -> CredentialCheck:
     """Ask Scaleway IAM whether an API key is live and when it expires.
 
@@ -261,29 +279,26 @@ def check_scaleway_key(
         The key's access key, which is also its IAM identifier.
     secret_key : str
         The key's secret, sent as ``X-Auth-Token``.
-    http_get : HttpGet, optional
-        HTTP client; defaults to :func:`urllib_get`.
-    now : datetime.datetime
-        Timezone-aware current time.
-    warn_within : datetime.timedelta, optional
-        Window in which an approaching expiry is reported.
+    ctx : CheckContext or None, optional
+        HTTP client, clock, and warning window; defaults to a live context.
 
     Returns
     -------
     CredentialCheck
         The verdict for the key.
     """
+    context = ctx or CheckContext()
     key_id = urllib.parse.quote(access_key, safe="")
     url = f"{SCALEWAY_API}/iam/v1alpha1/api-keys/{key_id}"
     try:
-        response = http_get(url, {"X-Auth-Token": secret_key})
+        response = context.http_get(url, {"X-Auth-Token": secret_key})
     except OSError as exc:
         return _unreachable(SCALEWAY_LABEL, "Scaleway", exc)
     body = _as_mapping(response.body)
     match response.status:
         case 200:
             return _classify_reported_expiry(
-                SCALEWAY_LABEL, body.get("expires_at"), now=now, warn_within=warn_within
+                SCALEWAY_LABEL, body.get("expires_at"), context
             )
         case 401 if body.get("reason") == "expired":
             detail = "has expired; create a new key and update config.toml"
@@ -321,11 +336,20 @@ def _cloudflare_error(response: HttpResponse) -> str:
     return f"HTTP {response.status}"
 
 
+def _cloudflare_rejection(response: HttpResponse) -> CredentialCheck:
+    """Report a token Cloudflare refused, quoting its reason."""
+    return CredentialCheck(
+        CLOUDFLARE_LABEL,
+        CheckOutcome.REJECTED,
+        f"was rejected by Cloudflare ({_cloudflare_error(response)})",
+    )
+
+
 def _judge_cloudflare_token(
-    result: object, *, now: dt.datetime, warn_within: dt.timedelta
+    response: HttpResponse, ctx: CheckContext
 ) -> CredentialCheck:
-    """Classify the ``result`` of a successful token-verify call."""
-    record = _as_mapping(result)
+    """Classify the token a successful token-verify call describes."""
+    record = _as_mapping(_as_mapping(response.body).get("result"))
     status = record.get("status")
     if status != "active":
         return CredentialCheck(
@@ -333,18 +357,18 @@ def _judge_cloudflare_token(
             CheckOutcome.REJECTED,
             f"is {status or 'not active'}; create a new token and update config.toml",
         )
-    return _classify_reported_expiry(
-        CLOUDFLARE_LABEL, record.get("expires_on"), now=now, warn_within=warn_within
-    )
+    return _classify_reported_expiry(CLOUDFLARE_LABEL, record.get("expires_on"), ctx)
+
+
+def _zone_account_id(zone: HttpResponse) -> str | None:
+    """Return the ID of the account that owns a zone, as a zone read reports it."""
+    result = _as_mapping(_as_mapping(zone.body).get("result"))
+    account_id = _as_mapping(result.get("account")).get("id")
+    return account_id if isinstance(account_id, str) and account_id else None
 
 
 def _check_account_owned_token(
-    headers: cabc.Mapping[str, str],
-    zone_id: str,
-    *,
-    http_get: HttpGet,
-    now: dt.datetime,
-    warn_within: dt.timedelta,
+    headers: cabc.Mapping[str, str], zone_id: str, ctx: CheckContext
 ) -> CredentialCheck:
     """Verify a token the user-token endpoint refused as account-owned.
 
@@ -352,30 +376,20 @@ def _check_account_owned_token(
     reading the deploy's zone. A token that cannot read the zone it is meant
     to manage is useless to the deploy, so a refusal there is a rejection.
     """
-    zone = http_get(
-        f"{CLOUDFLARE_API}/zones/{urllib.parse.quote(zone_id, safe='')}", headers
-    )
+    zone_path = urllib.parse.quote(zone_id, safe="")
+    zone = ctx.http_get(f"{CLOUDFLARE_API}/zones/{zone_path}", headers)
     if not _cloudflare_succeeded(zone):
-        return CredentialCheck(
-            CLOUDFLARE_LABEL,
-            CheckOutcome.REJECTED,
-            f"was rejected by Cloudflare ({_cloudflare_error(zone)})",
-        )
-    account = _as_mapping(
-        _as_mapping(_as_mapping(zone.body).get("result")).get("account")
-    )
-    account_id = account.get("id")
-    if not isinstance(account_id, str) or not account_id:
+        return _cloudflare_rejection(zone)
+    account_id = _zone_account_id(zone)
+    if account_id is None:
         detail = "accepted, but expiry not checked; the zone names no account"
         return CredentialCheck(CLOUDFLARE_LABEL, CheckOutcome.UNVERIFIED, detail)
     account_path = urllib.parse.quote(account_id, safe="")
-    verify = http_get(
+    verify = ctx.http_get(
         f"{CLOUDFLARE_API}/accounts/{account_path}/tokens/verify", headers
     )
     if _cloudflare_succeeded(verify):
-        return _judge_cloudflare_token(
-            _as_mapping(verify.body).get("result"), now=now, warn_within=warn_within
-        )
+        return _judge_cloudflare_token(verify, ctx)
     detail = (
         "accepted, but expiry not checked; Cloudflare would not verify it "
         f"({_cloudflare_error(verify)})"
@@ -384,12 +398,7 @@ def _check_account_owned_token(
 
 
 def check_cloudflare_token(
-    token: str,
-    zone_id: str | None,
-    *,
-    http_get: HttpGet = urllib_get,
-    now: dt.datetime,
-    warn_within: dt.timedelta = DEFAULT_WARN_WITHIN,
+    token: str, zone_id: str | None, ctx: CheckContext | None = None
 ) -> CredentialCheck:
     """Ask Cloudflare whether an API token is active and when it expires.
 
@@ -404,45 +413,57 @@ def check_cloudflare_token(
     zone_id : str or None
         The deploy's zone, used to find the account of an account-owned
         token. Without it, a token the user endpoint refuses is rejected.
-    http_get : HttpGet, optional
-        HTTP client; defaults to :func:`urllib_get`.
-    now : datetime.datetime
-        Timezone-aware current time.
-    warn_within : datetime.timedelta, optional
-        Window in which an approaching expiry is reported.
+    ctx : CheckContext or None, optional
+        HTTP client, clock, and warning window; defaults to a live context.
 
     Returns
     -------
     CredentialCheck
         The verdict for the token.
     """
+    context = ctx or CheckContext()
     headers = {"Authorization": f"Bearer {token}"}
     try:
-        user = http_get(f"{CLOUDFLARE_API}/user/tokens/verify", headers)
+        user = context.http_get(f"{CLOUDFLARE_API}/user/tokens/verify", headers)
         if _cloudflare_succeeded(user):
-            return _judge_cloudflare_token(
-                _as_mapping(user.body).get("result"), now=now, warn_within=warn_within
-            )
+            return _judge_cloudflare_token(user, context)
         if not zone_id:
-            return CredentialCheck(
-                CLOUDFLARE_LABEL,
-                CheckOutcome.REJECTED,
-                f"was rejected by Cloudflare ({_cloudflare_error(user)})",
-            )
-        return _check_account_owned_token(
-            headers, zone_id, http_get=http_get, now=now, warn_within=warn_within
-        )
+            return _cloudflare_rejection(user)
+        return _check_account_owned_token(headers, zone_id, context)
     except OSError as exc:
         return _unreachable(CLOUDFLARE_LABEL, "Cloudflare", exc)
+
+
+def _deploys_to_scaleway(site: cabc.Mapping[str, typ.Any]) -> bool:
+    """Whether the site's ``cloud_provider`` is Scaleway; OpenTofu defaults to AWS."""
+    return str(site.get("cloud_provider") or "aws").strip().lower() == "scaleway"
+
+
+def _scaleway_checks(creds: CredentialSet, ctx: CheckContext) -> list[CredentialCheck]:
+    """Check the Scaleway key, when the resolved credentials carry one."""
+    access_key, secret_key = creds.scw_access_key, creds.scw_secret_key
+    if not access_key or not secret_key:
+        return []
+    return [check_scaleway_key(access_key, secret_key, ctx)]
+
+
+def _cloudflare_check(
+    creds: CredentialSet, site: cabc.Mapping[str, typ.Any], ctx: CheckContext
+) -> CredentialCheck:
+    """Check the Cloudflare token the tfvars will carry: ``[site]``'s first."""
+    token = site.get("cloudflare_api_token") or creds.cloudflare_api_token
+    if not token:
+        return CredentialCheck(
+            CLOUDFLARE_LABEL, CheckOutcome.UNVERIFIED, "not configured"
+        )
+    zone_id = site.get("cloudflare_zone_id")
+    return check_cloudflare_token(str(token), str(zone_id) if zone_id else None, ctx)
 
 
 def check_credentials(
     creds: CredentialSet,
     site: cabc.Mapping[str, typ.Any],
-    *,
-    http_get: HttpGet = urllib_get,
-    now: dt.datetime | None = None,
-    warn_within: dt.timedelta = DEFAULT_WARN_WITHIN,
+    ctx: CheckContext | None = None,
 ) -> list[CredentialCheck]:
     """Check every deploy credential that has an issuer able to report on it.
 
@@ -456,47 +477,17 @@ def check_credentials(
         Resolved credentials, after fallbacks.
     site : Mapping[str, Any]
         The ``[site]`` table of ``config.toml``.
-    http_get : HttpGet, optional
-        HTTP client; defaults to :func:`urllib_get`.
-    now : datetime.datetime or None, optional
-        Timezone-aware current time; defaults to the system clock.
-    warn_within : datetime.timedelta, optional
-        Window in which an approaching expiry is reported.
+    ctx : CheckContext or None, optional
+        HTTP client, clock, and warning window; defaults to a live context.
 
     Returns
     -------
     list[CredentialCheck]
         One check per credential, in a stable order.
     """
-    moment = now or dt.datetime.now(dt.UTC)
-    checks: list[CredentialCheck] = []
-    provider = str(site.get("cloud_provider") or "aws").strip().lower()
-    if provider == "scaleway" and creds.scw_access_key and creds.scw_secret_key:
-        checks.append(
-            check_scaleway_key(
-                creds.scw_access_key,
-                creds.scw_secret_key,
-                http_get=http_get,
-                now=moment,
-                warn_within=warn_within,
-            )
-        )
-    token = site.get("cloudflare_api_token") or creds.cloudflare_api_token
-    if token:
-        zone_id = site.get("cloudflare_zone_id")
-        checks.append(
-            check_cloudflare_token(
-                str(token),
-                str(zone_id) if zone_id else None,
-                http_get=http_get,
-                now=moment,
-                warn_within=warn_within,
-            )
-        )
-    else:
-        checks.append(
-            CredentialCheck(CLOUDFLARE_LABEL, CheckOutcome.UNVERIFIED, "not configured")
-        )
+    context = ctx or CheckContext()
+    checks = _scaleway_checks(creds, context) if _deploys_to_scaleway(site) else []
+    checks.append(_cloudflare_check(creds, site, context))
     return checks
 
 
@@ -506,6 +497,7 @@ __all__ = [
     "DEFAULT_WARN_WITHIN",
     "SCALEWAY_API",
     "SCALEWAY_LABEL",
+    "CheckContext",
     "CheckOutcome",
     "CredentialCheck",
     "HttpGet",

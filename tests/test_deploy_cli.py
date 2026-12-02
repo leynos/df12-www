@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from df12_pages import cli, deploy
+from df12_pages import cli, deploy, deploy_commands
 
 _EXPECTED_FILE_MODE = 0o600
 _TOFU_FAILURE_STATUS = 42
@@ -260,7 +260,7 @@ def test_init_stack_runs_init(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
 
     monkeypatch.setattr(deploy, "run_tofu", fake_run)
 
-    deploy.init_stack(config_path=config_path, save_credentials_flag=False)
+    deploy.init_stack(deploy.CredentialSource(config_path=config_path, save=False))
 
     init_call = next(call for call in calls if call and call[0] == "init")
     backend_path = Path(init_call[init_call.index("-backend-config") + 1])
@@ -296,7 +296,7 @@ def test_init_stack_reconfigures_stale_local_backend(
 
     monkeypatch.setattr(deploy, "run_tofu", fake_run)
 
-    deploy.init_stack(config_path=config_path, save_credentials_flag=False)
+    deploy.init_stack(deploy.CredentialSource(config_path=config_path, save=False))
 
     init_call = next(call for call in calls if call and call[0] == "init")
     assert "-reconfigure" in init_call, (
@@ -409,9 +409,8 @@ def test_plan_stack_runs_plan(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
 
     plan_file = tmp_path / "plan.out"
     deploy.plan_stack(
-        config_path=config_path,
+        deploy.CredentialSource(config_path=config_path, save=False),
         plan_file=plan_file,
-        save_credentials_flag=False,
     )
 
     init_call = next(call for call in calls if call and call[0] == "init")
@@ -453,9 +452,8 @@ def test_apply_stack_uses_plan_file(
 
     plan_file = tmp_path / "plan.out"
     deploy.apply_stack(
-        config_path=config_path,
+        deploy.CredentialSource(config_path=config_path, save=False),
         plan_file=plan_file,
-        save_credentials_flag=False,
     )
 
     init_call = next(call for call in calls if call and call[0] == "init")
@@ -472,25 +470,24 @@ def test_apply_stack_uses_plan_file(
     assert not tfvars_path.exists(), "temporary tfvars file must be cleaned up"
 
 
+def _unsaved(config_path: Path) -> deploy.CredentialSource:
+    """Return a credential source that never writes back to *config_path*."""
+    return deploy.CredentialSource(config_path=config_path, save=False)
+
+
 @pytest.mark.parametrize(
     "run_stack",
     [
         pytest.param(
-            lambda path: deploy.init_stack(
-                config_path=path, save_credentials_flag=False
-            ),
+            lambda path: deploy.init_stack(_unsaved(path)),
             id="init",
         ),
         pytest.param(
-            lambda path: deploy.plan_stack(
-                config_path=path, plan_file=path.parent / "p"
-            ),
+            lambda path: deploy.plan_stack(_unsaved(path), plan_file=path.parent / "p"),
             id="plan",
         ),
         pytest.param(
-            lambda path: deploy.apply_stack(
-                config_path=path, save_credentials_flag=False
-            ),
+            lambda path: deploy.apply_stack(_unsaved(path)),
             id="apply",
         ),
     ],
@@ -531,7 +528,7 @@ def test_stacks_skip_preflight_on_request(
     monkeypatch.setattr(deploy, "run_tofu", lambda args, env: None)
 
     deploy.apply_stack(
-        config_path=config_path, save_credentials_flag=False, preflight=False
+        deploy.CredentialSource(config_path=config_path, save=False, preflight=False)
     )
 
     assert preflight_calls == [], "--no-preflight must skip the check"
@@ -635,13 +632,13 @@ def test_pages_apply_failure_via_entry_point(
 ) -> None:
     """Test that the console entry point maps a failed apply to clean stderr."""
 
-    def boom(**kwargs: object) -> None:
+    def boom(*args: object, **kwargs: object) -> None:
         """Raise a CalledProcessError for a failed tofu apply."""
         raise subprocess.CalledProcessError(
             _TOFU_FAILURE_STATUS, ["/usr/sbin/tofu", "apply"]
         )
 
-    monkeypatch.setattr(cli, "apply_stack", boom)
+    monkeypatch.setattr(deploy_commands, "apply_stack", boom)
     monkeypatch.setattr(sys, "argv", ["pages", "apply"])
 
     with pytest.raises(SystemExit) as excinfo:

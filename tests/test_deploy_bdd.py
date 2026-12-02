@@ -95,7 +95,7 @@ def i_initialise_the_stack_with_the_config(
 
     config_path = context["config_path"]
     assert isinstance(config_path, Path)
-    deploy.init_stack(config_path=config_path, save_credentials_flag=False)
+    deploy.init_stack(deploy.CredentialSource(config_path=config_path, save=False))
 
     context["calls"] = calls
 

@@ -50,6 +50,7 @@ from .deploy import (
     apply_stack,
     init_stack,
     plan_stack,
+    preflight_stack,
     resolve_credentials,
 )
 from .releases import GitHubReleaseClient
@@ -215,6 +216,38 @@ def _release_label(release: ReleaseInfo | None) -> str:
     return release.tag_name
 
 
+@app.command(help="Check the stored deploy credentials with their issuers.")
+def preflight(
+    *,
+    config_path: typ.Annotated[
+        Path,
+        Parameter(
+            help="Where credentials are stored (TOML)",
+            env_var="DF12_CONFIG_FILE",
+        ),
+    ] = DEFAULT_CONFIG_PATH,
+) -> None:
+    """Report whether each deploy credential is live and when it expires.
+
+    Runs the same check that ``init``, ``plan``, and ``apply`` run first,
+    without touching OpenTofu or the backend bucket, and without writing
+    the config file.
+
+    Parameters
+    ----------
+    config_path : Path, optional
+        TOML file holding the credentials; defaults to
+        ``~/.config/df12-www/config.toml`` (overridable via
+        ``DF12_CONFIG_FILE``).
+
+    Raises
+    ------
+    CredentialError
+        If the credentials are missing, or an issuer rejects one.
+    """
+    preflight_stack(config_path=config_path)
+
+
 @app.command(help="Initialize OpenTofu backend and providers with managed creds.")
 def init(  # noqa: PLR0913  FIXME: bundle credentials into CredentialsInput dataclass
     *,
@@ -234,6 +267,7 @@ def init(  # noqa: PLR0913  FIXME: bundle credentials into CredentialsInput data
     region: str | None = None,
     s3_endpoint: str | None = None,
     save: bool = True,
+    preflight: bool = True,
 ) -> None:
     """Initialize OpenTofu backend and bootstrap the backend bucket.
 
@@ -261,12 +295,16 @@ def init(  # noqa: PLR0913  FIXME: bundle credentials into CredentialsInput data
         S3-compatible endpoint URL (highest priority).
     save : bool, optional
         Persist resolved credentials back to *config_path* when ``True``.
+    preflight : bool, optional
+        Check the credentials with their issuers before running OpenTofu
+        when ``True`` (default); ``--no-preflight`` skips the check.
 
     Raises
     ------
     CredentialError
         If neither CLI arguments nor the environment nor the stored config
-        can supply an AWS access key and secret key.
+        can supply an AWS access key and secret key, or the pre-flight
+        finds a credential that its issuer rejects.
     FileNotFoundError
         If the ``tofu`` or ``aws`` binary is not found on ``PATH``.
     subprocess.CalledProcessError
@@ -289,6 +327,7 @@ def init(  # noqa: PLR0913  FIXME: bundle credentials into CredentialsInput data
         credentials=creds,
         save_credentials_flag=save,
         ensure_bucket=True,
+        preflight=preflight,
     )
 
 
@@ -307,6 +346,7 @@ def plan(
     ] = DEFAULT_CONFIG_PATH,
     run_init: bool = True,
     destroy: bool = False,
+    preflight: bool = True,
 ) -> None:
     """Generate an OpenTofu plan using stored credentials.
 
@@ -323,11 +363,15 @@ def plan(
         Run ``tofu init`` before planning when ``True`` (default).
     destroy : bool, optional
         Pass ``-destroy`` to ``tofu plan`` to produce a destroy plan.
+    preflight : bool, optional
+        Check the credentials with their issuers before running OpenTofu
+        when ``True`` (default); ``--no-preflight`` skips the check.
 
     Raises
     ------
     CredentialError
-        If stored credentials are missing or incomplete.
+        If stored credentials are missing or incomplete, or the pre-flight
+        finds a credential that its issuer rejects.
     FileNotFoundError
         If the ``tofu`` or ``aws`` binary is not found on ``PATH``.
     subprocess.CalledProcessError
@@ -338,6 +382,7 @@ def plan(
         config_path=config_path,
         run_init=run_init,
         destroy=destroy,
+        preflight=preflight,
     )
 
 
@@ -355,6 +400,7 @@ def apply(
         ),
     ] = DEFAULT_CONFIG_PATH,
     run_init: bool = True,
+    preflight: bool = True,
 ) -> None:
     """Apply infrastructure changes using stored credentials.
 
@@ -369,11 +415,15 @@ def apply(
         ``DF12_CONFIG_FILE``).
     run_init : bool, optional
         Run ``tofu init`` before applying when ``True`` (default).
+    preflight : bool, optional
+        Check the credentials with their issuers before running OpenTofu
+        when ``True`` (default); ``--no-preflight`` skips the check.
 
     Raises
     ------
     CredentialError
-        If stored credentials are missing or incomplete.
+        If stored credentials are missing or incomplete, or the pre-flight
+        finds a credential that its issuer rejects.
     FileNotFoundError
         If the ``tofu`` or ``aws`` binary is not found on ``PATH``.
     subprocess.CalledProcessError
@@ -383,6 +433,7 @@ def apply(
         plan_file=plan_file,
         config_path=config_path,
         run_init=run_init,
+        preflight=preflight,
     )
 
 

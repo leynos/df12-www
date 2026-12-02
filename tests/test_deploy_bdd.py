@@ -14,6 +14,18 @@ from df12_pages import deploy
 scenarios("../features/deploy_config.feature")
 
 
+@pytest.fixture(autouse=True)
+def preflight_calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Stub the credential pre-flight so no test reaches a real issuer."""
+    calls: list[str] = []
+    monkeypatch.setattr(
+        deploy,
+        "preflight_credentials",
+        lambda *args, **kwargs: calls.append("preflight"),
+    )
+    return calls
+
+
 @pytest.fixture
 def context() -> dict[str, object]:
     """Provide a shared mutable context dictionary for BDD steps."""

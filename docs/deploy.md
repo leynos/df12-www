@@ -139,6 +139,31 @@ What it does:
   Scaleway endpoints (`encrypt = false`).
 - When `cloud_provider = scaleway`, the AWS state bucket module is skipped.
 
+### Credential pre-flight
+
+Before `init`, `plan`, or `apply` touches the backend, the CLI asks each
+credential's issuer whether it is still live and when it expires, and logs one
+line per credential. `pages preflight` runs the same check on its own, without
+OpenTofu and without writing `config.toml`:
+
+```bash
+pages preflight --config-path ~/.config/df12-www/config.toml
+```
+
+- The Scaleway key is checked when `cloud_provider = scaleway`. Scaleway
+  refuses an expired key outright, so expiry is always caught. Reading the
+  expiry date of a live key needs IAM read access, such as the `IAMReadOnly`
+  permission set; without it, the key is reported as unverified.
+- The Cloudflare token is the one the deploy will use: `[site]`'s
+  `cloudflare_api_token` when set, otherwise `[auth]`'s. A user token is
+  verified directly. An account-owned token is verified under the account that
+  owns `cloudflare_zone_id`.
+- An expired, disabled, or invalid credential stops the command with exit
+  status 1. A credential that expires within 30 days, or one whose expiry
+  cannot be read or whose issuer cannot be reached, only warns.
+- Pass `--no-preflight` to `init`, `plan`, or `apply` to skip the check, for
+  example when working offline.
+
 Configuration path can be overridden with `DF12_CONFIG_FILE` if you prefer an
 alternate location.
 
@@ -194,10 +219,12 @@ scaleway_zone = "fr-par-1"
 
 #### Cloudflare token scopes
 
-The token used for cache purge must include, at minimum, for the target zone:
+Restrict the token to the site's zone, and grant it:
 
-- Zone → Cache Purge (write)
-- Zone → Zone (read)
+- Zone → DNS → Edit, for the DNS records OpenTofu manages.
+- Zone → Cache Purge → Purge, for the purge after each upload.
+- Zone → Zone → Read, which the credential pre-flight also uses to find the
+  account of an account-owned token.
 
 If the token is missing these scopes or belongs to a different account/zone,
 Cloudflare returns HTTP 403. The deploy step will now continue even if purge

@@ -18,6 +18,18 @@ _TOFU_FAILURE_STATUS = 42
 _AWS_FAILURE_STATUS = 255
 
 
+@pytest.fixture(autouse=True)
+def preflight_calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Stub the credential pre-flight so no test reaches a real issuer."""
+    calls: list[str] = []
+    monkeypatch.setattr(
+        deploy,
+        "preflight_credentials",
+        lambda *args, **kwargs: calls.append("preflight"),
+    )
+    return calls
+
+
 def _write_config(tmp_path: Path) -> Path:
     """Write a full deploy config TOML file under *tmp_path* and return its path."""
     path = tmp_path / "config.toml"
@@ -458,6 +470,71 @@ def test_apply_stack_uses_plan_file(
     assert apply_call[1] == str(plan_file), "apply must consume the supplied plan file"
     assert not backend_path.exists(), "temporary backend file must be cleaned up"
     assert not tfvars_path.exists(), "temporary tfvars file must be cleaned up"
+
+
+@pytest.mark.parametrize(
+    "run_stack",
+    [
+        pytest.param(
+            lambda path: deploy.init_stack(
+                config_path=path, save_credentials_flag=False
+            ),
+            id="init",
+        ),
+        pytest.param(
+            lambda path: deploy.plan_stack(
+                config_path=path, plan_file=path.parent / "p"
+            ),
+            id="plan",
+        ),
+        pytest.param(
+            lambda path: deploy.apply_stack(
+                config_path=path, save_credentials_flag=False
+            ),
+            id="apply",
+        ),
+    ],
+)
+def test_stacks_run_preflight_first(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    run_stack: typ.Callable[[Path], None],
+) -> None:
+    """Test that each stack checks credentials before touching the backend."""
+    config_path = _write_config(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    calls: list[str] = []
+    monkeypatch.setattr(
+        deploy, "preflight_credentials", lambda *a, **k: calls.append("preflight")
+    )
+    monkeypatch.setattr(
+        deploy, "ensure_backend_bucket", lambda *a, **k: calls.append("ensure")
+    )
+    monkeypatch.setattr(deploy, "run_tofu", lambda args, env: calls.append(args[0]))
+
+    run_stack(config_path)
+
+    assert calls[:2] == ["preflight", "ensure"], (
+        "credentials must be checked before the backend bucket is touched"
+    )
+
+
+def test_stacks_skip_preflight_on_request(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    preflight_calls: list[str],
+) -> None:
+    """Test that preflight=False skips the credential check."""
+    config_path = _write_config(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(deploy, "ensure_backend_bucket", lambda *a, **k: None)
+    monkeypatch.setattr(deploy, "run_tofu", lambda args, env: None)
+
+    deploy.apply_stack(
+        config_path=config_path, save_credentials_flag=False, preflight=False
+    )
+
+    assert preflight_calls == [], "--no-preflight must skip the check"
 
 
 def test_main_reports_subprocess_failure(

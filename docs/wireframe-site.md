@@ -29,35 +29,58 @@ its own variable because it moves on its own schedule, and it still pins 0.3.0.
 The API reference is docs.rs (`docs_url`) rather than a transcription, because
 rustdoc is generated from the release and cannot drift from it.
 
-### Before the release is published
+### Release status
 
-The site was updated ahead of publication. On 2 December 2026 neither the
-`v0.4.0-alpha1` tag nor the crates were published. The release candidate is
-wireframe PR #873 (`v0-4-0-alpha1-docs-audit`), verified at `9408f167`.
+wireframe 0.4.0-alpha1 was published on 2 December 2026: the `v0.4.0-alpha1`
+tag, its GitHub pre-release, and the `wireframe` and `wireframe_testing` crates
+at that version. The site was written ahead of it, against the release
+candidate, wireframe PR #873, verified at `9408f167`. The PR's final head was
+`d6e72aee`, and the tag is `20c5d491`. Between `9408f167` and the tag no
+library source changed, only documents, tests, CI, and the toolchain pin. The
+users' guide gained two rules that the site already followed: a custom codec
+enforces its frame limit in its encoder as well as its decoder, and a client
+drains a response stream through its terminator, or reconnects, before reusing
+the connection.
 
-- All 33 sample tests passed against `9408f167` with Rust 1.100.1, using a
-  `[patch.crates-io]` entry in a scratch copy. The committed lockfile was
-  unchanged. The dependency panel shows the published version pin.
-- The lockfile's `wireframe` entry has no registry source while the release is
-  prospective. `make wireframe-samples` requires the published crate.
-- `source_base` and `docs_url` point at the release, so those links 404 until
-  it exists. **Do not deploy this site before the tag and crates are
-  published.** Merging is safe: nothing deploys on a merge to `main`.
-- `wireframe_published: false` makes pages call the date a target.
+At publication the sample crate was relocked against crates.io, and all 33
+sample tests passed against the published crate with Rust 1.100.1.
+
+### Moving to a new release
+
+The site may be written ahead of a release, as it was for 0.4.0-alpha1. Until
+the tag and crates exist, set `wireframe_published: false` so that pages call
+the date a target, and do not deploy: `source_base` and `docs_url` point at the
+release, and `make wireframe-samples` needs the published crate. Verify the
+samples meanwhile in a scratch copy whose `[patch.crates-io]` points
+`wireframe` at the candidate. Merging is safe, because nothing deploys on a
+merge to `main`.
 
 At publication, in this order:
 
 1. Confirm the published crates: `wireframe` and `wireframe_testing`, both at
-   the same version, since the testing page names the latter. If PR #873
-   changed after `9408f167` before it merged, re-read the claims it touched.
-2. Run `cargo update -p wireframe` in `templates/wireframe/samples/`, then
-   `make wireframe-samples`.
+   the same version, since the testing page names the latter. Diff the
+   candidate the site was verified against with the tag, and re-read every
+   claim the diff touches.
+2. Relock the sample crate against crates.io and run the samples:
+
+   ```bash
+   cargo fetch --manifest-path templates/wireframe/samples/Cargo.toml
+   make wireframe-samples
+   ```
+
+   `cargo update -p wireframe` cannot do this while the lockfile's entry has no
+   registry source, because the package ID does not match. `cargo fetch`
+   re-resolves only the mismatched entry and adds its `source` and `checksum`,
+   keeping every other pin.
 3. Set `wireframe_published: true`, the true release date, and
-   `samples_verified_against: "wireframe 0.4.0-alpha1"`, and update
+   `samples_verified_against: "wireframe <version>"`, and update
    `rust_verified` and `samples_verified_on`. A test holds the flag to the
    lockfile, so doing only one fails the build tests.
 4. Check that every link under `source_base` and `docs_url` resolves.
-5. Update `latest_release` for wireframe with `df12_pages/bump.py`.
+5. Run `pages bump` to update `latest_release` for wireframe. It asks GitHub
+   for the latest release, which skips pre-releases, so an alpha leaves the
+   main site's Wireframe documentation at the last stable release; 0.4.0-alpha1
+   left it at v0.3.0.
 
 ### What the release taught
 
@@ -266,19 +289,17 @@ Run the samples with:
 make wireframe-samples
 ```
 
-It needs a Rust toolchain and the network, so it is not a commit gate, and it
-fails until the release is published; see
-[Before the release is published](#before-the-release-is-published). On
+It needs a Rust toolchain and the network, so it is not a commit gate. On
 7 November 2026 all 13 test binaries passed with Rust 1.99.1 against the
 library's source at the candidate `cd634074`, with tokio-util 0.7.20. On
-2 December 2026, 33 tests in 13 binaries passed with Rust 1.100.1 in a scratch
-copy whose `[patch.crates-io]` points `wireframe` at `9408f167`. Cargo ran with
-`--locked --offline`. Two samples were rewritten for the release
-(`production.rs`'s shutdown and preamble tests, and `streaming_client.rs`'s
-server, now a `route_response` handler), and `streaming.rs` gained a server
-push. When the release moves, bump the crate and `template_vars` together,
-rerun the samples, re-read each "In 0.4.0-alpha1" callout against the new
-release, and update the verification date.
+2 December 2026, 33 tests in 13 binaries passed with Rust 1.100.1, first in a
+scratch copy whose `[patch.crates-io]` pointed `wireframe` at the candidate
+`9408f167`, with `--locked --offline`, and then against the published crate.
+Two samples were rewritten for the release (`production.rs`'s shutdown and
+preamble tests, and `streaming_client.rs`'s server, now a `route_response`
+handler), and `streaming.rs` gained a server push. When the release moves, bump
+the crate and `template_vars` together, rerun the samples, re-read each "In
+0.4.0-alpha1" callout against the new release, and update the verification date.
 
 Some samples are not rendered at all, and exist to hold a page's claim to code
 that ran: a rejected preamble closes, a client that never sends its preamble is

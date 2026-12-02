@@ -1915,12 +1915,13 @@ sites:
       # verification date and toolchain.
       wireframe_version: "0.4.0-alpha1"
       wireframe_tag: "v0.4.0-alpha1"
-      # False until the tag and crates exist: pages then call the date below a
-      # target. docs/wireframe-site.md lists what to change at publication.
-      wireframe_published: false
+      # True once the tag and crates exist, which they have since
+      # 2 December 2026; false makes pages call the date below a target. A
+      # test holds it to the sample crate's lockfile.
+      wireframe_published: true
       wireframe_released: "2 December 2026"
       # What `samples_verified_on` ran against, as a phrase in running text.
-      samples_verified_against: "wireframe 0.4.0-alpha1 built from source at commit 9408f167"
+      samples_verified_against: "wireframe 0.4.0-alpha1"
       # The crate's declared minimum, enforced upstream by a weekly build.
       rust_minimum: "1.95"
       rust_verified: "1.100.1"

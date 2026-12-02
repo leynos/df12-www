@@ -869,6 +869,8 @@ dependencies = [
 [[package]]
 name = "wireframe"
 version = "0.4.0-alpha1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "07203dd0ef6ae8993c9bc78d8edd16c2a2314c8c99d74ec0941b61bb53f6b7e8"
 dependencies = [
  "async-trait",
  "bb8",

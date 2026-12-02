@@ -1920,11 +1920,11 @@ sites:
       wireframe_published: false
       wireframe_released: "2 December 2026"
       # What `samples_verified_on` ran against, as a phrase in running text.
-      samples_verified_against: "wireframe 0.4.0-alpha1 built from source at commit 8f8d7851"
+      samples_verified_against: "wireframe 0.4.0-alpha1 built from source at commit 9408f167"
       # The crate's declared minimum, enforced upstream by a weekly build.
       rust_minimum: "1.95"
       rust_verified: "1.100.1"
-      samples_verified_on: "2026-12-01"
+      samples_verified_on: "2026-12-02"
       # mxd moves on its own schedule, so its claims do not follow the release.
       mxd_wireframe_version: "0.3.0"
       repository_url: "https://github.com/leynos/wireframe"

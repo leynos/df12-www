@@ -12,7 +12,6 @@ use wireframe::{
     fragment::{
         FragmentHeader, FragmentIndex, FragmentationConfig, Fragmenter, MessageId, Reassembler,
     },
-    serializer::{BincodeSerializer, Serializer},
     testkit::drive_with_fragments,
 };
 
@@ -100,17 +99,16 @@ async fn handlers_receive_the_whole_message() {
         .expect("a route");
     // ANCHOR_END: enable
 
-    let request = Envelope::new(1, Some(1), vec![0xAB; 2000]);
-    let wire = BincodeSerializer.serialize(&request).expect("encode");
+    let body = vec![0xAB; 2000];
     let fragmenter = Fragmenter::new(NonZeroUsize::new(256).expect("non-zero"));
 
     let codec = LengthDelimitedFrameCodec::new(1024);
-    let replies = drive_with_fragments(app, &codec, &fragmenter, wire.clone())
+    let replies = drive_with_fragments(app, &codec, &fragmenter, body.clone())
         .await
         .expect("the app answers");
     assert!(
-        received.lock().expect("read request").as_slice() == wire,
-        "the handler receives the exact reassembled message"
+        received.lock().expect("read request").as_slice() == body,
+        "the handler receives the exact reassembled body"
     );
     assert!(!replies.is_empty());
 }

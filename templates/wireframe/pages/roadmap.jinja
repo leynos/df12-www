@@ -28,7 +28,7 @@
         <li>A client with correlated calls, streamed replies, streaming sends, hooks, tracing, and pools.</li>
         <li>The <code>testkit</code> feature and the <code>wireframe_testing</code> crate.</li>
       </ul>
-      <p>A connection dispatches one request at a time: a streamed reply runs to completion before the next request is dispatched, though pushes can slip between its frames.</p>
+      <p>A connection dispatches one request at a time. A live request body or a streamed reply occupies the dispatch slot, and pushes can slip between reply frames.</p>
     </section>
     <section class="wf-horizon wf-horizon--next" aria-labelledby="changed">
       <p class="wf-label">Since 0.3.0</p>
@@ -42,7 +42,7 @@
         <li><strong>Every hook runs.</strong> <code>before_send</code> runs once on every outbound frame, including each fragment, and <code>on_command_end</code>, <code>handle_error</code>, and <code>on_eof</code> now fire too. Look for code that stood in for them.</li>
         <li><strong>Hook values.</strong> <code>ProtocolHooks</code> is an enum; a struct literal becomes <code>CustomProtocolHooks { .. }.into()</code>. <code>ConnectionContext</code> is <code>#[non_exhaustive]</code>, and the protocol error parameter defaults to <code>NoProtocolError</code> rather than <code>()</code>.</li>
         <li><strong>Extractors and <code>app_data</code> removed.</strong> <a href="{{ source_base }}/docs/adrs/adr-0017-remove-route-extractors-and-app-data.md">ADR 0017</a> removes APIs no dispatch path ever called; capture shared state in the handler&rsquo;s closure, as an <code>Arc</code>.</li>
-        <li><strong>Shutdown and teardown.</strong> <code>stop()</code> now closes a connection waiting for input; running handlers are still waited for, without a deadline. Teardown runs once after errors and handler panics, but not if the connection future is dropped or aborted.</li>
+        <li><strong>Shutdown and teardown.</strong> <code>stop()</code> closes idle connections. The listener closes when the last accept loop exits, and tracked tasks can still delay the drain. Teardown runs once after errors and handler panics, but not if the connection future is dropped or aborted.</li>
         <li><strong>Sessions and pushes.</strong> <code>SessionRegistry::insert</code> returns whether it published and refuses to replace a live entry, and <code>try_push</code> now obeys the rate limit.</li>
         <li><strong>Metrics.</strong> <code>wireframe_connections_active</code> counts a connection from accept until its task ends, and an oversized frame&rsquo;s codec error is now <code>framing</code>, not <code>io</code>.</li>
         <li><strong>Pool limits.</strong> At most <code>max_waiters</code> acquisitions may queue, closed pools say so, and interrupted work discards its socket.</li>
@@ -59,6 +59,7 @@
       <p>Every server connection now runs its own connection actor, so the parts 0.3.0 shipped as building blocks reach the wire. The upstream roadmap&rsquo;s phase 20, prepared applications and runtime ownership, is complete.</p>
       <ul>
         <li><strong>Streamed replies.</strong> <code>WireframeApp::route_response</code> takes a <code>ResponseHandler</code> that returns a <code>Response</code>: one frame, several, none, a stream, or a multi-packet channel, closed by the frame <code>stream_end_frame</code> returns.</li>
+        <li><strong>Streamed requests.</strong> Register a <a href="/wireframe/guides/streaming/#request"><code>streaming_route</code></a> to handle a request body in chunks.</li>
         <li><strong>Server pushes.</strong> <code>with_push_queues</code> gives each connection its own queues, <code>on_connection_setup</code> receives its <code>PushHandle</code>, and <code>with_session_registry</code> lets any task find it. A frame a policy drops is counted by <code>wireframe_push_drops_total</code>.</li>
         <li><strong>Every protocol hook runs.</strong> <code>before_send</code> on each outbound frame, <code>on_command_end</code> after each completed reply, <code>handle_error</code> on a streamed reply&rsquo;s protocol error, and <code>on_eof</code>, with the bytes that arrived, when a peer vanishes mid-frame.</li>
         <li><strong>Recovery policies.</strong> A <code>RecoveryPolicyHook</code> is consulted on decoder failures, and each failure is counted by <code>wireframe_codec_errors_total</code>. With no hook installed, a failure still closes the connection.</li>
@@ -69,9 +70,9 @@
       <h2 id="boundary">Before you build on it</h2>
       <p>Four things to plan around. <a href="{{ source_base }}/README.md#release-and-development-status">The README</a> lists them, and <a href="{{ source_base }}/docs/users-guide.md">the users&rsquo; guide</a> says how far each goes.</p>
       <ul>
-        <li><strong>Requests arrive whole.</strong> A handler receives one buffered message. The server creates no request body stream, so <code>body_channel</code> connects only two parties of your own.</li>
-        <li><strong>One request at a time.</strong> A streamed reply runs to completion before the connection dispatches the next request; pushes can slip between its frames.</li>
-        <li><strong>Idle peers stay connected.</strong> <code>read_timeout_ms</code> is a housekeeping interval, not an idle timeout, so bound quiet peers in the protocol. Shutdown ends idle connections but waits, without a deadline, for running handlers.</li>
+        <li><strong>Request streaming is opt-in.</strong> Ordinary routes receive buffered messages. Streaming routes bypass middleware.</li>
+        <li><strong>One request at a time.</strong> Other requests wait behind a live body or a streamed reply. Pushes can slip between reply frames.</li>
+        <li><strong>Idle peers stay connected.</strong> <code>read_timeout_ms</code> is a housekeeping interval, not an idle timeout, so bound quiet peers in the protocol. Shutdown closes idle connections. Tracked tasks can still delay the drain.</li>
         <li><strong>No built-in TLS.</strong> Terminate it in front of the server.</li>
       </ul>
     </section>

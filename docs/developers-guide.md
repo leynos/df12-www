@@ -1598,8 +1598,11 @@ what the build suite asserts in full.
   and the renderer's `approach` and `warp`. A bounded Hypothesis test feeds
   generated attribute values through the live runtime to check clamping and
   defaults.
-- `tests/test_wireframe_scripts.py` unit-tests the logo build, the plates'
-  `--check` mismatch report, and the poster renderer.
+- `tests/test_wireframe_logo_assets.py` unit-tests the logo build.
+- `tests/test_wireframe_plate_tools.py` covers plate import, drift checks, and
+  poster rendering.
+- `tests/test_wireframe_plate_inventory.py` holds the poster override inventory
+  to the scenes changed by the patches.
 - `tests/test_wireframe_checks.py` unit-tests `panel_is_run_of` and
   `unexpected_versions`, rendering the panel cases through the real highlight
   filter. Hypothesis varies source windows, literal changes and complete

@@ -31,19 +31,15 @@ rustdoc is generated from the release and cannot drift from it.
 
 ### Before the release is published
 
-The site was updated ahead of publication. On 1 December 2026 the crate was not
-on crates.io and the `v0.4.0-alpha1` tag did not exist. The release is cut from
-wireframe PR #873 (`v0-4-0-alpha1-docs-audit`), whose head was `8f8d7851`: main
-at `7351347` plus 66 commits. The site's copy was written first against an
-earlier candidate, `cd634074`, on a side branch the release does not contain;
-on 1 December it was audited against `8f8d7851` and that framing was removed.
-So:
+The site was updated ahead of publication. On 2 December 2026 neither the
+`v0.4.0-alpha1` tag nor the crates were published. The release candidate is
+wireframe PR #873 (`v0-4-0-alpha1-docs-audit`), verified at `9408f167`.
 
-- The samples ran against the library's source at `8f8d7851` through a
-  `[patch.crates-io]` entry in a scratch copy. No path dependency is committed,
-  because the `deps` anchor renders on two pages.
-- `samples/Cargo.lock` comes from that run, so its `wireframe` entry has no
-  registry source. `make wireframe-samples` fails until the crate is published.
+- All 33 sample tests passed against `9408f167` with Rust 1.100.1, using a
+  `[patch.crates-io]` entry in a scratch copy. The committed lockfile was
+  unchanged. The dependency panel shows the published version pin.
+- The lockfile's `wireframe` entry has no registry source while the release is
+  prospective. `make wireframe-samples` requires the published crate.
 - `source_base` and `docs_url` point at the release, so those links 404 until
   it exists. **Do not deploy this site before the tag and crates are
   published.** Merging is safe: nothing deploys on a merge to `main`.
@@ -53,7 +49,7 @@ At publication, in this order:
 
 1. Confirm the published crates: `wireframe` and `wireframe_testing`, both at
    the same version, since the testing page names the latter. If PR #873
-   changed after `8f8d7851` before it merged, re-read the claims it touched.
+   changed after `9408f167` before it merged, re-read the claims it touched.
 2. Run `cargo update -p wireframe` in `templates/wireframe/samples/`, then
    `make wireframe-samples`.
 3. Set `wireframe_published: true`, the true release date, and
@@ -80,19 +76,22 @@ The site follows these, and states each plainly where it matters:
 - **An error from the preamble success handler closes the connection.**
 - **`middleware::from_fn` cannot be passed to `WireframeApp::wrap`.** `wrap`
   accepts only a `Transform` whose output is a `HandlerService`.
-- **Two kinds of handler.** A `route` handler returns nothing; the default
+- **Handler replies.** A `route` handler returns nothing; the default
   `HandlerService` echoes the request payload, and middleware writes replies
   through `ServiceResponse::frame_mut()`. A `route_response` handler returns a
   `Response`, which may stream, and middleware around it sees an empty frame.
 - **Every connection runs an actor.** Streamed and multi-packet replies, pushes
   through `with_push_queues`, and the session registry all reach the wire, and
   all six `WireframeProtocol` hooks run. A connection dispatches one request at
-  a time. Request bodies still never reach a handler.
+  a time. Opt-in `streaming_route` handlers receive request body chunks and
+  bypass middleware.
 - **A custom `Packet` changes what handlers see, not the wire.** The sample
   sends and receives `Envelope` and shows the handler a `Stroke`.
 - **The read timeout is a housekeeping tick.** An idle connection stays open
   while the server runs. `stop()` closes connections waiting for input, but
-  shutdown waits for running handlers with no deadline.
+  shutdown can interrupt a pending request body or reply. The listener is
+  released once all accept loops have exited. Tracked tasks may still delay the
+  drain.
 - **Pushes reserve room, then a rate permit.** `try_push` shares the limiter and
   refuses with `RateLimited`; a drop without a dead-letter queue is counted in
   `wireframe_push_drops_total`.
@@ -272,14 +271,14 @@ fails until the release is published; see
 [Before the release is published](#before-the-release-is-published). On
 7 November 2026 all 13 test binaries passed with Rust 1.99.1 against the
 library's source at the candidate `cd634074`, with tokio-util 0.7.20. On
-1 December 2026, retargeted at the release, 30 tests in 13 binaries passed with
-Rust 1.100.1, in a scratch copy whose `[patch.crates-io]` points `wireframe` at
-the release's source at `8f8d7851`; the lockfile was unchanged. Two samples
-were rewritten for the release (`production.rs`'s shutdown and preamble tests,
-and `streaming_client.rs`'s server, now a `route_response` handler), and
-`streaming.rs` gained a server push. When the release moves, bump the crate and
-`template_vars` together, rerun the samples, re-read each "In 0.4.0-alpha1"
-callout against the new release, and update the verification date.
+2 December 2026, 33 tests in 13 binaries passed with Rust 1.100.1 in a scratch
+copy whose `[patch.crates-io]` points `wireframe` at `9408f167`. Cargo ran with
+`--locked --offline`. Two samples were rewritten for the release
+(`production.rs`'s shutdown and preamble tests, and `streaming_client.rs`'s
+server, now a `route_response` handler), and `streaming.rs` gained a server
+push. When the release moves, bump the crate and `template_vars` together,
+rerun the samples, re-read each "In 0.4.0-alpha1" callout against the new
+release, and update the verification date.
 
 Some samples are not rendered at all, and exist to hold a page's claim to code
 that ran: a rejected preamble closes, a client that never sends its preamble is
@@ -475,8 +474,8 @@ The copy distinguishes three targets, and each claim names its own:
 | Target                       | Evidence                                                                                        | Used for                                             |
 | ---------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | 0.3.0, released              | crates.io                                                                                       | mxd's dependency; the migration starting point       |
-| 0.4.0-alpha1                 | Library source at `8f8d7851` (wireframe PR #873); the samples ran against it on 1 December 2026 | Every guide, working example, and roadmap entry      |
-| Proposals, RFCs 0003 to 0009 | `docs/rfcs/rfc-000N-*.md` at `8f8d7851`, each "Status: proposed"; roadmap phase 21 unticked     | Proposal labels, links, and concept-artwork captions |
+| 0.4.0-alpha1                 | Library source at `9408f167` (wireframe PR #873). The samples ran against it on 2 December 2026 | Every guide, working example, and roadmap entry      |
+| Proposals, RFCs 0003 to 0009 | `docs/rfcs/rfc-000N-*.md` at `9408f167`, each "Status: proposed". Roadmap phase 21 is unticked  | Proposal labels, links, and concept-artwork captions |
 
 Until 1 December 2026 the copy described a candidate, `cd634074`, with asides
 for what main at `7351347` had changed since. The release contains `7351347`
@@ -484,6 +483,10 @@ but not `cd634074`, so on 1 December every page was audited against `8f8d7851`,
 the asides were folded into the text or removed, and the `main_revision`,
 `main_source_base`, and `main_checked_on` variables were retired. Plate 32 was
 redrawn, because the release reserves queue room before it draws a rate permit.
+On 2 December, the affected pages were rechecked against `9408f167`, which
+wires streaming request bodies into server dispatch, counts retained metadata
+in message limits, releases the listener when accept loops exit, and adds a
+loopback-server test harness.
 
 ## Checks
 
@@ -507,9 +510,12 @@ axe over every page at 390 and 1440 pixels, checks that nothing but a code or
 table region scrolls sideways at 320, and runs the real runtime in both motion
 modes. `tests/test_wireframe_plate_runtime.py` drives the vendored runtime's
 `tempo`, `approach`, and `warp`, including attribute updates on every frame and
-when settled time starts. `tests/test_wireframe_scripts.py` covers the logo
-build (crops, feathered edges, and the icons' ground), the plates' `--check`
-mismatch report, and the poster renderer against a fake `agent-browser`,
-including that `PATCHED` names exactly the plates the patches redraw or add.
-The pure panel and version checks live in `tests/support/wireframe_checks.py`,
-tested by `tests/test_wireframe_checks.py`.
+when settled time starts. It checks that resizing preserves playback time and
+redraws a paused scene. `tests/test_wireframe_logo_assets.py` covers the logo
+crops, feathered edges, and the icons' ground.
+`tests/test_wireframe_plate_tools.py` covers plate import, drift checks, and
+poster rendering against a fake `agent-browser`.
+`tests/test_wireframe_plate_inventory.py` checks that `PATCHED` names the
+plates that the patches redraw or add. The pure panel and version checks live in
+`tests/support/wireframe_checks.py`, tested by
+`tests/test_wireframe_checks.py`.

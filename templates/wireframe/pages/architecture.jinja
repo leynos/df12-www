@@ -22,14 +22,14 @@
   <li><strong>Decode frames.</strong> The codec cuts frames from the stream.</li>
   <li><strong>Deserialize.</strong> The serializer decodes an envelope, which must fill the frame exactly. A metadata-aware serializer can read routing fields first, but the framework still deserializes fully unless <code>should_deserialize_after_parse</code> returns false.</li>
   <li><strong>Reassemble.</strong> With fragmentation on, fragments carried in envelopes are rejoined into whole messages.</li>
-  <li><strong>Assemble.</strong> With a message assembler installed, protocol-level multi-frame messages are joined.</li>
+  <li><strong>Assemble.</strong> With a message assembler installed, protocol-level multi-frame messages are joined for ordinary routes. A streaming route can start receiving chunks before assembly is complete.</li>
   <li><strong>Route.</strong> The message ID selects one route. No route: the message is logged and dropped.</li>
-  <li><strong>Middleware and handler.</strong> The route&rsquo;s middleware stack runs, outermost first, around the handler.</li>
+  <li><strong>Middleware and handler.</strong> The buffered route&rsquo;s middleware stack runs, outermost first, around the handler. <a href="/wireframe/guides/streaming/#request">Streaming routes</a> call their handlers directly.</li>
 </ol>
 </section>
 
 <section aria-labelledby="outbound"><h2 id="outbound">Outbound</h2>
-<p>A <code>route</code> reply goes back out through the middleware and is rebuilt as an envelope with the request&rsquo;s message ID and correlation ID. A <code>route_response</code> handler returns a <code>Response</code>, which may be one frame, several, a stream, or nothing; each frame takes the request&rsquo;s correlation ID. Either way, the connection&rsquo;s actor writes each frame: fragmented if it is too large and fragmentation is on, then serialized, wrapped by the codec, passed to <code>before_send</code>, and encoded. The order is fixed, so each fragment is its own frame. A stream&rsquo;s terminator skips fragmentation and serialization but still meets <code>before_send</code>, and so do pushes, which are written between replies and between the frames of a streamed one.</p>
+<p>A <code>route</code> reply goes back out through the middleware and is rebuilt as an envelope with the request&rsquo;s message ID and correlation ID. A <code>route_response</code> handler returns a <code>Response</code>, which may be one frame, several, a stream, or nothing; each frame takes the request&rsquo;s correlation ID. A <code>streaming_route</code> can return a payload to send under the request&rsquo;s IDs. The connection&rsquo;s actor writes each frame: fragmented if it is too large and fragmentation is on, then serialized, wrapped by the codec, passed to <code>before_send</code>, and encoded. The order is fixed, so each fragment is its own frame. A stream&rsquo;s terminator skips fragmentation and serialization but still meets <code>before_send</code>, and so do pushes, which are written between replies and between the frames of a streamed one.</p>
 </section>
 
 <section aria-labelledby="state"><h2 id="state">Where state lives</h2>
@@ -47,11 +47,10 @@
 <p>A frank list, because every one of these appears somewhere in the upstream design documents. <a href="{{ source_base }}/README.md#release-and-development-status">The README</a> lists what to know before building on this release:</p>
 <ul>
   <li>A <code>route</code> handler observes and does not reply; middleware answers for it. A <code>route_response</code> handler returns its reply.</li>
-  <li>Requests arrive whole. The server does not create a body channel, so request bodies never reach a handler.</li>
   <li><code>middleware::from_fn</code> cannot be passed to <code>WireframeApp::wrap</code>.</li>
-  <li>A connection serves one request at a time; a long streamed reply delays the next, though pushes slip between its frames.</li>
+  <li>A connection serves one request at a time. A live request body or a long streamed reply delays the next dispatch. Pushes can slip between reply frames.</li>
   <li><code>ConnectionContext</code> cannot hold your own data.</li>
-  <li>The read timeout does not close idle connections. Shutdown closes them, but waits for running handlers with no deadline.</li>
+  <li>Idle connections stay open while the server runs. Shutdown closes them. Running tasks can still delay the drain.</li>
   <li>There is no built-in TLS.</li>
 </ul>
 <p>The <a href="/wireframe/roadmap/">roadmap</a> says what is in progress.</p>

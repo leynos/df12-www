@@ -33,26 +33,26 @@ async fn serve() -> std::io::Result<(SocketAddr, oneshot::Receiver<Hello>)> {
         let echo: Handler<Envelope> = Arc::new(|_: &Envelope| Box::pin(async {}));
         WireframeApp::default().route(1, echo).expect("route 1")
     })
-        .with_preamble::<Hello>()
-        .preamble_timeout(Duration::from_secs(2))
-        .on_preamble_decode_success(move |hello: &Hello, stream| {
-            if let Some(tx) = seen_tx.lock().expect("lock").take() {
-                let _ = tx.send(hello.clone());
+    .with_preamble::<Hello>()
+    .preamble_timeout(Duration::from_secs(2))
+    .on_preamble_decode_success(move |hello: &Hello, stream| {
+        if let Some(tx) = seen_tx.lock().expect("lock").take() {
+            let _ = tx.send(hello.clone());
+        }
+        let accepted = hello.magic == MAGIC;
+        async move {
+            stream.write_all(&[u8::from(accepted)]).await?;
+            if accepted {
+                Ok(())
+            } else {
+                // An error here closes the connection, so write first.
+                Err(std::io::Error::other("unknown protocol"))
             }
-            let accepted = hello.magic == MAGIC;
-            async move {
-                stream.write_all(&[u8::from(accepted)]).await?;
-                if accepted {
-                    Ok(())
-                } else {
-                    // An error here closes the connection, so write first.
-                    Err(std::io::Error::other("unknown protocol"))
-                }
-            }
-            .boxed()
-        })
-        .bind("127.0.0.1:0".parse().expect("a socket address"))
-        .map_err(std::io::Error::other)?;
+        }
+        .boxed()
+    })
+    .bind("127.0.0.1:0".parse().expect("a socket address"))
+    .map_err(std::io::Error::other)?;
     // ANCHOR_END: server
     let addr = server.local_addr().expect("a bound address");
     tokio::spawn(server.run_with_shutdown(tokio::time::sleep(Duration::from_secs(5))));

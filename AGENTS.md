@@ -272,18 +272,19 @@ scenes from `leynos/wireframe-3js`, vendored at a pin with their posters by
 `make wireframe-plates` (see `scripts/import_wireframe_plates.py` and its local
 patches, which redraw the diagram plates to match wireframe and its RFCs). A
 patch that redraws a scene needs its poster re-rendered by
-`make wireframe-posters`. `plates.ts` plays them without a Play gate or other
-controls under ordinary motion, ties `data-wf-drive` plates to the scroll, and
-shows posters with a Play control under reduced motion. Every working example
-is cut, by mdBook `ANCHOR` markers, from the Cargo package under
-`templates/wireframe/samples/`, and `make wireframe-samples` compiles and runs
-it against the release named by `wireframe_version`. The site documents
-0.4.0-alpha1 ahead of its publication, so that target fails and the site must
-not be deployed until the tag and crates exist; `wireframe_published` records
-the state, and [wireframe sub-site](docs/wireframe-site.md) lists what to
-change at publication. The library's users' guide and migration guide are
-audited and tested, so check a claim against them and the source before
-changing it.
+`make wireframe-posters`. `plates.ts` starts Animate mode on a clear stage for
+the live paint-in. Each autoplaying plate has a pause overlay. The header's
+Static / Animate toggle controls plate playback and the journey rail. The
+browser's reduced-motion preference shows posters with per-plate Play controls
+until the visitor chooses a site mode. Every working example is cut, by mdBook
+`ANCHOR` markers, from the Cargo package under `templates/wireframe/samples/`,
+and `make wireframe-samples` compiles and runs it against the release named by
+`wireframe_version`. The site documents 0.4.0-alpha1 ahead of its publication,
+so that target fails and the site must not be deployed until the tag and crates
+exist; `wireframe_published` records the state, and
+[wireframe sub-site](docs/wireframe-site.md) lists what to change at
+publication. The library's users' guide and migration guide are audited and
+tested, so check a claim against them and the source before changing it.
 
 ### Prefer semantic classes over literal colours
 

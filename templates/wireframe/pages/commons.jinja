@@ -30,28 +30,28 @@
 
 {% call ui.scene('reservoir', '13', drive='approach', align='end', diagram='15', chapter='III · Memory budgets') %}
 <h2 id="reservoir-title">The reservoir and its gauges</h2>
-<p>A partial message is water held behind a dam. A peer can open message after message and never finish one, and every byte it sends waits in memory. <code>MemoryBudgets</code> caps three things per connection: the bytes buffered for one message, for the whole connection, and across messages in flight.</p>
-<p>Left unset, the caps derive from the frame limit: 16, 64, and 64&nbsp;KiB for the default 1,024-byte frame. A message over its cap is rejected and never reaches a handler.</p>
-<p class="wf-scene__status"><span class="wf-scene__status-label">Status</span> In {{ wireframe_version }}. A default application buffers nothing, so the caps have nothing to do until fragmentation or message assembly is on.</p>
+<p>A partial message is water held behind a dam. A peer can leave message after message unfinished, each holding bytes in memory. <code>MemoryBudgets</code> caps the size of one message, bytes held by the connection, and bytes in flight.</p>
+<p>Left unset, the caps derive from the frame limit: 16, 64, and 64&nbsp;KiB for the default 1,024-byte frame. The message cap counts metadata and body together. An oversized buffered message is rejected before dispatch. A streaming handler may already have read earlier chunks when a later chunk crosses the cap.</p>
+<p class="wf-scene__status"><span class="wf-scene__status-label">Status</span> In {{ wireframe_version }}. Fragmentation, message assembly, and streaming request bodies all use these budgets.</p>
 {% endcall %}
 
 {% call ui.scene('pressure', '12', drive='strain', diagram='17', chapter='IV · Pressure') %}
 <h2 id="pressure-title">Two marks on the gauge</h2>
 <p>A dam with only a burst limit is not engineering. At 80% of the smaller aggregate cap, the connection waits 5&nbsp;ms before each read. The sender feels it as a slower socket, which is the oldest back-pressure there is. Past the cap, the connection closes.</p>
-<p>Fragment and assembly bytes fill the same gauge, so a peer that fragments heavily can be paced, or closed, with message assembly off. A message that arrives in one frame never registers: nothing was held back.</p>
+<p>Fragment and assembly bytes fill the same gauge, alongside queued body chunks and completed messages waiting behind a streaming request. Fragments still count with message assembly off.</p>
 <p class="wf-scene__status"><span class="wf-scene__status-label">Status</span> In {{ wireframe_version }}.</p>
 {% endcall %}
 
 {% call ui.scene('passage', '16', drive='approach', align='end', chapter='V · Fragmentation') %}
 <h2 id="passage-title">Nothing wider than the passage</h2>
-<p>Every frame has a limit, 1,024 bytes by default. Fragmentation lets a larger message through by cutting it into fragments that fit, each its own frame, and rejoining them before routing, so a handler only ever sees whole messages.</p>
+<p>Every frame has a limit, 1,024 bytes by default. Fragmentation lets a larger message through by cutting it into fragments that fit, each its own frame, and rejoining them before protocol message assembly.</p>
 <p><code>enable_fragmentation()</code> derives the rest from the frame limit: messages up to sixteen frames&rsquo; worth, partial messages evicted after 30 seconds, and caps on how much a peer may leave unfinished. Exceed those caps and the connection closes.</p>
 <p class="wf-scene__status"><span class="wf-scene__status-label">Status</span> In {{ wireframe_version }}, off by default. Both ends must speak the format, and <code>WireframeClient</code> does not.</p>
 {% endcall %}
 
 {% call ui.scene('decks', '22', drive='approach', diagram='33', chapter='VI · Proposed: a duplex session') %}
 <h2 id="decks-title">Two decks, one writer</h2>
-<p>A routed connection in {{ wireframe_version }} finishes one request&rsquo;s reply, streamed or not, before it dispatches the next: one deck, with traffic taking turns. Some protocols cannot live like that. An agent may need to send its own requests while the host&rsquo;s prompt is still pending.</p>
+<p>A routed connection in {{ wireframe_version }} dispatches one request at a time. A live request body or reply keeps the next request waiting. Some protocols cannot live like that. An agent may need to send its own requests while the host&rsquo;s prompt is still pending.</p>
 <p>RFC&nbsp;0004 proposes a duplex session driver: one session that owns its reader, its only writer, bounded queues, and bounded child work, and keeps reading while a write or a handler waits. Admission reserves item, byte, and work capacity before it accepts anything. A graceful close stops new work and drains only what was already accepted, before a deadline.</p>
 <p class="wf-scene__status wf-scene__status--proposed"><span class="wf-scene__status-label">Proposed</span> RFC 0004. None of it has a runtime in {{ wireframe_version }}. <a href="{{ source_base }}/docs/rfcs/rfc-0004-duplex-session-driver.md">Review the proposal</a></p>
 {% endcall %}

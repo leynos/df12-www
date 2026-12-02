@@ -28,6 +28,9 @@
   ('wireframe_push_writes_abandoned_total', 'Counter', 'Pushed frames dropped before delivery, by reason'),
   ('wireframe_push_rate_limited_total', 'Counter', 'try_push calls refused by the rate limit'),
   ('wireframe_push_drops_total', 'Counter', 'Pushes lost to a drop policy, by policy and outcome'),
+  ('wireframe_streaming_body_outcomes_total', 'Counter', 'Streaming body events, by outcome'),
+  ('wireframe_streaming_body_bytes_queued', 'Gauge', 'Queued and reserved request body bytes'),
+  ('wireframe_streaming_bodies_parked', 'Gauge', 'Completed messages waiting behind a live request body'),
 ] %}
 <section aria-labelledby="bind"><h2 id="bind">Bind and size the workers</h2>
 <p><code>WireframeServer</code> is a typestate. <code>from_app</code> takes a built application and <code>new</code> takes a factory, and both return an unbound server; <code>bind</code> or <code>bind_existing_listener</code> returns a bound one, which can report <code>local_addr</code> and run. Configuration that belongs before binding, such as workers, backoff, readiness, and the preamble, is set on either.</p>
@@ -44,7 +47,7 @@
 
 <section aria-labelledby="shutdown"><h2 id="shutdown">Readiness and shutdown</h2>
 <p><code>ready_signal</code> takes a oneshot sender that fires once the workers are accepting, which is what a test or an orchestration probe should wait for. There are three ways to run and stop a server: <code>run</code> serves until Ctrl+C; <code>run_with_shutdown</code> serves until the future it is given completes, and dropping the future <code>run_with_shutdown</code> returns cancels the accept loops, so keep it alive for as long as the server should run; and <code>spawn</code> runs in the background and returns a cloneable <code>ServerShutdown</code>, whose <code>stop</code> requests shutdown and whose <code>drained</code> waits for it to finish. Dropping the last clone also requests shutdown.</p>
-{% call ui.callout('warning', 'Shutdown waits for handlers, not for idle peers') %}<p>Every connection sees the stop. One waiting for input closes at once, and an unfinished preamble is abandoned. A running handler is not interrupted, though, and there is no deadline for it, so one that never returns holds up <code>run</code>, <code>run_with_shutdown</code>, and <code>drained</code>. A streamed reply keeps going while its producer and the peer make progress; a producer that yields nothing for 30 seconds has its reply cancelled. Bound slow handlers, or bound the wait:</p>{% endcall %}
+{% call ui.callout('warning', 'The listener can close before the server drains') %}<p>Shutdown closes idle connections and abandons unfinished preambles. The listener closes when the last accept loop exits. A pending request body or reply may be abandoned, while tracked tasks can still delay <code>drained</code>. A streamed reply can continue while its producer and peer make progress. It is cancelled after 30 seconds without producer output, and a blocked write can be abandoned. Bound slow handlers or put a timeout around the wait.</p>{% endcall %}
 {{ code.code('tests/production.rs', 'drain', title='production.rs · a drain with a deadline') }}
 </section>
 
@@ -73,6 +76,7 @@
 <tr><td><code>{{ name }}</code></td><td>{{ kind }}</td><td>{{ records }}</td></tr>
 {%- endfor %}
 </tbody></table></div>
+<p>The streaming body metrics are process-wide. Read queued bytes alongside the <code>admission_timeout</code> outcome to diagnose body back-pressure. <a href="{{ source_base }}/docs/users-guide.md#streaming-body-metrics">The users&rsquo; guide lists the outcomes and associated log fields</a>.</p>
 <p>Client pools add their own <code>wireframe_pool_*</code> metrics; <code>wireframe_pool_connection_discards_total</code> is the one to watch for socket churn. <a href="{{ source_base }}/docs/users-guide.md#client-pool-metrics">The users&rsquo; guide</a> lists them.</p>
 <p>Logging goes through both <code>log</code> and <code>tracing</code>. Install a subscriber or logger, from the application&rsquo;s own dependencies, to see the warnings for unrouted messages, rejected frames, and preamble errors; wireframe installs nothing itself, so without one they are lost.</p>
 </section>

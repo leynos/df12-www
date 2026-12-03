@@ -7,6 +7,13 @@ rebuild the docs index and homepage, and update release metadata in
 persist the latest GitHub releases so the docs can reference the current
 version tag.
 
+``pages generate`` parses its flags and ``INPUT_*`` environment variables into
+a :class:`GenerateOptions` object and converts it to a
+:class:`~df12_pages.site_build.GenerateRequest`. The request is passed to
+:func:`df12_pages.site_build.build_sites`, which performs the site generation.
+This module keeps argument parsing, the free-threaded CPython check, and the
+reporting of expected failures.
+
 Examples
 --------
 Generate all pages for the default configuration:

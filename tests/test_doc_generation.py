@@ -1,7 +1,8 @@
 """End-to-end tests for df12 Pages HTML documentation generation.
 
 This module exercises the full documentation pipeline driven by
-``df12_pages.generator.PageContentGenerator``. The tests use a
+``df12_pages.generator.PageContentGenerator``, whose document writers and
+publishing are owned by ``df12_pages.site_build``. The tests use a
 representative markdown fixture together with a minimal ``PageConfig``
 to verify that the generated ``docs-*.html`` pages:
 

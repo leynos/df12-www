@@ -10,6 +10,7 @@ it has always taken.
 from __future__ import annotations
 
 import dataclasses as dc
+import subprocess
 import sys
 import typing as typ
 from pathlib import Path
@@ -182,6 +183,146 @@ def test_a_static_assets_path_that_is_not_a_folder_is_refused(
     )
 
 
+# -- page-scoped runs ---------------------------------------------------------
+
+_SUBSITE_WRITERS = (
+    "_write_subsite_docs_index",
+    "_write_subsite_homepage",
+    "_write_subsite_about",
+    "_write_subsite_shared_content",
+    "_write_subsite_content_pages",
+    "_copy_static_assets",
+)
+
+
+@dc.dataclass
+class _BuildRecord:
+    """What a run handed to the document writer and which full-run writers ran."""
+
+    bundles: list[str] = dc.field(default_factory=list)
+    writers: list[str] = dc.field(default_factory=list)
+
+
+@pytest.fixture
+def build_record(mocker: MockerFixture) -> _BuildRecord:
+    """Record the bundles and site-wide writers a build reaches, writing nothing."""
+    record = _BuildRecord()
+
+    def write_documents(
+        pages: list[SimpleNamespace], _workers: int, **_kwargs: object
+    ) -> list[Path]:
+        """Record each bundle's key and report no files written."""
+        record.bundles.extend(page.key for page in pages)
+        return []
+
+    mocker.patch.object(site_build, "_write_documents", side_effect=write_documents)
+    for name in ("_write_main_site_pages", *_SUBSITE_WRITERS):
+        mocker.patch.object(
+            site_build,
+            name,
+            side_effect=lambda *_args, name=name: record.writers.append(name),
+        )
+    return record
+
+
+def _pages(*keys: str) -> dict[str, SimpleNamespace]:
+    """Return stand-in page configs keyed, and identified, by *keys*."""
+    return {key: SimpleNamespace(key=key) for key in keys}
+
+
+def _main_site(*keys: str) -> SiteConfig:
+    """Return a main-site config whose pages are *keys*, and no sub-sites."""
+    pages = _pages(*keys)
+    return _site_config(pages=pages, sites={}, get_page=pages.__getitem__)
+
+
+def _one_subsite(*keys: str) -> SiteConfig:
+    """Return a config holding one sub-site, ``mxd``, whose pages are *keys*."""
+    subsite = SimpleNamespace(
+        key="mxd", pages=_pages(*keys), templates_dir=Path("templates/mxd")
+    )
+    return _site_config(sites={"mxd": subsite})
+
+
+@pytest.mark.parametrize(
+    ("page", "bundles", "writers"),
+    [
+        ("intro", ["intro"], []),
+        (None, ["intro", "guide"], ["_write_main_site_pages"]),
+    ],
+    ids=["named-page", "whole-site"],
+)
+def test_the_main_site_renders_only_what_the_request_names(
+    build_record: _BuildRecord,
+    page: str | None,
+    bundles: list[str],
+    writers: list[str],
+) -> None:
+    """Test that a named page renders that bundle alone, and skips the site pages."""
+    site_build.build_sites(
+        _main_site("intro", "guide"), GenerateRequest(page=page), None
+    )
+
+    assert build_record.bundles == bundles
+    assert build_record.writers == writers
+
+
+@pytest.mark.parametrize(
+    ("page", "bundles", "writers"),
+    [
+        ("guide", ["guide"], []),
+        (None, ["intro", "guide"], list(_SUBSITE_WRITERS)),
+    ],
+    ids=["named-page", "whole-subsite"],
+)
+def test_a_subsite_renders_only_what_the_request_names(
+    build_record: _BuildRecord,
+    page: str | None,
+    bundles: list[str],
+    writers: list[str],
+) -> None:
+    """Test that a named sub-site page renders that bundle and no site-wide page."""
+    site_build.build_sites(
+        _one_subsite("intro", "guide"), GenerateRequest(site="mxd", page=page), None
+    )
+
+    assert build_record.bundles == bundles
+    assert build_record.writers == writers
+
+
+def test_an_unknown_subsite_page_is_refused_before_anything_renders(
+    build_record: _BuildRecord,
+) -> None:
+    """Test that a page the sub-site lacks is an error naming the pages it has."""
+    with pytest.raises(ValueError, match="Unknown page") as excinfo:
+        site_build.build_sites(
+            _one_subsite("intro", "guide"),
+            GenerateRequest(site="mxd", page="nope"),
+            None,
+        )
+
+    assert str(excinfo.value) == (
+        "Unknown page 'nope' in site 'mxd'. Known: guide, intro"
+    )
+    assert build_record == _BuildRecord(), "nothing may render"
+
+
+def test_an_unknown_shared_content_reference_is_refused() -> None:
+    """Test that a sub-site opting into undefined shared content is an error."""
+    subsite = typ.cast(
+        "SubSiteConfig", SimpleNamespace(key="mxd", shared_content_refs=["imprint"])
+    )
+
+    with pytest.raises(ValueError, match="unknown shared content") as excinfo:
+        site_build._write_subsite_shared_content(
+            _site_config(shared_content={}), subsite
+        )
+
+    assert str(excinfo.value) == (
+        "Sub-site 'mxd' references unknown shared content 'imprint'."
+    )
+
+
 # -- the command line ---------------------------------------------------------
 
 
@@ -295,6 +436,17 @@ def test_pages_generate_reports_a_usage_error_in_one_line(
     err = capsys.readouterr().err
     assert err.startswith(error), err
     assert err.count("\n") == 1, "stderr must be exactly one line"
+
+
+@pytest.mark.parametrize(("returncode", "status"), [(3, 3), (0, 1)])
+def test_a_failed_command_keeps_its_status_but_never_reports_success(
+    capsys: pytest.CaptureFixture[str], returncode: int, status: int
+) -> None:
+    """Test that a reported subprocess failure exits non-zero, even from status 0."""
+    exc = subprocess.CalledProcessError(returncode, ["tofu", "plan"])
+
+    assert cli._report_failure(exc) == status
+    assert capsys.readouterr().err.startswith("error: tofu")
 
 
 # -- bump's report ------------------------------------------------------------

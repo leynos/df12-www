@@ -42,7 +42,7 @@ dev = [
     "pytest-mock",
     "ruff",
     "pytest-timeout",
-    "pytest-bdd",
+    "pytest-bdd>=9.0.1",
     "betamax",
     "parse_type",
     "msgspec",

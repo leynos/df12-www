@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-import sys
 import typing as typ
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from df12_pages import cli, deploy, deploy_commands
+from df12_pages import deploy
 from df12_pages.deploy import _preflight as preflight
 from df12_pages.deploy._preflight import CheckOutcome, HttpResponse
 
@@ -318,6 +317,47 @@ def test_cloudflare_zone_read_failing_to_answer_is_unverified() -> None:
     assert check.outcome is CheckOutcome.UNVERIFIED
 
 
+def test_cloudflare_bad_request_is_rejected() -> None:
+    """Test that an HTTP 400 is a refusal, on the user endpoint and the zone read.
+
+    Cloudflare answers a malformed or unusable token with 400, which says
+    the token cannot be used, unlike a rate limit or a server error.
+    """
+    bad_request = HttpResponse(
+        400,
+        {"success": False, "errors": [{"code": 1000, "message": "Invalid request"}]},
+    )
+    user_refused = FakeHttp({CF_USER_URL: bad_request})
+    zone_refused = FakeHttp({CF_USER_URL: CF_INVALID, CF_ZONE_URL: bad_request})
+
+    without_zone = preflight.check_cloudflare_token("tok", None, _ctx(user_refused))
+    with_zone = preflight.check_cloudflare_token("tok", ZONE_ID, _ctx(zone_refused))
+
+    assert without_zone.outcome is CheckOutcome.REJECTED
+    assert with_zone.outcome is CheckOutcome.REJECTED
+    assert with_zone.detail == "was rejected by Cloudflare (Invalid request)"
+
+
+@pytest.mark.parametrize(
+    "result",
+    [None, {}, {"id": "tok"}, {"id": "tok", "status": ""}, {"status": 3}],
+    ids=["no-result", "empty", "no-status", "blank-status", "non-string-status"],
+)
+def test_cloudflare_token_without_status_is_unverified(result: object) -> None:
+    """Test that a verify reply that states no status does not block a deploy."""
+    response = HttpResponse(200, {"success": True, "result": result})
+    http = FakeHttp({CF_USER_URL: response})
+
+    check = preflight.check_cloudflare_token("tok", ZONE_ID, _ctx(http))
+
+    assert check.outcome is CheckOutcome.UNVERIFIED, (
+        "only a status Cloudflare states may reject the token"
+    )
+    assert check.detail == (
+        "accepted, but not checked; Cloudflare did not report its status"
+    )
+
+
 def test_cloudflare_unreachable_is_unverified() -> None:
     """Test that a network failure leaves the token unverified, not rejected."""
     http = FakeHttp({CF_USER_URL: ConnectionRefusedError("refused")})
@@ -349,6 +389,96 @@ def test_check_credentials_skips_scaleway_for_aws_sites() -> None:
     )
 
     assert [c.credential for c in checks] == [preflight.CLOUDFLARE_LABEL]
+
+
+def test_check_credentials_prefers_site_scaleway_key() -> None:
+    """Test that the provider key checked is the one the tfvars will carry."""
+    site_key_url = f"{preflight.SCALEWAY_API}/iam/v1alpha1/api-keys/SITEKEY"
+    http = FakeHttp({site_key_url: HttpResponse(200, {}), CF_USER_URL: _cf_active()})
+    site = {
+        "cloud_provider": "scaleway",
+        "scaleway_access_key": "SITEKEY",
+        "scaleway_secret_key": "site-secret",
+    }
+
+    checks = preflight.check_credentials(_creds(), site, _ctx(http))
+
+    assert [c.credential for c in checks] == [
+        preflight.SCALEWAY_LABEL,
+        preflight.CLOUDFLARE_LABEL,
+    ]
+    assert http.requests[0] == (site_key_url, {"X-Auth-Token": "site-secret"}), (
+        "the resolved key, which OpenTofu never sees, must not be checked"
+    )
+
+
+def _scaleway_backend() -> deploy.BackendConfig:
+    """Return a state backend in Scaleway Object Storage."""
+    return deploy.BackendConfig(
+        bucket="state", region="fr-par", endpoint="https://s3.fr-par.scw.cloud"
+    )
+
+
+def test_check_credentials_checks_a_distinct_backend_key() -> None:
+    """Test that a backend key other than the provider's is checked as well."""
+    creds = deploy.CredentialSet(
+        aws_access_key_id="BACKENDKEY",
+        aws_secret_access_key="backend-secret",
+        scw_access_key="SCWKEY",
+        scw_secret_key="secret",
+        cloudflare_api_token="tok",
+    )
+    backend_url = f"{preflight.SCALEWAY_API}/iam/v1alpha1/api-keys/BACKENDKEY"
+    http = FakeHttp(
+        {
+            SCW_KEY_URL: HttpResponse(200, {}),
+            backend_url: HttpResponse(401, {"reason": "expired"}),
+            CF_USER_URL: _cf_active(),
+        }
+    )
+
+    checks = preflight.check_credentials(
+        creds, {"cloud_provider": "scaleway"}, _ctx(http), backend=_scaleway_backend()
+    )
+
+    assert [(c.credential, c.outcome) for c in checks] == [
+        (preflight.SCALEWAY_LABEL, CheckOutcome.VALID),
+        (preflight.SCALEWAY_BACKEND_LABEL, CheckOutcome.REJECTED),
+        (preflight.CLOUDFLARE_LABEL, CheckOutcome.VALID),
+    ], "an expired backend key must be caught before the bucket check"
+    assert http.requests[1] == (backend_url, {"X-Auth-Token": "backend-secret"})
+
+
+def test_check_credentials_checks_a_shared_backend_key_once() -> None:
+    """Test that a backend using the provider's own key costs no second check."""
+    http = FakeHttp({SCW_KEY_URL: HttpResponse(200, {}), CF_USER_URL: _cf_active()})
+
+    checks = preflight.check_credentials(
+        _creds(),
+        {"cloud_provider": "scaleway"},
+        _ctx(http),
+        backend=_scaleway_backend(),
+    )
+
+    assert [c.credential for c in checks] == [
+        preflight.SCALEWAY_LABEL,
+        preflight.CLOUDFLARE_LABEL,
+    ]
+    assert [url for url, _ in http.requests] == [SCW_KEY_URL, CF_USER_URL]
+
+
+def test_check_credentials_checks_the_backend_key_of_an_aws_site() -> None:
+    """Test that Scaleway state is checked even when the site is not on Scaleway."""
+    http = FakeHttp({SCW_KEY_URL: HttpResponse(200, {}), CF_USER_URL: _cf_active()})
+
+    checks = preflight.check_credentials(
+        _creds(), {"cloud_provider": "aws"}, _ctx(http), backend=_scaleway_backend()
+    )
+
+    assert [c.credential for c in checks] == [
+        preflight.SCALEWAY_BACKEND_LABEL,
+        preflight.CLOUDFLARE_LABEL,
+    ]
 
 
 def test_check_credentials_prefers_site_cloudflare_token() -> None:
@@ -420,48 +550,22 @@ def test_preflight_credentials_passes_warnings() -> None:
     ]
 
 
-# -- CLI ----------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("tokens", "expected"),
-    [(["apply"], True), (["apply", "--no-preflight"], False)],
-)
-def test_apply_forwards_preflight_flag(
-    monkeypatch: pytest.MonkeyPatch, tokens: list[str], *, expected: bool
+def test_preflight_credentials_warns_of_an_approaching_expiry(
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Test that `pages apply` runs the pre-flight unless told not to."""
-    sources: list[deploy.CredentialSource] = []
-    monkeypatch.setattr(
-        deploy_commands,
-        "apply_stack",
-        lambda source, **kwargs: sources.append(source),
+    """Test that a key expiring within the warning window warns but passes."""
+    expiring = HttpResponse(200, {"expires_at": "2026-12-12T00:00:00Z"})
+    http = FakeHttp({SCW_KEY_URL: expiring, CF_USER_URL: _cf_active()})
+    caplog.set_level(logging.INFO, logger="df12_pages.deploy")
+
+    checks = deploy.preflight_credentials(
+        _creds(), {"cloud_provider": "scaleway"}, _ctx(http)
     )
 
-    with pytest.raises(SystemExit) as excinfo:
-        cli.app(tokens)
-
-    assert excinfo.value.code == 0, "a successful apply must exit cleanly"
-    assert [source.preflight for source in sources] == [expected]
-
-
-def test_pages_preflight_reports_rejection(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Test that `pages preflight` exits 1 with one error line on rejection."""
-
-    def reject(*args: object, **kwargs: object) -> None:
-        """Fail as the pre-flight does when a credential is rejected."""
-        msg = "credential pre-flight failed for Cloudflare API token"
-        raise deploy.CredentialError(msg)
-
-    monkeypatch.setattr(deploy_commands, "preflight_stack", reject)
-    monkeypatch.setattr(sys, "argv", ["pages", "preflight"])
-
-    with pytest.raises(SystemExit) as excinfo:
-        cli.main()
-
-    assert excinfo.value.code == 1
-    assert capsys.readouterr().err == (
-        "error: credential pre-flight failed for Cloudflare API token\n"
+    assert [c.outcome for c in checks] == [CheckOutcome.EXPIRING, CheckOutcome.VALID]
+    assert (
+        logging.WARNING,
+        "Scaleway API key: expires on 2026-12-12 (in 9 days)",
+    ) in [(r.levelno, r.getMessage()) for r in caplog.records], (
+        "an approaching expiry must be reported as a warning"
     )

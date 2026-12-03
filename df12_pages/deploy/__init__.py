@@ -73,6 +73,8 @@ def preflight_credentials(
     creds: CredentialSet,
     site: dict[str, typ.Any],
     ctx: CheckContext | None = None,
+    *,
+    backend: BackendConfig | None = None,
 ) -> list[CredentialCheck]:
     """Check the deploy credentials with their issuers and stop on a rejection.
 
@@ -90,6 +92,9 @@ def preflight_credentials(
         The ``[site]`` table of ``config.toml``.
     ctx : CheckContext or None, optional
         HTTP client, clock, and warning window; defaults to a live context.
+    backend : BackendConfig or None, optional
+        The resolved state backend, whose key is checked too when the state
+        lives in Scaleway Object Storage.
 
     Returns
     -------
@@ -101,7 +106,7 @@ def preflight_credentials(
     CredentialError
         If an issuer reports a credential expired, disabled, or invalid.
     """
-    checks = check_credentials(creds, site, ctx)
+    checks = check_credentials(creds, site, ctx, backend=backend)
     for check in checks:
         logger.log(_REPORT_LEVELS[check.outcome], "%s", check.describe())
     rejected = [c.credential for c in checks if c.outcome is CheckOutcome.REJECTED]
@@ -326,6 +331,12 @@ class _StackRun:
     tfvars_file: Path
 
 
+def _vet(deploy_config: DeployConfig, creds: CredentialSet) -> list[CredentialCheck]:
+    """Run the pre-flight over every credential this config's deploy uses."""
+    backend = _resolve_backend(deploy_config.backend, creds)
+    return preflight_credentials(creds, deploy_config.site, backend=backend)
+
+
 def _prepare(source: CredentialSource) -> tuple[DeployConfig, CredentialSet]:
     """Load the config and resolve, and optionally vet, the credentials."""
     deploy_config = _load_config(source.config_path)
@@ -333,7 +344,7 @@ def _prepare(source: CredentialSource) -> tuple[DeployConfig, CredentialSet]:
         config_path=source.config_path, config=deploy_config, save=source.save
     )
     if source.preflight:
-        preflight_credentials(creds, deploy_config.site)
+        _vet(deploy_config, creds)
     return deploy_config, creds
 
 
@@ -378,7 +389,7 @@ def preflight_stack(source: CredentialSource | None = None) -> list[CredentialCh
     """
     base = source or CredentialSource()
     deploy_config, creds = _prepare(dc.replace(base, save=False, preflight=False))
-    return preflight_credentials(creds, deploy_config.site)
+    return _vet(deploy_config, creds)
 
 
 def init_stack(

@@ -21,6 +21,7 @@ from __future__ import annotations
 import dataclasses as dc
 import datetime as dt
 import enum
+import http.client
 import json
 import typing as typ
 import urllib.error
@@ -30,6 +31,7 @@ import urllib.request
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+    from ._backend import BackendConfig
     from ._credentials import CredentialSet
 
 SCALEWAY_API = "https://api.scaleway.com"
@@ -45,6 +47,7 @@ _HTTP_OK = 200
 _CLOUDFLARE_REFUSALS = frozenset({400, 401, 403})
 
 SCALEWAY_LABEL = "Scaleway API key"
+SCALEWAY_BACKEND_LABEL = "Scaleway API key for the state backend"
 CLOUDFLARE_LABEL = "Cloudflare API token"
 
 
@@ -117,14 +120,32 @@ def urllib_get(url: str, headers: cabc.Mapping[str, str]) -> HttpResponse:
     Raises
     ------
     OSError
-        If the service cannot be reached or the request times out.
+        If the service cannot be reached, the request times out, or the reply
+        is not well-formed HTTP, such as a garbled status line or a truncated
+        body.
     """
     request = urllib.request.Request(url, headers=dict(headers))  # noqa: S310 -- callers pass fixed https API URLs
     try:
         with urllib.request.urlopen(request, timeout=_HTTP_TIMEOUT_SECONDS) as reply:  # noqa: S310 -- fixed https API URLs
             return HttpResponse(reply.status, _decode_json(reply.read()))
     except urllib.error.HTTPError as exc:
-        return HttpResponse(exc.code, _decode_json(exc.read()))
+        return HttpResponse(exc.code, _decode_json(_read_error_body(exc)))
+    except http.client.HTTPException as exc:
+        raise _malformed_reply(exc) from exc
+
+
+def _read_error_body(exc: urllib.error.HTTPError) -> bytes:
+    """Read an error reply's body, raising a malformed one as :class:`OSError`."""
+    try:
+        return exc.read()
+    except http.client.HTTPException as read_exc:
+        raise _malformed_reply(read_exc) from read_exc
+
+
+def _malformed_reply(exc: http.client.HTTPException) -> OSError:
+    """Return the transport error that stands for a malformed HTTP reply."""
+    msg = f"malformed HTTP reply ({type(exc).__name__})"
+    return OSError(msg)
 
 
 def _decode_json(raw: bytes) -> typ.Any:  # noqa: ANN401 -- arbitrary JSON document
@@ -367,14 +388,21 @@ def _cloudflare_failure(response: HttpResponse) -> CredentialCheck:
 def _judge_cloudflare_token(
     response: HttpResponse, ctx: CheckContext
 ) -> CredentialCheck:
-    """Classify the token a successful token-verify call describes."""
+    """Classify the token a successful token-verify call describes.
+
+    Only a status Cloudflare states rejects the token; a reply without one
+    establishes nothing about it.
+    """
     record = _as_mapping(_as_mapping(response.body).get("result"))
     status = record.get("status")
+    if not isinstance(status, str) or not status:
+        detail = "accepted, but not checked; Cloudflare did not report its status"
+        return CredentialCheck(CLOUDFLARE_LABEL, CheckOutcome.UNVERIFIED, detail)
     if status != "active":
         return CredentialCheck(
             CLOUDFLARE_LABEL,
             CheckOutcome.REJECTED,
-            f"is {status or 'not active'}; create a new token and update config.toml",
+            f"is {status}; create a new token and update config.toml",
         )
     return _classify_reported_expiry(CLOUDFLARE_LABEL, record.get("expires_on"), ctx)
 
@@ -458,12 +486,50 @@ def _deploys_to_scaleway(site: cabc.Mapping[str, typ.Any]) -> bool:
     return str(site.get("cloud_provider") or "aws").strip().lower() == "scaleway"
 
 
-def _scaleway_checks(creds: CredentialSet, ctx: CheckContext) -> list[CredentialCheck]:
-    """Check the Scaleway key, when the resolved credentials carry one."""
-    access_key, secret_key = creds.scw_access_key, creds.scw_secret_key
-    if not access_key or not secret_key:
-        return []
-    return [check_scaleway_key(access_key, secret_key, ctx)]
+type _KeyPair = tuple[object, object]
+
+
+def _provider_key(creds: CredentialSet, site: cabc.Mapping[str, typ.Any]) -> _KeyPair:
+    """Return the Scaleway key the tfvars will carry: ``[site]``'s first."""
+    return (
+        site.get("scaleway_access_key", creds.scw_access_key),
+        site.get("scaleway_secret_key", creds.scw_secret_key),
+    )
+
+
+def _scaleway_keys(
+    creds: CredentialSet,
+    site: cabc.Mapping[str, typ.Any],
+    backend: BackendConfig | None,
+) -> list[tuple[str, _KeyPair]]:
+    """Name each distinct Scaleway key the deploy will use, provider's first.
+
+    The provider authenticates with the key the tfvars carry, and a state
+    backend in Scaleway Object Storage with the AWS-style pair; when the two
+    are the same key it is checked once.
+    """
+    keys: list[tuple[str, _KeyPair]] = []
+    if _deploys_to_scaleway(site):
+        keys.append((SCALEWAY_LABEL, _provider_key(creds, site)))
+    if backend is not None and backend.on_scaleway:
+        backend_key = (creds.aws_access_key_id, creds.aws_secret_access_key)
+        if backend_key not in [key for _, key in keys]:
+            keys.append((SCALEWAY_BACKEND_LABEL, backend_key))
+    return keys
+
+
+def _scaleway_checks(
+    creds: CredentialSet,
+    site: cabc.Mapping[str, typ.Any],
+    backend: BackendConfig | None,
+    ctx: CheckContext,
+) -> list[CredentialCheck]:
+    """Check each Scaleway key the deploy will use that is fully configured."""
+    return [
+        dc.replace(check_scaleway_key(str(access), str(secret), ctx), credential=label)
+        for label, (access, secret) in _scaleway_keys(creds, site, backend)
+        if access and secret
+    ]
 
 
 def _cloudflare_check(
@@ -483,12 +549,19 @@ def check_credentials(
     creds: CredentialSet,
     site: cabc.Mapping[str, typ.Any],
     ctx: CheckContext | None = None,
+    *,
+    backend: BackendConfig | None = None,
 ) -> list[CredentialCheck]:
     """Check every deploy credential that has an issuer able to report on it.
 
-    The Scaleway key is checked when the site deploys to Scaleway. The
-    Cloudflare token is the one the deploy will use: the ``[site]`` table's,
-    when it sets one, and otherwise the resolved credential.
+    Each credential checked is the one the deploy will use. The provider's
+    Scaleway key is checked when the site deploys to Scaleway: the
+    ``[site]`` table's ``scaleway_access_key`` and ``scaleway_secret_key``,
+    when it sets them, and otherwise the resolved pair. The backend's
+    AWS-style pair is checked as a Scaleway key when the state lives in
+    Scaleway Object Storage, unless it is the provider's key. The Cloudflare
+    token is the ``[site]`` table's, when it sets one, and otherwise the
+    resolved credential.
 
     Parameters
     ----------
@@ -498,6 +571,8 @@ def check_credentials(
         The ``[site]`` table of ``config.toml``.
     ctx : CheckContext or None, optional
         HTTP client, clock, and warning window; defaults to a live context.
+    backend : BackendConfig or None, optional
+        The resolved state backend; without it, no backend key is checked.
 
     Returns
     -------
@@ -505,7 +580,7 @@ def check_credentials(
         One check per credential, in a stable order.
     """
     context = ctx or CheckContext()
-    checks = _scaleway_checks(creds, context) if _deploys_to_scaleway(site) else []
+    checks = _scaleway_checks(creds, site, backend, context)
     checks.append(_cloudflare_check(creds, site, context))
     return checks
 
@@ -515,6 +590,7 @@ __all__ = [
     "CLOUDFLARE_LABEL",
     "DEFAULT_WARN_WITHIN",
     "SCALEWAY_API",
+    "SCALEWAY_BACKEND_LABEL",
     "SCALEWAY_LABEL",
     "CheckContext",
     "CheckOutcome",

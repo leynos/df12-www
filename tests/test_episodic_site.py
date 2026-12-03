@@ -20,8 +20,8 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
-from df12_pages.cli import _generate_subsite
 from df12_pages.config import load_site_config
+from df12_pages.site_build import _generate_subsite
 from df12_pages.templating import template_environment
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

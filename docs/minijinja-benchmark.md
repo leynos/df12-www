@@ -108,9 +108,9 @@ the GIL disabled at exit.
 
 Every run of `_write_documents` logs the effective worker count beside the
 configured limit, the bundle count, each bundle's render time and that site's
-total write time at `INFO` on standard error. `generate` adds one further line
-for the whole invocation, so a maintainer can follow a normal build without the
-benchmark harness:
+total write time at `INFO` on standard error. `build_sites`, which
+`pages generate` calls, adds one further line for the whole invocation, so a
+maintainer can follow a normal build without the benchmark harness:
 
 ```bash
 uv run --locked --no-dev --python 3.15.2t pages generate --all-sites --doc-workers 8

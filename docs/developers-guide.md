@@ -2880,12 +2880,12 @@ repeated diagram shells out once.
 
 ### 9.4. Concurrent document workers
 
-`df12_pages.cli._publish_documents` renders one site's bundles through a
+`df12_pages.site_build._publish_documents` renders one site's bundles through a
 `ThreadPoolExecutor` when `--doc-workers` (or `INPUT_DOC_WORKERS`) is greater
 than one. Each worker renders a whole bundle, and the pool is given at most one
 worker-sized batch of pages at a time, so only that many rendered documents are
-held in memory. `df12_pages.cli._write_documents` builds the render closure,
-logs the timing and delegates to it.
+held in memory. `df12_pages.site_build._write_documents` builds the render
+closure, logs the timing and delegates to it.
 
 Rendering order is not publication order. The pool maps each batch in
 configuration order and every `RenderedDocument` is written as it is yielded,

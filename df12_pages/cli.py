@@ -7,6 +7,13 @@ rebuild the docs index and homepage, and update release metadata in
 persist the latest GitHub releases so the docs can reference the current
 version tag.
 
+``pages generate`` parses its flags and ``INPUT_*`` environment variables into
+a :class:`GenerateOptions` object and converts it to a
+:class:`~df12_pages.site_build.GenerateRequest`. The request is passed to
+:func:`df12_pages.site_build.build_sites`, which performs the site generation.
+This module keeps argument parsing, the free-threaded CPython check, and the
+reporting of expected failures.
+
 Examples
 --------
 Generate all pages for the default configuration:
@@ -24,30 +31,19 @@ Regenerate a single page into a custom directory:
 
 from __future__ import annotations
 
+import dataclasses as dc
 import logging
 import os
-import shutil
 import subprocess
 import sys
-import time
 import typing as typ
-from concurrent.futures import ThreadPoolExecutor
-from itertools import batched
 from pathlib import Path
 
 import cyclopts
 from cyclopts import App, Parameter
 
-from .about_page import AboutPageBuilder
 from .bump import bump_latest_release_metadata
-from .config import (
-    PageConfig,
-    SharedContentPageChrome,
-    SiteConfig,
-    SubSiteConfig,
-    load_site_config,
-)
-from .content_page import ContentPageGenerator
+from .config import load_site_config
 from .deploy import (
     DEFAULT_CONFIG_PATH,
     CredentialError,
@@ -56,94 +52,85 @@ from .deploy import (
     plan_stack,
     resolve_credentials,
 )
-from .docs_index import DocsIndexBuilder
-from .generator import PageContentGenerator
-from .generator.page_generator import publish_document
-from .homepage import HomePageBuilder
 from .releases import GitHubReleaseClient
-from .shared_content import SharedContentGenerator
-from .subsite_homepage import SubSiteHomePageBuilder
+from .site_build import (
+    DEFAULT_DOC_WORKERS,
+    GenerateRequest,
+    PagesUsageError,
+    build_sites,
+)
 
 if typ.TYPE_CHECKING:
-    import collections.abc as cabc
+    from .releases import ReleaseInfo
 
-    from .generator.page_generator import RenderedDocument
-
-
-DEFAULT_DOC_WORKERS = 8
 DEFAULT_CONFIG = Path("config/pages.yaml")
 
 _log = logging.getLogger(__name__)
 
 
-class PagesUsageError(ValueError):
-    """A command-line argument combination the generator cannot honour."""
-
-
 app = App(name="pages", config=cyclopts.config.Env("INPUT_", command=False))  # type: ignore[unknown-argument]
 
 
-def _format_path(path: Path) -> str:
-    """Return a cwd-relative path when possible, otherwise the absolute path."""
-    if path.is_absolute():
-        try:
-            return str(path.relative_to(Path.cwd()))
-        except ValueError:  # pragma: no cover - fallback for different roots
-            return str(path)
-    return str(path)
+@Parameter(name="*")
+@dc.dataclass(frozen=True, slots=True)
+class GenerateOptions:
+    """``pages generate``'s flags, with the ``INPUT_*`` variables that set them.
 
+    The fields are flattened into the command's own flags, so ``--page``,
+    ``--site``, and the rest keep their names. They mirror
+    :class:`~df12_pages.site_build.GenerateRequest` field for field, and
+    :meth:`to_request` hands them over, so the build never sees the command
+    line.
+    """
 
-@app.command(help="Generate static HTML documentation pages from Markdown.")
-def generate(  # noqa: PLR0913  FIXME: refactor into GenerateOptions dataclass
-    *,
     page: typ.Annotated[
         str | None, Parameter(help="Page identifier", env_var="INPUT_PAGE")
-    ] = None,
-    config: typ.Annotated[
-        Path, Parameter(help="Path to site config", env_var="INPUT_CONFIG")
-    ] = DEFAULT_CONFIG,
+    ] = None
     source_url: typ.Annotated[
         str | None,
         Parameter(help="Override the page source URL", env_var="INPUT_SOURCE_URL"),
-    ] = None,
+    ] = None
     output_dir: typ.Annotated[
         Path | None,
         Parameter(help="Override the output folder", env_var="INPUT_OUTPUT_DIR"),
-    ] = None,
+    ] = None
     site: typ.Annotated[
-        str | None,
-        Parameter(help="Generate a specific sub-site only"),
-    ] = None,
+        str | None, Parameter(help="Generate a specific sub-site only")
+    ] = None
     doc_workers: typ.Annotated[
         int, Parameter(help="Concurrent documentation bundles")
-    ] = DEFAULT_DOC_WORKERS,
+    ] = DEFAULT_DOC_WORKERS
     all_sites: typ.Annotated[
-        bool,
-        Parameter(help="Generate main site and all sub-sites"),
-    ] = False,
+        bool, Parameter(help="Generate main site and all sub-sites")
+    ] = False
+
+    def to_request(self) -> GenerateRequest:
+        """Return the build request these options describe."""
+        return GenerateRequest(**dc.asdict(self))
+
+
+_DEFAULT_OPTIONS = GenerateOptions()
+
+
+@app.command(help="Generate static HTML documentation pages from Markdown.")
+def generate(
+    *,
+    config: typ.Annotated[
+        Path, Parameter(help="Path to site config", env_var="INPUT_CONFIG")
+    ] = DEFAULT_CONFIG,
+    options: GenerateOptions = _DEFAULT_OPTIONS,
 ) -> None:
     """Generate documentation pages for the requested site configuration.
 
     Parameters
     ----------
-    page : str or None, optional
-        Specific page key to render; when ``None`` (default) all pages are
-        rendered.
     config : Path, optional
         Path to the ``pages.yaml`` configuration file (overridable via
         ``INPUT_CONFIG``).
-    source_url : str or None, optional
-        Override markdown source URL for single-page rendering (ignored when
-        multiple pages are selected).
-    output_dir : Path or None, optional
-        Override output directory for single-page rendering (ignored when
-        multiple pages are selected).
-    site : str or None, optional
-        Generate only the named sub-site (e.g. ``weaver``).
-    doc_workers : int
-        Maximum concurrent documentation bundles. Defaults to eight.
-    all_sites : bool
-        Generate the main site plus all configured sub-sites.
+    options : GenerateOptions, optional
+        Which page or sites to render, single-page overrides, and the worker
+        count; each field is a flag of its own, such as ``--page`` or
+        ``--all-sites``.
 
     Returns
     -------
@@ -152,389 +139,23 @@ def generate(  # noqa: PLR0913  FIXME: refactor into GenerateOptions dataclass
 
     Raises
     ------
+    PagesUsageError
+        If the request combines options the generator cannot honour, as
+        :meth:`GenerateRequest.validate` describes, or names an unknown
+        sub-site.
     ValueError
-        If ``--doc-workers`` is less than one, or
-        if ``--site`` and ``--all-sites`` are both supplied (mutually
-        exclusive).  If ``--source-url`` or ``--output-dir`` overrides are
-        combined with ``--site``.  If ``--all-sites`` is combined with any
-        partial-render override (``--page``, ``--source-url``,
-        ``--output-dir``).  If ``source_url`` or ``output_dir`` overrides are
-        supplied when more than one page is requested.  If ``--site`` names an
-        unknown sub-site.
+        If ``source_url`` or ``output_dir`` overrides are supplied when more
+        than one page is requested, or a named page does not exist.
     """
-    if doc_workers < 1:
-        msg = "--doc-workers must be at least one"
-        raise PagesUsageError(msg)
-    if site and all_sites:
-        msg = "--site and --all-sites are mutually exclusive"
-        raise PagesUsageError(msg)
-    if site and (source_url is not None or output_dir is not None):
-        msg = "--source-url and --output-dir are not supported with --site"
-        raise PagesUsageError(msg)
-    if all_sites and (
-        page is not None or source_url is not None or output_dir is not None
-    ):
-        msg = (
-            "--all-sites does not support partial render overrides"
-            " (--page, --source-url, --output-dir)"
-        )
-        raise PagesUsageError(msg)
-
+    request = options.to_request()
+    request.validate()
     site_config = load_site_config(config)
-
-    # One total per invocation, so a whole `--all-sites` run can be timed from
-    # the outside as well as from the per-site worker loop.
-    started = time.perf_counter()
-
-    github_token = _github_token()
-
-    if site:
-        if site not in site_config.sites:
-            available = ", ".join(sorted(site_config.sites))
-            msg = f"Unknown site '{site}'. Known sites: {available}"
-            raise PagesUsageError(msg)
-        _generate_subsite(
-            site_config,
-            site_config.sites[site],
-            page=page,
-            doc_workers=doc_workers,
-            github_token=github_token,
-        )
-        _log.info("generated site %r in %.3f s", site, time.perf_counter() - started)
-        return
-
-    _generate_main_site(
-        site_config,
-        page=page,
-        source_url=source_url,
-        output_dir=output_dir,
-        doc_workers=doc_workers,
-        github_token=github_token,
-    )
-
-    if all_sites:
-        for subsite in site_config.sites.values():
-            _generate_subsite(
-                site_config, subsite, doc_workers=doc_workers, github_token=github_token
-            )
-    _log.info("generated the requested sites in %.3f s", time.perf_counter() - started)
+    build_sites(site_config, request, _github_token())
 
 
 def _github_token() -> str | None:
     """Return the GitHub token for commit-date lookups, read at the boundary."""
     return os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
-
-
-def _publish_documents(
-    pages: list[PageConfig],
-    workers: int,
-    render: cabc.Callable[[PageConfig], RenderedDocument],
-) -> cabc.Iterator[Path]:
-    """Render bundles and publish potentially overlapping paths in order.
-
-    Scheduling and publication live here and nowhere else: ``render`` is the
-    caller's command, so this unit makes no network request of its own. At
-    most one worker-sized batch of rendered HTML is held in memory, and each
-    batch publishes in configuration order whatever order its renders finish.
-
-    Parameters
-    ----------
-    pages : list[PageConfig]
-        Bundles in configuration order.
-    workers : int
-        Maximum concurrency; one bundle is published at a time regardless.
-    render : callable
-        Produces one bundle's :class:`RenderedDocument`; called from the pool.
-
-    Yields
-    ------
-    Path
-        Written HTML paths, in configuration order.
-    """
-    if workers == 1 or len(pages) <= 1:
-        for page in pages:
-            yield from publish_document(render(page))
-        return
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        for batch in batched(pages, min(workers, len(pages)), strict=False):
-            for document in pool.map(render, batch):
-                yield from publish_document(document)
-
-
-def _write_documents(  # noqa: PLR0913 -- passes the single-bundle overrides through
-    pages: list[PageConfig],
-    workers: int,
-    *,
-    templates_dir: Path | None = None,
-    source_url: str | None = None,
-    output_dir: Path | None = None,
-    github_token: str | None = None,
-) -> cabc.Iterator[Path]:
-    """Time and log a publication run, yielding its paths in configuration order.
-
-    Parameters
-    ----------
-    pages : list[PageConfig]
-        Bundles in configuration order.
-    workers : int
-        Configured concurrency limit; the effective count is the smaller of it
-        and the bundle count.
-    templates_dir : Path, optional
-        Template root for sub-site bundles.
-    source_url : str, optional
-        Source URL override; only valid for a single bundle.
-    output_dir : Path, optional
-        Output directory override; only valid for a single bundle.
-    github_token : str, optional
-        Token passed to each generator for its commit-date lookup.
-
-    Yields
-    ------
-    Path
-        Written HTML paths, in configuration order.
-    """
-    started = time.perf_counter()
-    # The pool never runs more bundles at once than there are bundles to run.
-    effective_workers = min(workers, len(pages))
-    _log.info(
-        "rendering %d document bundle(s) with %d effective worker(s) (limit %d)",
-        len(pages),
-        effective_workers,
-        workers,
-    )
-
-    def render(page: PageConfig) -> RenderedDocument:
-        """Keep each generator and its render state local to one job."""
-        bundle_started = time.perf_counter()
-        try:
-            document = PageContentGenerator(
-                page,
-                templates_dir=templates_dir,
-                source_url=source_url,
-                output_dir=output_dir,
-                github_token=github_token,
-            ).render()
-        except Exception:
-            _log.exception("document bundle %r failed to render", page.key)
-            raise
-        _log.info(
-            "rendered document bundle %r in %.3f s",
-            page.key,
-            time.perf_counter() - bundle_started,
-        )
-        return document
-
-    yield from _publish_documents(pages, workers, render)
-    _log.info(
-        "wrote %d document bundle(s) in %.3f s",
-        len(pages),
-        time.perf_counter() - started,
-    )
-
-
-def _generate_main_site(  # noqa: PLR0913 -- one keyword per generator override
-    site_config: SiteConfig,
-    *,
-    doc_workers: int = DEFAULT_DOC_WORKERS,
-    page: str | None = None,
-    source_url: str | None = None,
-    output_dir: Path | None = None,
-    github_token: str | None = None,
-) -> None:
-    """Generate the main df12 site pages."""
-    shared_output_root = (
-        site_config.docs_index_output.parent
-        if site_config.docs_index_output is not None
-        else Path("public")
-    )
-    if page:
-        target_pages = [site_config.get_page(page)]
-    else:
-        target_pages = list(site_config.pages.values())
-
-    if len(target_pages) > 1 and (source_url or output_dir):
-        msg = "Cannot override source_url/output_dir when generating multiple pages."
-        raise ValueError(msg)
-
-    for path in _write_documents(
-        target_pages,
-        doc_workers,
-        source_url=source_url,
-        output_dir=output_dir,
-        github_token=github_token,
-    ):
-        print(f"wrote {_format_path(path)}")
-
-    if page:
-        return
-
-    docs_index_path = DocsIndexBuilder(site_config).run()
-    print(f"wrote {_format_path(docs_index_path)}")
-    if site_config.homepage:
-        homepage_path = HomePageBuilder(site_config.homepage).run()
-        print(f"wrote {_format_path(homepage_path)}")
-    if site_config.about:
-        about_path = AboutPageBuilder(site_config.about).run()
-        print(f"wrote {_format_path(about_path)}")
-
-    # Shared content for main site
-    for sc in site_config.shared_content.values():
-        sc_path = SharedContentGenerator(sc, shared_output_root).run()
-        print(f"wrote {_format_path(sc_path)}")
-
-
-def _copy_static_assets(subsite: SubSiteConfig) -> None:
-    """Copy ``subsite`` static assets to its output directory.
-
-    Parameters
-    ----------
-    subsite : SubSiteConfig
-        Sub-site configuration whose ``static_assets_dir`` will be copied.
-
-    Raises
-    ------
-    ValueError
-        If ``static_assets_dir`` is configured but does not exist or is not
-        a directory.
-    """
-    if not subsite.static_assets_dir:
-        return
-    if not subsite.static_assets_dir.is_dir():
-        msg = (
-            f"Sub-site '{subsite.key}' static_assets_dir does not exist "
-            f"or is not a directory: {subsite.static_assets_dir}"
-        )
-        raise ValueError(msg)
-    dest = subsite.output_dir / "assets"
-    shutil.copytree(subsite.static_assets_dir, dest, dirs_exist_ok=True)
-    print(f"[{subsite.key}] copied static assets to {_format_path(dest)}")
-
-
-def _generate_subsite(
-    site_config: SiteConfig,
-    subsite: SubSiteConfig,
-    *,
-    doc_workers: int = DEFAULT_DOC_WORKERS,
-    page: str | None = None,
-    github_token: str | None = None,
-) -> None:
-    """Generate all pages for a single sub-site.
-
-    Parameters
-    ----------
-    site_config : SiteConfig
-        Top-level site configuration, used to resolve shared content.
-    subsite : SubSiteConfig
-        Configuration for the sub-site to generate.
-    doc_workers : int
-        Maximum number of upstream document bundles rendered concurrently.
-    page : str or None, optional
-        Specific page key to render; when ``None`` (default) all pages,
-        the docs index, homepage, about page, shared content, content
-        pages, and static assets are rendered.
-    github_token : str or None, optional
-        Token passed to each documentation bundle for its commit-date
-        lookup; read from the environment by :func:`generate`.
-
-    Raises
-    ------
-    ValueError
-        If ``page`` is supplied but does not name a known page in
-        ``subsite.pages``.  If a ``shared_content_refs`` entry does not
-        resolve to a known shared-content block.  If
-        ``static_assets_dir`` is configured but does not exist or is not
-        a directory.
-    """
-    templates_dir = subsite.templates_dir
-
-    # Doc pages
-    if page:
-        if page not in subsite.pages:
-            available = ", ".join(sorted(subsite.pages))
-            msg = f"Unknown page '{page}' in site '{subsite.key}'. Known: {available}"
-            raise ValueError(msg)
-        target_pages = [subsite.pages[page]]
-    else:
-        target_pages = list(subsite.pages.values())
-
-    for path in _write_documents(
-        target_pages,
-        doc_workers,
-        templates_dir=templates_dir,
-        github_token=github_token,
-    ):
-        print(f"[{subsite.key}] wrote {_format_path(path)}")
-
-    if page is not None:
-        return
-
-    # Docs index
-    if subsite.pages and subsite.docs_index_output:
-        scoped = SiteConfig(
-            pages=subsite.pages,
-            docs_index_output=subsite.docs_index_output,
-            theme=subsite.theme,
-        )
-        idx_path = DocsIndexBuilder(scoped, templates_dir=templates_dir).run()
-        print(f"[{subsite.key}] wrote {_format_path(idx_path)}")
-
-    # Homepage
-    if subsite.homepage:
-        hp_path = SubSiteHomePageBuilder(
-            subsite.homepage,
-            templates_dir=templates_dir,
-            nav_links=subsite.nav_links,
-            parent_link=subsite.parent_link,
-            base_path=subsite.base_path,
-            template_vars=subsite.template_vars,
-        ).run()
-        print(f"[{subsite.key}] wrote {_format_path(hp_path)}")
-
-    # About page
-    if subsite.about:
-        about_path = AboutPageBuilder(subsite.about, templates_dir=templates_dir).run()
-        print(f"[{subsite.key}] wrote {_format_path(about_path)}")
-
-    # Shared content
-    for ref_key in subsite.shared_content_refs:
-        sc = site_config.shared_content.get(ref_key)
-        if not sc:
-            msg = (
-                f"Sub-site '{subsite.key}' references "
-                f"unknown shared content '{ref_key}'."
-            )
-            raise ValueError(msg)
-        sc_path = SharedContentGenerator(
-            sc,
-            subsite.output_dir,
-            templates_dir=templates_dir,
-            page_chrome=SharedContentPageChrome(
-                nav_links=subsite.nav_links,
-                parent_link=subsite.parent_link,
-                stylesheet=subsite.stylesheet,
-                site_title_suffix=subsite.theme.site_name,
-                site_brand=subsite.theme.site_name,
-                template_vars=subsite.template_vars,
-            ),
-        ).run()
-        print(f"[{subsite.key}] wrote {_format_path(sc_path)}")
-
-    # Content pages
-    for cp_config in subsite.content_pages:
-        cp_path = ContentPageGenerator(
-            cp_config,
-            subsite.output_dir,
-            templates_dir=templates_dir,
-            nav_links=subsite.nav_links,
-            stylesheet=subsite.stylesheet,
-            parent_link=subsite.parent_link,
-            base_path=subsite.base_path,
-            template_vars=subsite.template_vars,
-        ).run()
-        print(f"[{subsite.key}] wrote {_format_path(cp_path)}")
-
-    # Static assets
-    _copy_static_assets(subsite)
 
 
 @app.command(help="Record the latest GitHub release tag for each configured page.")
@@ -582,13 +203,16 @@ def bump(
     client = GitHubReleaseClient(token=token, api_base=github_api_url)
     results = bump_latest_release_metadata(config_path=config, client=client)
     for page_key, release in sorted(results.items()):
-        if release:
-            label = release.tag_name
-            if release.published_at:
-                label = f"{label} ({release.published_at})"
-            print(f"{page_key}: {label}")
-        else:
-            print(f"{page_key}: no releases found")
+        print(f"{page_key}: {_release_label(release)}")
+
+
+def _release_label(release: ReleaseInfo | None) -> str:
+    """Describe a recorded release as ``bump`` reports it."""
+    if not release:
+        return "no releases found"
+    if release.published_at:
+        return f"{release.tag_name} ({release.published_at})"
+    return release.tag_name
 
 
 @app.command(help="Initialize OpenTofu backend and providers with managed creds.")
@@ -793,6 +417,15 @@ def _gil_enabled() -> bool:
     return True if probe is None else bool(probe())
 
 
+def _is_free_threaded_cpython(
+    implementation: str, version: tuple[int, ...], *, gil_enabled: bool
+) -> bool:
+    """Whether the runtime is free-threaded CPython 3.15.2 or newer, GIL off."""
+    supported = implementation == "cpython"
+    supported = supported and version >= MINIMUM_FREE_THREADED_PYTHON
+    return supported and not gil_enabled
+
+
 def _require_free_threaded_cpython(
     *,
     implementation: str,
@@ -819,11 +452,7 @@ def _require_free_threaded_cpython(
         With installation guidance when the interpreter is not free-threaded
         CPython 3.15.2 or newer.
     """
-    if (
-        implementation != "cpython"
-        or version < MINIMUM_FREE_THREADED_PYTHON
-        or gil_enabled
-    ):
+    if not _is_free_threaded_cpython(implementation, version, gil_enabled=gil_enabled):
         message = (
             "pages requires free-threaded CPython 3.15.2 or newer with the GIL "
             "disabled. Run 'uv python install' and 'uv sync --locked' from the "
@@ -874,10 +503,27 @@ def main() -> None:
     )
     try:
         app()
-    except PagesUsageError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        raise SystemExit(1) from None
-    except subprocess.CalledProcessError as exc:
+    except _REPORTED_FAILURES as exc:
+        raise SystemExit(_report_failure(exc)) from None
+
+
+#: Failures ``main`` reports as one error line rather than a traceback.
+_REPORTED_FAILURES = (
+    PagesUsageError,
+    subprocess.CalledProcessError,
+    FileNotFoundError,
+    CredentialError,
+)
+
+
+def _report_failure(exc: Exception) -> int:
+    """Print an expected failure as one error line and return its exit status.
+
+    A failed subprocess's captured stderr, when there is any, is relayed first
+    in a bounded excerpt, and its exit status is kept; every other reported
+    failure exits with status 1.
+    """
+    if isinstance(exc, subprocess.CalledProcessError):
         detail = (exc.stderr or "").strip()
         if detail:
             print(detail[:_STDERR_DETAIL_LIMIT], file=sys.stderr)
@@ -886,12 +532,9 @@ def main() -> None:
             f"status {exc.returncode}",
             file=sys.stderr,
         )
-        raise SystemExit(exc.returncode or 1) from None
-    except (FileNotFoundError, CredentialError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        raise SystemExit(1) from None
-    else:
-        return
+        return exc.returncode or 1
+    print(f"error: {exc}", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":  # pragma: no cover - manual invocation helper

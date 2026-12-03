@@ -2883,14 +2883,38 @@ highlighted code block; one broken diagram does not abort a build. Results are
 cached per source text for the renderer's lifetime, including a failure, so a
 repeated diagram shells out once.
 
-### 9.4. Concurrent document workers
+### 9.4. From `pages generate` to `build_sites`
 
-`df12_pages.cli._publish_documents` renders one site's bundles through a
+`pages generate` crosses one boundary, from the command line to the build:
+
+- `df12_pages.cli` owns the command line. `GenerateOptions` carries the
+  Cyclopts flags and the `INPUT_*` variables that set them, flattened into
+  `generate`'s own flags by `Parameter(name="*")`. `generate` converts the
+  options with `GenerateOptions.to_request`, validates the request, loads the
+  site config, reads the GitHub token from the environment, and calls
+  `build_sites`.
+- `df12_pages.site_build` owns the build and imports nothing from Cyclopts.
+  `GenerateRequest` holds what to render, and `GenerateRequest.validate` holds
+  the usage rules, raising `PagesUsageError` with the message the command
+  prints. `build_sites` routes the request to one sub-site, the main site, or
+  the main site and every sub-site. `BuildSettings` carries the worker count
+  and the token to every site in the run, and `DocumentOverrides` carries the
+  template root, the single-bundle source URL and output folder overrides, and
+  the token to each bundle's generator.
+
+`GenerateOptions` and `GenerateRequest` mirror each other field for field;
+`tests/test_site_build.py` fails if they drift. Add a flag to both, with its
+help text and any `INPUT_*` variable on the options and any usage rule on the
+request.
+
+### 9.5. Concurrent document workers
+
+`df12_pages.site_build._publish_documents` renders one site's bundles through a
 `ThreadPoolExecutor` when `--doc-workers` (or `INPUT_DOC_WORKERS`) is greater
 than one. Each worker renders a whole bundle, and the pool is given at most one
 worker-sized batch of pages at a time, so only that many rendered documents are
-held in memory. `df12_pages.cli._write_documents` builds the render closure,
-logs the timing and delegates to it.
+held in memory. `df12_pages.site_build._write_documents` builds the render
+closure, logs the timing and delegates to it.
 
 Rendering order is not publication order. The pool maps each batch in
 configuration order and every `RenderedDocument` is written as it is yielded,
@@ -2900,10 +2924,10 @@ the serial, multi-batch and reverse-completion cases. The effective worker
 count is logged beside the configured limit — it is the smaller of the limit
 and the bundle count, so a site with two bundles never claims eight workers —
 together with each bundle's render time and the site's total elapsed time, all
-at `INFO` through the `df12_pages.cli` logger. `generate()` adds a total for
-the whole invocation once every requested site is written. A worker failure is
-logged with the page key and re-raised. These figures are log lines from one
-process, not the fresh-process measurements in the
+at `INFO` through the `df12_pages.site_build` logger. `build_sites()` adds a
+total for the whole invocation once every requested site is written. A worker
+failure is logged with the page key and re-raised. These figures are log lines
+from one process, not the fresh-process measurements in the
 [benchmark report](minijinja-benchmark.md), which remain the recorded numbers.
 
 The CLI requires free-threaded CPython 3.15.2 or newer with the GIL disabled.

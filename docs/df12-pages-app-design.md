@@ -111,13 +111,17 @@ checked-in configuration record that guarantees reproducible builds.
 ### Concurrent document rendering
 
 `PageContentGenerator.render()` renders a bundle into memory as a
-`RenderedDocument`, and `RenderedDocument.write()` publishes it. The
-`_publish_documents` helper in `df12_pages/cli.py` owns the scheduling: it
-renders a worker-sized batch of bundles through a `ThreadPoolExecutor` and
-writes each document in configuration order, so the published output does not
-depend on which worker finished first. `_write_documents` builds the render
-closure, logs the timing and delegates to it. The pool size comes from
-`--doc-workers` or `INPUT_DOC_WORKERS` and defaults to eight.
+`RenderedDocument`, and `RenderedDocument.write()` publishes it.
+`df12_pages/cli.py` only parses `pages generate` into `GenerateOptions`,
+converts them to a `GenerateRequest`, validates it, and hands it to
+`build_sites` in `df12_pages/site_build.py`, which owns everything after that
+and knows nothing of the command line. Its `_publish_documents` helper owns the
+scheduling: it renders a worker-sized batch of bundles through a
+`ThreadPoolExecutor` and writes each document in configuration order, so the
+published output does not depend on which worker finished first.
+`_write_documents` builds the render closure, logs the timing and delegates to
+it. The pool size comes from `--doc-workers` or `INPUT_DOC_WORKERS` and
+defaults to eight.
 
 ### Runtime requirement
 

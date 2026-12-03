@@ -8,8 +8,10 @@ Episodic, Netsuke, Stilyagi, Cuprum, and rstest-bdd sub-sites are generated,
 the shared Jinja macros and the component classes they pair with, the
 convention used for browser-side components, the cascade quirks introduced by
 the Netsuke sub-site's use of the Tailwind Play content delivery network (CDN),
-and how accessibility is checked. It does not restate deployment or OpenTofu
-guidance, which lives in [`AGENTS.md`](../AGENTS.md).
+how accessibility is checked, and the code behind the deploy commands and their
+credential pre-flight. It does not restate the deployment procedure or the
+OpenTofu guidance, which live in the [deployment guide](deploy.md) and
+[`AGENTS.md`](../AGENTS.md).
 
 For the shape of the repository, see [Repository layout](repository-layout.md).
 For the generator's architecture and extension points, see
@@ -2971,3 +2973,83 @@ honoured by putting that uv's directory on `PATH`, so the executable must be
 named `uv`. A Git-sourced tool that is not cached yet needs uv 0.11.28 or
 newer; with an older uv, running the tool once with `uvx` warms the cache.
 `uv.lock` changes only through a manual `uv lock`; the gates never change it.
+
+## Deploy commands and the credential pre-flight
+
+The `pages preflight`, `init`, `plan`, and `apply` commands deploy the site
+with OpenTofu. They are maintainer tooling, so their operator guidance lives
+here and in the [deployment guide](deploy.md) rather than in the users' guide,
+which covers the published sub-sites. The deployment guide holds the full
+procedure; this section covers the code and the behaviour a maintainer needs
+before running it.
+
+### Where the code lives
+
+- `df12_pages/cli.py` registers the four commands on the `pages` application
+  and does nothing else for them.
+- `df12_pages/deploy_commands.py` defines the commands. The options they share
+  are frozen dataclasses flattened into each command's own flags by
+  `Parameter(name="*")`: `StackOptions` carries `--config-path` and
+  `--no-preflight`, and `CredentialOverrides` carries the credential flags and
+  `--no-save` that only `init` takes.
+- `df12_pages/deploy/__init__.py` runs the stacks. A `CredentialSource` says
+  where a command's credentials come from: the config file, any credentials
+  already resolved, whether to save them, and whether to vet them. The
+  `_stack_run` context manager loads the config, resolves the credentials, runs
+  the pre-flight with the resolved backend, builds the subprocess environment,
+  and writes the temporary backend and tfvars files, which it removes
+  afterwards. `preflight_stack` runs only the pre-flight, and never writes the
+  config file.
+- `df12_pages/deploy/_preflight.py` holds the checks. Each returns a
+  `CredentialCheck` rather than raising, so that one pass reports every
+  credential; `preflight_credentials` logs them and raises `CredentialError`
+  only on a rejection. `check_credentials` chooses which credentials to check.
+  The `CheckContext` bundles the HTTP client, the clock, and the warning
+  window, and the client is any `HttpGet`: `urllib_get` in a deploy, which
+  returns an error status rather than raising and turns an unreachable issuer
+  or a malformed reply into `OSError`.
+
+Tests inject a fake `HttpGet` through the `CheckContext`, as
+`tests/test_deploy_preflight.py` does, or patch `urllib.request.urlopen` with
+`FakeIssuers` from `tests/support/issuer_http.py` to run the real client. The
+end-to-end tests in that file and the scenarios in
+`features/deploy_config.feature` take the second route, from `cli.main` or the
+stack functions to the issuers' replies. Patch the stack's collaborators on the
+`df12_pages.deploy` package, where `_stack_run` looks them up.
+
+### What the pre-flight checks
+
+Each credential checked is the one the deploy will use:
+
+- **The provider's Scaleway key**, when `cloud_provider = scaleway`: `[site]`'s
+  `scaleway_access_key` and `scaleway_secret_key` when set, as the tfvars carry
+  them, and otherwise the resolved pair.
+- **The state backend's key**, when the backend endpoint is in Scaleway Object
+  Storage: the AWS-style pair the backend file carries, checked as a Scaleway
+  key unless it is the provider's key.
+- **The Cloudflare token**: `[site]`'s `cloudflare_api_token` when set, and
+  otherwise `[auth]`'s.
+
+An expired, disabled, or refused credential stops the command with one `error:`
+line and exit status 1, before the backend bucket or OpenTofu is touched. A
+credential that expires within 30 days, one whose expiry or status cannot be
+read, and one whose issuer is unreachable, rate-limited, or failing only warn,
+because none of them shows the credential is unusable. The policy, status by
+status, is recorded in
+[ADR 0002](adrs/adr-0002-credential-pre-flight-verdicts.md).
+
+Run the check on its own with `pages preflight`. Pass `--no-preflight` to
+`init`, `plan`, or `apply` to skip it, for example offline. The Cloudflare
+token needs Zone → DNS → Edit, Zone → Cache Purge → Purge, and Zone → Zone →
+Read, the last of which the pre-flight uses to verify an account-owned token.
+See
+[the deployment guide's pre-flight section](deploy.md#credential-pre-flight)
+for the details.
+
+### Upgrading from a checkout without the pre-flight
+
+`init`, `plan`, and `apply` now check the credentials first by default, which
+needs outbound HTTPS to `api.scaleway.com` and `api.cloudflare.com`. A deploy
+that used to run with a stale or under-scoped credential now stops or warns
+before the backend is touched. To keep the old behaviour, for example in a
+pipeline without a route to those APIs, pass `--no-preflight`.

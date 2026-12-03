@@ -150,10 +150,15 @@ OpenTofu and without writing `config.toml`:
 pages preflight --config-path ~/.config/df12-www/config.toml
 ```
 
-- The Scaleway key is checked when `cloud_provider = scaleway`. Scaleway
-  refuses an expired key outright, so expiry is always caught. Reading the
-  expiry date of a live key needs IAM read access, such as the `IAMReadOnly`
-  permission set; without it, the key is reported as unverified.
+- The Scaleway key is checked when `cloud_provider = scaleway`. It is the key
+  the tfvars carry: `[site]`'s `scaleway_access_key` and `scaleway_secret_key`
+  when set, otherwise the resolved `scw_*` pair. Scaleway refuses an expired
+  key outright, so expiry is always caught. Reading the expiry date of a live
+  key needs IAM read access, such as the `IAMReadOnly` permission set; without
+  it, the key is reported as unverified.
+- When the `[backend]` endpoint is in Scaleway Object Storage, the
+  `aws_access_key_id` and `aws_secret_access_key` the backend uses are checked
+  as a Scaleway key too, unless they are the same key as the provider's.
 - The Cloudflare token is the one the deploy will use: `[site]`'s
   `cloudflare_api_token` when set, otherwise `[auth]`'s. A user token is
   verified directly. An account-owned token is verified under the account that
@@ -161,8 +166,9 @@ pages preflight --config-path ~/.config/df12-www/config.toml
 - An expired, disabled, or invalid credential stops the command with exit
   status 1. A credential that expires within 30 days, or one whose expiry
   cannot be read, only warns. So does one whose issuer cannot be reached or
-  answers with a rate limit or server error, since that says nothing about the
-  credential.
+  answers with a rate limit, a server error, or a reply without the token's
+  status, since that says nothing about the credential. The policy is recorded
+  in [ADR 0002](adrs/adr-0002-credential-pre-flight-verdicts.md).
 - Pass `--no-preflight` to `init`, `plan`, or `apply` to skip the check, for
   example when working offline.
 

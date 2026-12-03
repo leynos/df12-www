@@ -160,7 +160,9 @@ pages preflight --config-path ~/.config/df12-www/config.toml
   owns `cloudflare_zone_id`.
 - An expired, disabled, or invalid credential stops the command with exit
   status 1. A credential that expires within 30 days, or one whose expiry
-  cannot be read or whose issuer cannot be reached, only warns.
+  cannot be read, only warns. So does one whose issuer cannot be reached or
+  answers with a rate limit or server error, since that says nothing about the
+  credential.
 - Pass `--no-preflight` to `init`, `plan`, or `apply` to skip the check, for
   example when working offline.
 

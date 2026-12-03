@@ -291,6 +291,33 @@ def test_cloudflare_account_verify_refusal_is_unverified() -> None:
     )
 
 
+@pytest.mark.parametrize("status", [429, 500, 503])
+def test_cloudflare_failing_to_answer_is_unverified(status: int) -> None:
+    """Test that a rate limit or server error leaves the token unverified.
+
+    Neither establishes anything about the token, so neither may block a
+    deploy, whether or not a zone is configured for the account-owned retry.
+    """
+    failure = HttpResponse(status, {"success": False, "errors": []})
+    for zone_id in (None, ZONE_ID):
+        http = FakeHttp({CF_USER_URL: failure})
+
+        check = preflight.check_cloudflare_token("tok", zone_id, _ctx(http))
+
+        assert check.outcome is CheckOutcome.UNVERIFIED, f"zone {zone_id!r}"
+        assert check.detail == f"not checked; Cloudflare answered HTTP {status}"
+
+
+def test_cloudflare_zone_read_failing_to_answer_is_unverified() -> None:
+    """Test that a server error on the zone read leaves the token unverified."""
+    zone = HttpResponse(503, {"success": False, "errors": []})
+    http = FakeHttp({CF_USER_URL: CF_INVALID, CF_ZONE_URL: zone})
+
+    check = preflight.check_cloudflare_token("tok", ZONE_ID, _ctx(http))
+
+    assert check.outcome is CheckOutcome.UNVERIFIED
+
+
 def test_cloudflare_unreachable_is_unverified() -> None:
     """Test that a network failure leaves the token unverified, not rejected."""
     http = FakeHttp({CF_USER_URL: ConnectionRefusedError("refused")})

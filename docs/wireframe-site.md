@@ -10,8 +10,8 @@ taught, how the identity was applied, and how the code and art were made.
 
 ## Sources and release status
 
-Every claim describes wireframe 0.4.0-alpha1, to be tagged on 2 December 2026,
-unless the page labels it as history. The sources are, in order of authority:
+Every claim describes wireframe 0.4.0-alpha1, tagged on 2 December 2026, unless
+the page labels it as history. The sources are, in order of authority:
 
 1. The library's source, which settles any disagreement.
 2. The sample crate under `templates/wireframe/samples/`, which compiles and

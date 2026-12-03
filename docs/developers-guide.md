@@ -1541,10 +1541,15 @@ rests on, and the provenance of the art. Four mechanisms are specific to it.
   the lines between `// ANCHOR: name` and `// ANCHOR_END: name`.
   `test_every_sample_panel_is_a_run_of_its_sample` and
   `test_every_anchor_a_panel_names_exists` hold panels and anchors to the
-  files, and `make wireframe-samples` compiles and runs the package. It needs a
-  Rust toolchain and the network, so it is not one of the commit gates. Until
-  0.4.0-alpha1 is published that target fails, and the samples run through a
-  scratch patch instead; see [wireframe sub-site](wireframe-site.md).
+  files, and `make wireframe-samples` compiles and runs the package against the
+  published wireframe crate that `wireframe_version` names. It needs a Rust
+  toolchain and the network, so it is not one of the commit gates. When a
+  release is published, relock with
+  `cargo fetch --manifest-path templates/wireframe/samples/Cargo.toml` before
+  running the target: `cargo update -p wireframe` cannot match a lock entry
+  that has no registry source. `pages bump` reads GitHub's latest release,
+  which skips pre-releases. The steps are in
+  [Moving to a new release](wireframe-site.md#moving-to-a-new-release).
 - **Copy controls.** `copy-code.ts` is rstest-bdd's copy button with
   `data-wf-copy` attributes and no telemetry hook. Command panels draw their
   `$` prompt in CSS, so it never reaches the clipboard.

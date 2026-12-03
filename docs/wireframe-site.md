@@ -55,6 +55,15 @@ samples meanwhile in a scratch copy whose `[patch.crates-io]` points
 `wireframe` at the candidate. Merging is safe, because nothing deploys on a
 merge to `main`.
 
+The committed lockfile has to agree with the flag, so its `wireframe` entry
+must carry no registry `source` while the flag is false. The scratch copy
+produces exactly that: under the patch, Cargo records the candidate as a path
+package, without `source` or `checksum`. After running
+`cargo update -p wireframe` in the scratch copy, copy its `Cargo.lock` back over
+`templates/wireframe/samples/Cargo.lock`, and leave the patch out of the
+committed `Cargo.toml`. The relock at publication then restores the registry
+entry.
+
 At publication, in this order:
 
 1. Confirm the published crates: `wireframe` and `wireframe_testing`, both at

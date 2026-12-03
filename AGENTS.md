@@ -279,11 +279,10 @@ browser's reduced-motion preference shows posters with per-plate Play controls
 until the visitor chooses a site mode. Every working example is cut, by mdBook
 `ANCHOR` markers, from the Cargo package under `templates/wireframe/samples/`,
 and `make wireframe-samples` compiles and runs it against the release named by
-`wireframe_version`. The site documents 0.4.0-alpha1 ahead of its publication,
-so that target fails and the site must not be deployed until the tag and crates
-exist; `wireframe_published` records the state, and
-[wireframe sub-site](docs/wireframe-site.md) lists what to change at
-publication. The library's users' guide and migration guide are audited and
+`wireframe_version`, 0.4.0-alpha1, published on 2 December 2026.
+`wireframe_published` records whether the documented release exists, and
+[wireframe sub-site](docs/wireframe-site.md) lists what to change when the
+release moves. The library's users' guide and migration guide are audited and
 tested, so check a claim against them and the source before changing it.
 
 ### Prefer semantic classes over literal colours

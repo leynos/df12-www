@@ -145,7 +145,7 @@ def _judge_cloudflare_token(
     """
     record = json_object(json_object(response.body).get("result"))
     status = record.get("status")
-    if not isinstance(status, str) or not status:
+    if not isinstance(status, str) or not status.strip():
         detail = "accepted, but not checked; Cloudflare did not report its status"
         return CredentialCheck(CLOUDFLARE_LABEL, CheckOutcome.UNVERIFIED, detail)
     if status != "active":

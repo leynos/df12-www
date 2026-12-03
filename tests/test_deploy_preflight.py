@@ -340,8 +340,22 @@ def test_cloudflare_bad_request_is_rejected() -> None:
 
 @pytest.mark.parametrize(
     "result",
-    [None, {}, {"id": "tok"}, {"id": "tok", "status": ""}, {"status": 3}],
-    ids=["no-result", "empty", "no-status", "blank-status", "non-string-status"],
+    [
+        None,
+        {},
+        {"id": "tok"},
+        {"id": "tok", "status": ""},
+        {"id": "tok", "status": "  "},
+        {"status": 3},
+    ],
+    ids=[
+        "no-result",
+        "empty",
+        "no-status",
+        "blank-status",
+        "whitespace-status",
+        "non-string-status",
+    ],
 )
 def test_cloudflare_token_without_status_is_unverified(result: object) -> None:
     """Test that a verify reply that states no status does not block a deploy."""

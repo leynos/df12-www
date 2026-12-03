@@ -112,9 +112,10 @@ checked-in configuration record that guarantees reproducible builds.
 
 `PageContentGenerator.render()` renders a bundle into memory as a
 `RenderedDocument`, and `RenderedDocument.write()` publishes it.
-`df12_pages/cli.py` only parses `pages generate` into a `GenerateRequest`,
-validates it, and hands it to `build_sites` in `df12_pages/site_build.py`,
-which owns everything after that. Its `_publish_documents` helper owns the
+`df12_pages/cli.py` only parses `pages generate` into `GenerateOptions`,
+converts them to a `GenerateRequest`, validates it, and hands it to
+`build_sites` in `df12_pages/site_build.py`, which owns everything after that
+and knows nothing of the command line. Its `_publish_documents` helper owns the
 scheduling: it renders a worker-sized batch of bundles through a
 `ThreadPoolExecutor` and writes each document in configuration order, so the
 published output does not depend on which worker finished first.

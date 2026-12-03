@@ -103,7 +103,7 @@ from requests.adapters import HTTPAdapter
 
 from df12_pages import cli, site_build
 from df12_pages._constants import PAGE_META_TEMPLATE
-from df12_pages.cli import _require_free_threaded_cpython, generate
+from df12_pages.cli import GenerateOptions, _require_free_threaded_cpython, generate
 from df12_pages.config import PageConfig, ThemeConfig
 from df12_pages.generator import PageContentGenerator
 from df12_pages.generator.document_fetch import _retrying_session
@@ -121,7 +121,6 @@ from df12_pages.generator.page_generator import (
     resolve_document_source,
 )
 from df12_pages.generator.renderer import MermaidRenderer
-from df12_pages.site_build import GenerateRequest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 #: The build timestamp the rendering tests stamp prepared documents with.
@@ -1485,7 +1484,7 @@ def test_the_doc_worker_default_is_eight(
     )
     recorded = _record_generated_workers(monkeypatch, site_config)
 
-    generate(request=GenerateRequest(page="main-page"))
+    generate(options=GenerateOptions(page="main-page"))
 
     assert recorded == [site_build.DEFAULT_DOC_WORKERS]
 
@@ -1981,7 +1980,7 @@ def test_generate_forwards_doc_workers_to_the_main_site(
     )
     recorded = _record_generated_workers(monkeypatch, site_config)
 
-    generate(request=GenerateRequest(page="main-page", doc_workers=3))
+    generate(options=GenerateOptions(page="main-page", doc_workers=3))
 
     assert recorded == [3]
 
@@ -1997,7 +1996,7 @@ def test_generate_forwards_doc_workers_to_a_subsite(
     site_config = SimpleNamespace(pages={}, sites={"sub": subsite})
     recorded = _record_generated_workers(monkeypatch, site_config)
 
-    generate(request=GenerateRequest(site="sub", page="sub-page", doc_workers=5))
+    generate(options=GenerateOptions(site="sub", page="sub-page", doc_workers=5))
 
     assert recorded == [5]
 
@@ -2114,4 +2113,4 @@ def test_generate_logs_one_total_for_the_whole_invocation(
 def test_generate_rejects_zero_document_workers() -> None:
     """Reject an invalid pool size before doing any build work."""
     with pytest.raises(ValueError, match="--doc-workers must be at least one"):
-        generate(request=GenerateRequest(doc_workers=0))
+        generate(options=GenerateOptions(doc_workers=0))

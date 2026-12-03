@@ -2883,7 +2883,31 @@ highlighted code block; one broken diagram does not abort a build. Results are
 cached per source text for the renderer's lifetime, including a failure, so a
 repeated diagram shells out once.
 
-### 9.4. Concurrent document workers
+### 9.4. From `pages generate` to `build_sites`
+
+`pages generate` crosses one boundary, from the command line to the build:
+
+- `df12_pages.cli` owns the command line. `GenerateOptions` carries the
+  Cyclopts flags and the `INPUT_*` variables that set them, flattened into
+  `generate`'s own flags by `Parameter(name="*")`. `generate` converts the
+  options with `GenerateOptions.to_request`, validates the request, loads the
+  site config, reads the GitHub token from the environment, and calls
+  `build_sites`.
+- `df12_pages.site_build` owns the build and imports nothing from Cyclopts.
+  `GenerateRequest` holds what to render, and `GenerateRequest.validate` holds
+  the usage rules, raising `PagesUsageError` with the message the command
+  prints. `build_sites` routes the request to one sub-site, the main site, or
+  the main site and every sub-site. `BuildSettings` carries the worker count
+  and the token to every site in the run, and `DocumentOverrides` carries the
+  template root, the single-bundle source URL and output folder overrides, and
+  the token to each bundle's generator.
+
+`GenerateOptions` and `GenerateRequest` mirror each other field for field;
+`tests/test_site_build.py` fails if they drift. Add a flag to both, with its
+help text and any `INPUT_*` variable on the options and any usage rule on the
+request.
+
+### 9.5. Concurrent document workers
 
 `df12_pages.site_build._publish_documents` renders one site's bundles through a
 `ThreadPoolExecutor` when `--doc-workers` (or `INPUT_DOC_WORKERS`) is greater

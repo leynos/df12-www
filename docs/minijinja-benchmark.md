@@ -120,12 +120,12 @@ These log lines describe the work inside one process; they are not the
 fresh-process figures in the tables above. `_write_documents` runs once per
 site, so its total covers that site's ordered writes plus the waits between
 batches, and its worker count is the smaller of the limit and that site's
-bundle count. The `generate` total spans every requested site, but starts after
-configuration is loaded and stops before the process exits. Comparing either
-with the sweep means accounting for interpreter start-up, configuration loading
-and the sites that have no document bundles; the sweep remains the recorded
-measurement, and these lines are a sanity check on its shape rather than a
-reproduction of it.
+bundle count. The `build_sites` total spans every requested site, but starts
+after configuration is loaded and stops before the process exits. Comparing
+either with the sweep means accounting for interpreter start-up, configuration
+loading and the sites that have no document bundles; the sweep remains the
+recorded measurement, and these lines are a sanity check on its shape rather
+than a reproduction of it.
 
 A separate interleaved run compared the previous MiniJinja commit with the
 worker implementation. The 3.15.2t controls used the same interpreter and

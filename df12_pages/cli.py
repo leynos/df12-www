@@ -24,6 +24,7 @@ Regenerate a single page into a custom directory:
 
 from __future__ import annotations
 
+import dataclasses as dc
 import logging
 import os
 import subprocess
@@ -46,6 +47,7 @@ from .deploy import (
 )
 from .releases import GitHubReleaseClient
 from .site_build import (
+    DEFAULT_DOC_WORKERS,
     GenerateRequest,
     PagesUsageError,
     build_sites,
@@ -62,7 +64,45 @@ _log = logging.getLogger(__name__)
 app = App(name="pages", config=cyclopts.config.Env("INPUT_", command=False))  # type: ignore[unknown-argument]
 
 
-_DEFAULT_REQUEST = GenerateRequest()
+@Parameter(name="*")
+@dc.dataclass(frozen=True, slots=True)
+class GenerateOptions:
+    """``pages generate``'s flags, with the ``INPUT_*`` variables that set them.
+
+    The fields are flattened into the command's own flags, so ``--page``,
+    ``--site``, and the rest keep their names. They mirror
+    :class:`~df12_pages.site_build.GenerateRequest` field for field, and
+    :meth:`to_request` hands them over, so the build never sees the command
+    line.
+    """
+
+    page: typ.Annotated[
+        str | None, Parameter(help="Page identifier", env_var="INPUT_PAGE")
+    ] = None
+    source_url: typ.Annotated[
+        str | None,
+        Parameter(help="Override the page source URL", env_var="INPUT_SOURCE_URL"),
+    ] = None
+    output_dir: typ.Annotated[
+        Path | None,
+        Parameter(help="Override the output folder", env_var="INPUT_OUTPUT_DIR"),
+    ] = None
+    site: typ.Annotated[
+        str | None, Parameter(help="Generate a specific sub-site only")
+    ] = None
+    doc_workers: typ.Annotated[
+        int, Parameter(help="Concurrent documentation bundles")
+    ] = DEFAULT_DOC_WORKERS
+    all_sites: typ.Annotated[
+        bool, Parameter(help="Generate main site and all sub-sites")
+    ] = False
+
+    def to_request(self) -> GenerateRequest:
+        """Return the build request these options describe."""
+        return GenerateRequest(**dc.asdict(self))
+
+
+_DEFAULT_OPTIONS = GenerateOptions()
 
 
 @app.command(help="Generate static HTML documentation pages from Markdown.")
@@ -71,7 +111,7 @@ def generate(
     config: typ.Annotated[
         Path, Parameter(help="Path to site config", env_var="INPUT_CONFIG")
     ] = DEFAULT_CONFIG,
-    request: GenerateRequest = _DEFAULT_REQUEST,
+    options: GenerateOptions = _DEFAULT_OPTIONS,
 ) -> None:
     """Generate documentation pages for the requested site configuration.
 
@@ -80,7 +120,7 @@ def generate(
     config : Path, optional
         Path to the ``pages.yaml`` configuration file (overridable via
         ``INPUT_CONFIG``).
-    request : GenerateRequest, optional
+    options : GenerateOptions, optional
         Which page or sites to render, single-page overrides, and the worker
         count; each field is a flag of its own, such as ``--page`` or
         ``--all-sites``.
@@ -100,6 +140,7 @@ def generate(
         If ``source_url`` or ``output_dir`` overrides are supplied when more
         than one page is requested, or a named page does not exist.
     """
+    request = options.to_request()
     request.validate()
     site_config = load_site_config(config)
     build_sites(site_config, request, _github_token())

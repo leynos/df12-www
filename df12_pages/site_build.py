@@ -22,8 +22,6 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import batched
 from pathlib import Path
 
-from cyclopts import Parameter
-
 from .about_page import AboutPageBuilder
 from .config import SharedContentPageChrome, SiteConfig
 from .content_page import ContentPageGenerator
@@ -49,35 +47,35 @@ class PagesUsageError(ValueError):
     """A command-line argument combination the generator cannot honour."""
 
 
-@Parameter(name="*")
 @dc.dataclass(frozen=True, slots=True)
 class GenerateRequest:
-    """What ``pages generate`` was asked to render.
+    """What a build was asked to render.
 
-    The fields are flattened into the command's own flags, so ``--page``,
-    ``--site``, and the rest keep their names.
+    The command line builds one from ``pages generate``'s flags, but the
+    request knows nothing of them beyond the names its usage errors quote.
+
+    Attributes
+    ----------
+    page : str or None
+        Render only this documentation bundle or content page.
+    source_url : str or None
+        Override the single bundle's source URL.
+    output_dir : Path or None
+        Override the single bundle's output folder.
+    site : str or None
+        Render only this sub-site.
+    doc_workers : int
+        Maximum number of documentation bundles rendered concurrently.
+    all_sites : bool
+        Render the main site and then every sub-site.
     """
 
-    page: typ.Annotated[
-        str | None, Parameter(help="Page identifier", env_var="INPUT_PAGE")
-    ] = None
-    source_url: typ.Annotated[
-        str | None,
-        Parameter(help="Override the page source URL", env_var="INPUT_SOURCE_URL"),
-    ] = None
-    output_dir: typ.Annotated[
-        Path | None,
-        Parameter(help="Override the output folder", env_var="INPUT_OUTPUT_DIR"),
-    ] = None
-    site: typ.Annotated[
-        str | None, Parameter(help="Generate a specific sub-site only")
-    ] = None
-    doc_workers: typ.Annotated[
-        int, Parameter(help="Concurrent documentation bundles")
-    ] = DEFAULT_DOC_WORKERS
-    all_sites: typ.Annotated[
-        bool, Parameter(help="Generate main site and all sub-sites")
-    ] = False
+    page: str | None = None
+    source_url: str | None = None
+    output_dir: Path | None = None
+    site: str | None = None
+    doc_workers: int = DEFAULT_DOC_WORKERS
+    all_sites: bool = False
 
     @property
     def overrides_output(self) -> bool:

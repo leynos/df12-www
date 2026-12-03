@@ -358,6 +358,53 @@ def test_cloudflare_token_without_status_is_unverified(result: object) -> None:
     )
 
 
+_CF_UNSUCCESSFUL = HttpResponse(
+    200, {"success": False, "errors": [{"code": 7003, "message": "Upstream error"}]}
+)
+_CF_ZONE = HttpResponse(
+    200, {"success": True, "result": {"account": {"id": ACCOUNT_ID}}}
+)
+
+
+@pytest.mark.parametrize(
+    ("replies", "zone_id", "asked"),
+    [
+        ({CF_USER_URL: _CF_UNSUCCESSFUL}, ZONE_ID, [CF_USER_URL]),
+        ({CF_USER_URL: _CF_UNSUCCESSFUL}, None, [CF_USER_URL]),
+        (
+            {CF_USER_URL: CF_INVALID, CF_ZONE_URL: _CF_UNSUCCESSFUL},
+            ZONE_ID,
+            [CF_USER_URL, CF_ZONE_URL],
+        ),
+        (
+            {
+                CF_USER_URL: CF_INVALID,
+                CF_ZONE_URL: _CF_ZONE,
+                CF_ACCOUNT_URL: _CF_UNSUCCESSFUL,
+            },
+            ZONE_ID,
+            [CF_USER_URL, CF_ZONE_URL, CF_ACCOUNT_URL],
+        ),
+    ],
+    ids=["user-endpoint", "user-endpoint-no-zone", "zone-read", "account-verify"],
+)
+def test_cloudflare_ok_status_without_success_is_unverified(
+    replies: dict[str, HttpResponse], zone_id: str | None, asked: list[str]
+) -> None:
+    """Test that an HTTP 200 reporting ``success: false`` blocks nothing.
+
+    The status says Cloudflare answered, and the envelope says it could not
+    do what was asked; neither refuses the token. A zone read that fails
+    this way stops the check there, without verifying under the account.
+    """
+    http = FakeHttp(replies)
+
+    check = preflight.check_cloudflare_token("tok", zone_id, _ctx(http))
+
+    assert check.outcome is CheckOutcome.UNVERIFIED
+    assert [url for url, _ in http.requests] == asked
+
+
 def test_cloudflare_unreachable_is_unverified() -> None:
     """Test that a network failure leaves the token unverified, not rejected."""
     http = FakeHttp({CF_USER_URL: ConnectionRefusedError("refused")})

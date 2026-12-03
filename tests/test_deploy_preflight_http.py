@@ -233,7 +233,12 @@ def test_a_rejected_key_stops_the_command_end_to_end(
     deploy_dir: Path,
     command: str,
 ) -> None:
-    """Test that an expired key stops each command before the backend is touched."""
+    """Test that an expired key stops each command before anything is written.
+
+    The rejected key must not reach the config file either: the error tells
+    the operator to replace it, so storing it first would undo their fix.
+    """
+    before = deploy_dir.read_bytes()
     FakeIssuers(
         {
             SCW_KEY_URL: json_reply(401, {"reason": "expired"}),
@@ -249,6 +254,25 @@ def test_a_rejected_key_stops_the_command_end_to_end(
         "stderr must be exactly one error line naming the rejected key"
     )
     assert calls == [], "neither the backend bucket nor tofu may run"
+    assert deploy_dir.read_bytes() == before, "a rejected key must not be saved"
+
+
+def test_pages_preflight_never_writes_the_config(
+    monkeypatch: pytest.MonkeyPatch, deploy_dir: Path
+) -> None:
+    """Test that the stand-alone check reads the config and leaves it alone."""
+    before = deploy_dir.read_bytes()
+    FakeIssuers(
+        {
+            SCW_KEY_URL: json_reply(200, {"expires_at": None}),
+            CF_USER_URL: json_reply(200, CF_ACTIVE),
+        }
+    ).install(monkeypatch)
+
+    code = _run_main(monkeypatch, "preflight", "--config-path", str(deploy_dir))
+
+    assert code == 0
+    assert deploy_dir.read_bytes() == before
 
 
 def test_an_unverified_token_lets_apply_continue_end_to_end(
@@ -270,3 +294,6 @@ def test_an_unverified_token_lets_apply_continue_end_to_end(
     assert code == 0
     assert capsys.readouterr().err == ""
     assert calls == ["ensure", "init", "apply"], "the apply must run in full"
+    assert "scw_access_key" in deploy_dir.read_text(encoding="utf-8"), (
+        "credentials that pass the check must still be saved"
+    )

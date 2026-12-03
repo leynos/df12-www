@@ -1,12 +1,13 @@
 """Deploy pipeline: credential management, backend bootstrap, OpenTofu orchestration.
 
-This package powers the ``pages init|plan|apply`` sub-commands.
-It is split into two submodules:
+This package powers the ``pages preflight|init|plan|apply`` sub-commands.
+It is split into these submodules:
 
 * :mod:`._credentials` — loading, resolving, and persisting credentials.
 * :mod:`._backend` — backend config, HCL rendering, and temporary file helpers.
-* :mod:`._preflight` — asking each credential's issuer whether it is still
-  live and when it expires.
+* :mod:`._preflight` — choosing which credentials a deploy uses and asking
+  each one's issuer whether it is still live and when it expires, with
+  :mod:`._http`, :mod:`._verdicts`, and :mod:`._issuers` beneath it.
 
 ``ensure_backend_bucket``, ``preflight_credentials``, ``run_tofu``, and the
 ``*_stack`` orchestration functions live in this module so that test monkeypatching via
@@ -107,8 +108,19 @@ def preflight_credentials(
         If an issuer reports a credential expired, disabled, or invalid.
     """
     checks = check_credentials(creds, site, ctx, backend=backend)
+    _report_checks(checks)
+    _refuse_rejections(checks)
+    return checks
+
+
+def _report_checks(checks: cabc.Iterable[CredentialCheck]) -> None:
+    """Log each check at the level its verdict warrants."""
     for check in checks:
         logger.log(_REPORT_LEVELS[check.outcome], "%s", check.describe())
+
+
+def _refuse_rejections(checks: cabc.Iterable[CredentialCheck]) -> None:
+    """Raise :class:`CredentialError` naming every credential an issuer rejected."""
     rejected = [c.credential for c in checks if c.outcome is CheckOutcome.REJECTED]
     if rejected:
         msg = (
@@ -116,7 +128,6 @@ def preflight_credentials(
             "replace the credential, or pass --no-preflight to skip the check"
         )
         raise CredentialError(msg)
-    return checks
 
 
 def ensure_backend_bucket(
@@ -309,10 +320,12 @@ class CredentialSource:
         Pre-resolved credentials; when ``None`` they are merged from the
         environment and the config file.
     save : bool
-        Persist resolved credentials back to *config_path*.
+        Persist the credentials back to *config_path*, once the pre-flight
+        has passed, so that a credential an issuer rejects is never stored.
     preflight : bool
         Check the credentials with their issuers, via
-        :func:`preflight_credentials`, before anything else runs.
+        :func:`preflight_credentials`, before they are saved and before the
+        backend bucket or OpenTofu is touched.
     """
 
     config_path: Path = DEFAULT_CONFIG_PATH
@@ -338,13 +351,15 @@ def _vet(deploy_config: DeployConfig, creds: CredentialSet) -> list[CredentialCh
 
 
 def _prepare(source: CredentialSource) -> tuple[DeployConfig, CredentialSet]:
-    """Load the config and resolve, and optionally vet, the credentials."""
+    """Load the config, resolve the credentials, vet them, and only then save them."""
     deploy_config = _load_config(source.config_path)
     creds = source.credentials or resolve_credentials(
-        config_path=source.config_path, config=deploy_config, save=source.save
+        config_path=source.config_path, config=deploy_config, save=False
     )
     if source.preflight:
         _vet(deploy_config, creds)
+    if source.save:
+        save_credentials(creds, path=source.config_path, existing=deploy_config)
     return deploy_config, creds
 
 

@@ -88,10 +88,15 @@ class CredentialOverrides:
     """S3-compatible endpoint URL."""
 
     save: bool = True
-    """Persist the resolved credentials back to the config file."""
+    """Persist the resolved credentials back to the config file, once the
+    credential pre-flight has passed."""
 
     def resolve(self, config_path: Path) -> CredentialSet:
-        """Merge these overrides with the environment and the stored config."""
+        """Merge these overrides with the environment and the stored config.
+
+        Nothing is written here: the stack saves the credentials, when
+        ``save`` asks it to, only after the pre-flight has passed.
+        """
         return resolve_credentials(
             config_path=config_path,
             aws_access_key_id=self.aws_access_key_id,
@@ -102,7 +107,7 @@ class CredentialOverrides:
             github_token=self.github_token,
             region=self.region,
             s3_endpoint=self.s3_endpoint,
-            save=self.save,
+            save=False,
         )
 
 

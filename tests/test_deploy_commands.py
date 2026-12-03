@@ -138,7 +138,7 @@ def test_init_passes_credential_overrides_to_resolution(
             "s3_endpoint": None,
             "save": False,
         }
-    ], "every override must reach resolution, and --no-save must stop the write"
+    ], "every override must reach resolution, which must never write"
     assert [(s.credentials, s.save) for s in sources] == [(resolved, False)], (
-        "the stack must run with the resolved credentials, unsaved"
+        "--no-save must reach the stack, which saves only after the pre-flight"
     )

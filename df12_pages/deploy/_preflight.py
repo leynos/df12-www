@@ -40,6 +40,9 @@ DEFAULT_WARN_WITHIN = dt.timedelta(days=30)
 
 _HTTP_TIMEOUT_SECONDS = 15
 _HTTP_OK = 200
+#: Statuses with which Cloudflare refuses a token; any other failure is
+#: Cloudflare failing to answer, which says nothing about the token.
+_CLOUDFLARE_REFUSALS = frozenset({400, 401, 403})
 
 SCALEWAY_LABEL = "Scaleway API key"
 CLOUDFLARE_LABEL = "Cloudflare API token"
@@ -336,12 +339,28 @@ def _cloudflare_error(response: HttpResponse) -> str:
     return f"HTTP {response.status}"
 
 
-def _cloudflare_rejection(response: HttpResponse) -> CredentialCheck:
-    """Report a token Cloudflare refused, quoting its reason."""
+def _cloudflare_refused(response: HttpResponse) -> bool:
+    """Whether Cloudflare refused the token, rather than failing to answer."""
+    return response.status in _CLOUDFLARE_REFUSALS
+
+
+def _cloudflare_failure(response: HttpResponse) -> CredentialCheck:
+    """Report an unsuccessful Cloudflare answer.
+
+    A refusal rejects the token, quoting Cloudflare's reason. Any other
+    failure, such as a rate limit or a server error, establishes nothing
+    about the token, so it is reported as unverified.
+    """
+    if _cloudflare_refused(response):
+        return CredentialCheck(
+            CLOUDFLARE_LABEL,
+            CheckOutcome.REJECTED,
+            f"was rejected by Cloudflare ({_cloudflare_error(response)})",
+        )
     return CredentialCheck(
         CLOUDFLARE_LABEL,
-        CheckOutcome.REJECTED,
-        f"was rejected by Cloudflare ({_cloudflare_error(response)})",
+        CheckOutcome.UNVERIFIED,
+        f"not checked; Cloudflare answered {_cloudflare_error(response)}",
     )
 
 
@@ -379,7 +398,7 @@ def _check_account_owned_token(
     zone_path = urllib.parse.quote(zone_id, safe="")
     zone = ctx.http_get(f"{CLOUDFLARE_API}/zones/{zone_path}", headers)
     if not _cloudflare_succeeded(zone):
-        return _cloudflare_rejection(zone)
+        return _cloudflare_failure(zone)
     account_id = _zone_account_id(zone)
     if account_id is None:
         detail = "accepted, but expiry not checked; the zone names no account"
@@ -427,8 +446,8 @@ def check_cloudflare_token(
         user = context.http_get(f"{CLOUDFLARE_API}/user/tokens/verify", headers)
         if _cloudflare_succeeded(user):
             return _judge_cloudflare_token(user, context)
-        if not zone_id:
-            return _cloudflare_rejection(user)
+        if not (zone_id and _cloudflare_refused(user)):
+            return _cloudflare_failure(user)
         return _check_account_owned_token(headers, zone_id, context)
     except OSError as exc:
         return _unreachable(CLOUDFLARE_LABEL, "Cloudflare", exc)

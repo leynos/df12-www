@@ -164,11 +164,12 @@ pages preflight --config-path ~/.config/df12-www/config.toml
   verified directly. An account-owned token is verified under the account that
   owns `cloudflare_zone_id`.
 - An expired, disabled, or invalid credential stops the command with exit
-  status 1. A credential that expires within 30 days, or one whose expiry
-  cannot be read, only warns. So does one whose issuer cannot be reached or
-  answers with a rate limit, a server error, or a reply without the token's
-  status, since that says nothing about the credential. The policy is recorded
-  in [ADR 0002](adrs/adr-0002-credential-pre-flight-verdicts.md).
+  status 1, and is not saved to `config.toml`; credentials are written back
+  only once the check has passed. A credential that expires within 30 days, or
+  one whose expiry cannot be read, only warns. So does one whose issuer cannot
+  be reached or answers with a rate limit, a server error, or a reply without
+  the token's status, since that says nothing about the credential. The policy
+  is recorded in [ADR 0002](adrs/adr-0002-credential-pre-flight-verdicts.md).
 - Pass `--no-preflight` to `init`, `plan`, or `apply` to skip the check, for
   example when working offline.
 

@@ -2977,11 +2977,10 @@ newer; with an older uv, running the tool once with `uvx` warms the cache.
 ## Deploy commands and the credential pre-flight
 
 The `pages preflight`, `init`, `plan`, and `apply` commands deploy the site
-with OpenTofu. They are maintainer tooling, so their operator guidance lives
-here and in the [deployment guide](deploy.md) rather than in the users' guide,
-which covers the published sub-sites. The deployment guide holds the full
-procedure; this section covers the code and the behaviour a maintainer needs
-before running it.
+with OpenTofu. The [users' guide](users-guide.md#9-deploying-the-site)
+summarizes them for operators, and the [deployment guide](deploy.md) holds the
+full procedure; this section covers the code and the behaviour a maintainer
+needs before changing it.
 
 ### Where the code lives
 
@@ -2995,24 +2994,32 @@ before running it.
 - `df12_pages/deploy/__init__.py` runs the stacks. A `CredentialSource` says
   where a command's credentials come from: the config file, any credentials
   already resolved, whether to save them, and whether to vet them. The
-  `_stack_run` context manager loads the config, resolves the credentials, runs
-  the pre-flight with the resolved backend, builds the subprocess environment,
-  and writes the temporary backend and tfvars files, which it removes
-  afterwards. `preflight_stack` runs only the pre-flight, and never writes the
-  config file.
-- `df12_pages/deploy/_preflight.py` holds the checks. Each returns a
-  `CredentialCheck` rather than raising, so that one pass reports every
-  credential; `preflight_credentials` logs them and raises `CredentialError`
-  only on a rejection. `check_credentials` chooses which credentials to check.
-  The `CheckContext` bundles the HTTP client, the clock, and the warning
-  window, and the client is any `HttpGet`: `urllib_get` in a deploy, which
-  returns an error status rather than raising and turns an unreachable issuer
-  or a malformed reply into `OSError`.
+  `_stack_run` context manager loads the config, resolves the credentials
+  without writing them, runs the pre-flight with the resolved backend, and only
+  then saves the credentials, so a credential an issuer rejects is never
+  stored. It then builds the subprocess environment and writes the temporary
+  backend and tfvars files, which it removes afterwards. `preflight_stack` runs
+  only the pre-flight, and never writes the config file.
+  `preflight_credentials` runs the checks, logs them, and raises
+  `CredentialError` only on a rejection.
+- The checks are split by reason to change. `df12_pages/deploy/_preflight.py`
+  chooses which credentials a deploy uses, in `check_credentials`, and exports
+  what callers need from the modules beneath it:
+  - `_issuers.py` speaks Scaleway IAM's and Cloudflare's protocols;
+  - `_verdicts.py` holds the four verdicts, the expiry policy, and the
+    `CheckContext` that bundles the HTTP client, the clock, and the warning
+    window;
+  - `_http.py` is the client: any `HttpGet` will do, and in a deploy it is
+    `urllib_get`, which returns an error status rather than raising and turns
+    an unreachable issuer or a malformed reply into `OSError`.
+
+  Each check returns a `CredentialCheck` rather than raising, so that one pass
+  reports every credential.
 
 Tests inject a fake `HttpGet` through the `CheckContext`, as
 `tests/test_deploy_preflight.py` does, or patch `urllib.request.urlopen` with
 `FakeIssuers` from `tests/support/issuer_http.py` to run the real client. The
-end-to-end tests in that file and the scenarios in
+end-to-end tests in `tests/test_deploy_preflight_http.py` and the scenarios in
 `features/deploy_config.feature` take the second route, from `cli.main` or the
 stack functions to the issuers' replies. Patch the stack's collaborators on the
 `df12_pages.deploy` package, where `_stack_run` looks them up.
@@ -3046,10 +3053,8 @@ See
 [the deployment guide's pre-flight section](deploy.md#credential-pre-flight)
 for the details.
 
-### Upgrading from a checkout without the pre-flight
+### Upgrading
 
-`init`, `plan`, and `apply` now check the credentials first by default, which
-needs outbound HTTPS to `api.scaleway.com` and `api.cloudflare.com`. A deploy
-that used to run with a stale or under-scoped credential now stops or warns
-before the backend is touched. To keep the old behaviour, for example in a
-pipeline without a route to those APIs, pass `--no-preflight`.
+The pre-flight is on by default from 0.2.0. See
+[Upgrading to 0.2.0](upgrading-to-0.2.0.md) for what changes for a deploy and
+how to keep the old behaviour.

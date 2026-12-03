@@ -101,14 +101,9 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from requests.adapters import HTTPAdapter
 
-from df12_pages import cli
+from df12_pages import cli, site_build
 from df12_pages._constants import PAGE_META_TEMPLATE
-from df12_pages.cli import (
-    _publish_documents,
-    _require_free_threaded_cpython,
-    _write_documents,
-    generate,
-)
+from df12_pages.cli import _require_free_threaded_cpython, generate
 from df12_pages.config import PageConfig, ThemeConfig
 from df12_pages.generator import PageContentGenerator
 from df12_pages.generator.document_fetch import _retrying_session
@@ -126,6 +121,7 @@ from df12_pages.generator.page_generator import (
     resolve_document_source,
 )
 from df12_pages.generator.renderer import MermaidRenderer
+from df12_pages.site_build import GenerateRequest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 #: The build timestamp the rendering tests stamp prepared documents with.
@@ -1374,7 +1370,7 @@ def _stub_render_in_order(  # noqa: PLR0913 -- one knob per ordering scenario
             sections,
         )
 
-    monkeypatch.setattr(cli, "ThreadPoolExecutor", make_executor)
+    monkeypatch.setattr(site_build, "ThreadPoolExecutor", make_executor)
     monkeypatch.setattr(PageContentGenerator, "render", render)
 
 
@@ -1388,7 +1384,7 @@ def test_write_documents_serial_builds_publish_in_configuration_order(
         dc.replace(page_config, key=key, output_dir=tmp_path / key) for key in keys
     ]
 
-    paths = list(_write_documents(pages, 1))
+    paths = list(site_build._write_documents(pages, 1))
 
     assert [path.parent.name for path in paths] == keys
     assert [path.read_text() for path in paths] == [
@@ -1406,7 +1402,7 @@ def test_write_documents_spanning_batches_publish_in_configuration_order(
         dc.replace(page_config, key=key, output_dir=tmp_path / key) for key in keys
     ]
 
-    paths = list(_write_documents(pages, 2))
+    paths = list(site_build._write_documents(pages, 2))
 
     assert [path.parent.name for path in paths] == keys
 
@@ -1426,8 +1422,8 @@ def test_write_documents_reports_the_effective_worker_count(
         for index in range(2)
     ]
 
-    with caplog.at_level(logging.INFO, logger="df12_pages.cli"):
-        list(_write_documents(pages, 2))
+    with caplog.at_level(logging.INFO, logger="df12_pages.site_build"):
+        list(site_build._write_documents(pages, 2))
 
     assert "rendering 2 document bundle(s) with 2 effective worker(s)" in caplog.text
     assert "(limit 2)" in caplog.text
@@ -1462,8 +1458,8 @@ def test_write_documents_reports_the_effective_concurrency(  # noqa: PLR0913, PL
         for index in range(page_count)
     ]
 
-    with caplog.at_level(logging.INFO, logger="df12_pages.cli"):
-        list(_write_documents(pages, workers))
+    with caplog.at_level(logging.INFO, logger="df12_pages.site_build"):
+        list(site_build._write_documents(pages, workers))
 
     assert (
         f"rendering {page_count} document bundle(s) with {effective} effective"
@@ -1479,7 +1475,7 @@ def test_the_doc_worker_default_is_eight(
     page_config: PageConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The CLI default reaches the writer unchanged."""
-    assert cli.DEFAULT_DOC_WORKERS == EXPECTED_DEFAULT_WORKERS
+    assert site_build.DEFAULT_DOC_WORKERS == EXPECTED_DEFAULT_WORKERS
     page = dc.replace(page_config, key="main-page", output_dir=tmp_path)
     site_config = SimpleNamespace(
         pages={"main-page": page},
@@ -1489,9 +1485,9 @@ def test_the_doc_worker_default_is_eight(
     )
     recorded = _record_generated_workers(monkeypatch, site_config)
 
-    generate(page="main-page")
+    generate(request=GenerateRequest(page="main-page"))
 
-    assert recorded == [cli.DEFAULT_DOC_WORKERS]
+    assert recorded == [site_build.DEFAULT_DOC_WORKERS]
 
 
 @given(
@@ -1515,7 +1511,7 @@ def test_any_worker_count_publishes_in_configuration_order(
     keys = [f"page{index}" for index in range(page_count)]
     pages = [dc.replace(page_config, key=key, output_dir=tmp_path) for key in keys]
 
-    paths = list(_write_documents(pages, workers))
+    paths = list(site_build._write_documents(pages, workers))
 
     assert [path.name for path in paths] == ["docs-test-shared-heading.html"] * (
         page_count
@@ -1569,7 +1565,7 @@ def test_any_completion_permutation_publishes_in_configuration_order(
     )
     pages = [dc.replace(page_config, key=key, output_dir=tmp_path) for key in keys]
 
-    paths = list(_write_documents(pages, workers))
+    paths = list(site_build._write_documents(pages, workers))
 
     prefix = page_config.filename_prefix
     shared_name = f"{prefix}shared-heading.html"
@@ -1749,10 +1745,10 @@ def test_a_render_failure_names_the_bundle_and_is_raised(
     monkeypatch.setattr(PageContentGenerator, "render", render)
 
     with (
-        caplog.at_level(logging.ERROR, logger="df12_pages.cli"),
+        caplog.at_level(logging.ERROR, logger="df12_pages.site_build"),
         pytest.raises(RuntimeError, match="upstream document is unreadable"),
     ):
-        list(_write_documents(pages, 1))
+        list(site_build._write_documents(pages, 1))
 
     assert "document bundle 'bad' failed to render" in caplog.text
 
@@ -1878,7 +1874,7 @@ def test_publish_documents_runs_only_the_injected_render(
             generated_at=BUILD_TIMESTAMP,
         )
 
-    paths = list(_publish_documents(pages, len(pages), render))
+    paths = list(site_build._publish_documents(pages, len(pages), render))
 
     assert sorted(rendered) == keys, "each bundle must be rendered exactly once"
     per_bundle = len(paths) // len(pages)
@@ -1904,7 +1900,7 @@ def test_document_workers_publish_overlaps_in_order(
         dc.replace(page_config, key=key, output_dir=tmp_path)
         for key in ("first", "second")
     ]
-    paths = list(_write_documents(pages, 2))
+    paths = list(site_build._write_documents(pages, 2))
     assert paths == [tmp_path / "docs-test-shared-heading.html"] * 2
     assert "Content from second." in paths[0].read_text()
     for page in pages:
@@ -1968,7 +1964,7 @@ def _record_generated_workers(
         recorded.append(workers)
         return iter(())
 
-    monkeypatch.setattr(cli, "_write_documents", record_workers)
+    monkeypatch.setattr(site_build, "_write_documents", record_workers)
     return recorded
 
 
@@ -1985,7 +1981,7 @@ def test_generate_forwards_doc_workers_to_the_main_site(
     )
     recorded = _record_generated_workers(monkeypatch, site_config)
 
-    generate(page="main-page", doc_workers=3)
+    generate(request=GenerateRequest(page="main-page", doc_workers=3))
 
     assert recorded == [3]
 
@@ -2001,7 +1997,7 @@ def test_generate_forwards_doc_workers_to_a_subsite(
     site_config = SimpleNamespace(pages={}, sites={"sub": subsite})
     recorded = _record_generated_workers(monkeypatch, site_config)
 
-    generate(site="sub", page="sub-page", doc_workers=5)
+    generate(request=GenerateRequest(site="sub", page="sub-page", doc_workers=5))
 
     assert recorded == [5]
 
@@ -2103,10 +2099,10 @@ def test_generate_logs_one_total_for_the_whole_invocation(
     site_config = SimpleNamespace(sites={})
     mocker.patch.object(cli, "load_site_config", return_value=site_config)
     mocker.patch.object(cli, "_github_token", return_value=None)
-    mocker.patch.object(cli, "_generate_main_site")
+    mocker.patch.object(site_build, "_generate_main_site")
     mocker.patch("time.perf_counter", side_effect=[100.0, 112.5])
 
-    with caplog.at_level(logging.INFO, logger="df12_pages.cli"):
+    with caplog.at_level(logging.INFO, logger="df12_pages.site_build"):
         generate()
 
     messages = [record.getMessage() for record in caplog.records]
@@ -2118,4 +2114,4 @@ def test_generate_logs_one_total_for_the_whole_invocation(
 def test_generate_rejects_zero_document_workers() -> None:
     """Reject an invalid pool size before doing any build work."""
     with pytest.raises(ValueError, match="--doc-workers must be at least one"):
-        generate(doc_workers=0)
+        generate(request=GenerateRequest(doc_workers=0))

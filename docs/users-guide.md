@@ -3,9 +3,9 @@
 This guide is for readers who need to use the published sub-sites as they exist
 today: operators, integrators, and other people who need the supported
 workflows without changing the implementation. It covers the user-facing
-surfaces that are currently documented in this repository. Maintainer-only
-build and extension guidance belongs in the
-[developers' guide](developers-guide.md).
+surfaces that are currently documented in this repository, and the `pages`
+commands operators use to deploy the site. Maintainer-only build and extension
+guidance belongs in the [developers' guide](developers-guide.md).
 
 ## 1. Where to start
 
@@ -360,3 +360,35 @@ Wireframe 0.4.0-alpha1 is targeted for release on 2 December 2026. It is not
 yet published, so the pages describe that date as a target. Links to the
 library's source and API reference point at the `v0.4.0-alpha1` tag and at
 docs.rs, and they resolve once the release exists.
+
+## 9. Deploying the site
+
+Operators deploy the site with four `pages` commands, which read their
+credentials and settings from `~/.config/df12-www/config.toml` (or the file
+named by `--config-path` or `DF12_CONFIG_FILE`):
+
+| Command           | What it does                                                                 |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `pages preflight` | Checks the deploy credentials with the services that issued them, and stops. |
+| `pages init`      | Checks the credentials, then initializes the OpenTofu backend and providers. |
+| `pages plan`      | Checks the credentials, then writes an OpenTofu plan.                        |
+| `pages apply`     | Checks the credentials, then applies a plan or the configuration.            |
+
+The check asks Scaleway about the Scaleway keys the deploy uses and Cloudflare
+about its API token, before the state bucket or OpenTofu is touched:
+
+- An expired, disabled, or refused credential stops the command with one
+  `error:` line and exit status 1, and is not saved to `config.toml`. Replace
+  it and run the command again.
+- A credential that expires within 30 days only warns, as does one whose
+  expiry or status cannot be read, and one whose issuer cannot be reached,
+  rate-limits the check, or fails. The command goes on.
+- `--no-preflight` on `init`, `plan`, or `apply` skips the check, for example
+  without network access to the issuers' APIs. Nothing is checked then, so the
+  credentials are saved as given, as they were before 0.2.0.
+
+The Cloudflare token needs Zone → DNS → Edit, Zone → Cache Purge → Purge, and
+Zone → Zone → Read. See the deployment guide's
+[credential pre-flight](deploy.md#credential-pre-flight) section for the full
+procedure, and [Upgrading to 0.2.0](upgrading-to-0.2.0.md) for what changed for
+existing deploys.

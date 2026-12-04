@@ -12,6 +12,7 @@ import dataclasses as dc
 import os
 import tempfile
 import typing as typ
+import urllib.parse
 from pathlib import Path
 
 import tomlkit
@@ -27,6 +28,21 @@ class BackendConfig:
     region: str
     endpoint: str | None = None
     encrypt: bool | None = None
+
+    @property
+    def on_scaleway(self) -> bool:
+        """Whether the state lives in Scaleway Object Storage, by its endpoint's host.
+
+        Only ``scw.cloud`` and its subdomains count, so an endpoint that
+        merely contains the string, such as ``scw.cloud.example.org``, is
+        never sent a Scaleway key. An endpoint without a scheme is read as a
+        bare host.
+        """
+        if not self.endpoint:
+            return False
+        endpoint = self.endpoint if "//" in self.endpoint else f"//{self.endpoint}"
+        host = (urllib.parse.urlsplit(endpoint).hostname or "").rstrip(".")
+        return host == "scw.cloud" or host.endswith(".scw.cloud")
 
     @classmethod
     def from_mapping(
@@ -177,8 +193,7 @@ def _materialize_backend_file(backend: BackendConfig, creds: CredentialSet) -> P
         lines.append("endpoints = { s3 = " + _format_hcl_value(backend.endpoint) + " }")
 
     has_encrypt = backend.encrypt is not None
-    force_disable_encrypt = backend.endpoint and "scw.cloud" in backend.endpoint
-    if force_disable_encrypt:
+    if backend.on_scaleway:
         lines.append("encrypt = false")
     elif has_encrypt:
         lines.append(f"encrypt = {str(backend.encrypt).lower()}")

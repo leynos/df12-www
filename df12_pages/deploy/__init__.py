@@ -1,13 +1,17 @@
 """Deploy pipeline: credential management, backend bootstrap, OpenTofu orchestration.
 
-This package powers the ``pages init|plan|apply`` sub-commands.
-It is split into two submodules:
+This package powers the ``pages preflight|init|plan|apply`` sub-commands.
+It is split into these submodules:
 
 * :mod:`._credentials` — loading, resolving, and persisting credentials.
 * :mod:`._backend` — backend config, HCL rendering, and temporary file helpers.
+* :mod:`._preflight` — choosing which credentials a deploy uses and asking
+  each one's issuer whether it is still live and when it expires, with
+  :mod:`._http`, :mod:`._verdicts`, and :mod:`._issuers` beneath it.
+* :mod:`._report` — the operator's wording for each check.
 
-``ensure_backend_bucket``, ``run_tofu``, and the ``*_stack`` orchestration
-functions live in this module so that test monkeypatching via
+``ensure_backend_bucket``, ``preflight_credentials``, ``run_tofu``, and the
+``*_stack`` orchestration functions live in this module so that test monkeypatching via
 ``monkeypatch.setattr(deploy, ...)`` affects all callers without needing to
 patch submodule references.
 
@@ -17,7 +21,10 @@ that tests can patch ``deploy.subprocess.run`` directly.
 
 from __future__ import annotations
 
+import contextlib
+import dataclasses as dc
 import json
+import logging
 import shutil
 import subprocess
 import typing as typ
@@ -44,6 +51,86 @@ from ._credentials import (
     resolve_credentials,
     save_credentials,
 )
+from ._preflight import (
+    CheckContext,
+    CheckOutcome,
+    CheckReason,
+    CredentialCheck,
+    DeploySite,
+    ExpiryPolicy,
+    check_credentials,
+    live_check_context,
+)
+from ._report import describe_check, rejection_message
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    import datetime as dt
+
+logger = logging.getLogger(__name__)
+
+_REPORT_LEVELS = {
+    CheckOutcome.VALID: logging.INFO,
+    CheckOutcome.EXPIRING: logging.WARNING,
+    CheckOutcome.UNVERIFIED: logging.WARNING,
+    CheckOutcome.REJECTED: logging.ERROR,
+}
+
+
+def preflight_credentials(
+    creds: CredentialSet,
+    site: DeploySite,
+    ctx: CheckContext,
+    *,
+    backend: BackendConfig | None = None,
+) -> list[CredentialCheck]:
+    """Ask the issuers about the deploy credentials, over HTTP, and stop on a rejection.
+
+    Every check is logged, one line per credential: a live credential at
+    ``INFO``, an approaching expiry or an unverifiable credential at
+    ``WARNING``, and a rejected one at ``ERROR``. Only a rejection stops the
+    deploy; a check that could not be completed leaves the decision to the
+    command that follows.
+
+    Parameters
+    ----------
+    creds : CredentialSet
+        Resolved credentials, after fallbacks.
+    site : DeploySite
+        The ``[site]`` settings that decide which credentials are checked.
+    ctx : CheckContext
+        The HTTP client that asks the issuers, and the expiry policy.
+    backend : BackendConfig or None, optional
+        The resolved state backend, whose key is checked too when the state
+        lives in Scaleway Object Storage.
+
+    Returns
+    -------
+    list[CredentialCheck]
+        The checks, when none was rejected.
+
+    Raises
+    ------
+    CredentialError
+        If an issuer reports a credential expired, disabled, or invalid.
+    """
+    checks = check_credentials(creds, site, ctx, backend=backend)
+    _report_checks(checks, now=ctx.expiry.now)
+    _refuse_rejections(checks)
+    return checks
+
+
+def _report_checks(checks: cabc.Iterable[CredentialCheck], *, now: dt.datetime) -> None:
+    """Log each check at the level its verdict warrants."""
+    for check in checks:
+        logger.log(_REPORT_LEVELS[check.outcome], "%s", describe_check(check, now=now))
+
+
+def _refuse_rejections(checks: cabc.Iterable[CredentialCheck]) -> None:
+    """Raise :class:`CredentialError` naming every credential an issuer rejected."""
+    message = rejection_message(checks)
+    if message is not None:
+        raise CredentialError(message)
 
 
 def ensure_backend_bucket(
@@ -224,24 +311,161 @@ def _run_tofu_init(
     return  # noqa: PLR1711 -- explicit success return requested by review
 
 
+@dc.dataclass(frozen=True, slots=True)
+class CredentialSource:
+    """Where a stack command's credentials come from, and how they are vetted.
+
+    Attributes
+    ----------
+    config_path : Path
+        The TOML config file holding the backend, site, and stored credentials.
+    credentials : CredentialSet or None
+        Pre-resolved credentials; when ``None`` they are merged from the
+        environment and the config file.
+    save : bool
+        Persist the credentials back to *config_path* before the backend
+        bucket or OpenTofu is touched. With ``preflight`` set, the save
+        follows the check, so a credential an issuer rejects is never
+        stored; with it cleared, nothing is checked and the credentials are
+        saved as resolved.
+    preflight : bool
+        Check the credentials with their issuers, via
+        :func:`preflight_credentials`, before they are saved and before the
+        backend bucket or OpenTofu is touched.
+    ctx : CheckContext or None
+        The HTTP client and expiry policy for the check; ``None`` means a
+        deploy's live context, from
+        :func:`~df12_pages.deploy._preflight.live_check_context`.
+    """
+
+    config_path: Path = DEFAULT_CONFIG_PATH
+    credentials: CredentialSet | None = None
+    save: bool = True
+    preflight: bool = True
+    ctx: CheckContext | None = None
+
+
+@dc.dataclass(frozen=True, slots=True)
+class _StackRun:
+    """The environment and temporary files one OpenTofu command runs with."""
+
+    backend: BackendConfig
+    env: dict[str, str]
+    backend_file: Path
+    tfvars_file: Path
+
+
+def _resolve(source: CredentialSource) -> tuple[DeployConfig, CredentialSet]:
+    """Load the config and resolve the credentials, writing nothing."""
+    deploy_config = _load_config(source.config_path)
+    creds = source.credentials or resolve_credentials(
+        config_path=source.config_path, config=deploy_config, save=False
+    )
+    return deploy_config, creds
+
+
+def _vet(
+    source: CredentialSource, deploy_config: DeployConfig, creds: CredentialSet
+) -> list[CredentialCheck]:
+    """Ask the issuers, over HTTP, about every credential this config's deploy uses."""
+    backend = _resolve_backend(deploy_config.backend, creds)
+    ctx = source.ctx or live_check_context()
+    site = DeploySite.from_mapping(deploy_config.site)
+    return preflight_credentials(creds, site, ctx, backend=backend)
+
+
+@contextlib.contextmanager
+def _stack_run(source: CredentialSource) -> cabc.Iterator[_StackRun]:
+    """Resolve, vet, and save the credentials, then set up one OpenTofu command.
+
+    Each temporary file is registered for removal as soon as it exists, so a
+    failure while writing the next one still removes it.
+    """
+    deploy_config, creds = _resolve(source)
+    if source.preflight:
+        _vet(source, deploy_config, creds)
+    if source.save:
+        save_credentials(creds, path=source.config_path, existing=deploy_config)
+    backend = _resolve_backend(deploy_config.backend, creds)
+    env = build_env(
+        creds, backend_region=backend.region, backend_endpoint=backend.endpoint
+    )
+    with contextlib.ExitStack() as cleanup:
+        backend_file = _materialize_backend_file(backend, creds)
+        cleanup.callback(backend_file.unlink, missing_ok=True)
+        tfvars_file = _materialize_tfvars(deploy_config.site, creds)
+        cleanup.callback(tfvars_file.unlink, missing_ok=True)
+        yield _StackRun(backend, env, backend_file, tfvars_file)
+
+
+def preflight_stack(
+    source: CredentialSource | None = None,
+) -> tuple[DeployConfig, CredentialSet]:
+    """Load the config and resolve the credentials a stack command would use.
+
+    A query: it makes no request and writes nothing, whatever *source* says
+    about ``save`` or ``preflight``.
+
+    Parameters
+    ----------
+    source : CredentialSource or None, optional
+        Where the credentials come from; defaults to the default config file.
+
+    Returns
+    -------
+    tuple[DeployConfig, CredentialSet]
+        The parsed config and the resolved credentials.
+
+    Raises
+    ------
+    CredentialError
+        If required AWS/Scaleway credentials cannot be resolved.
+    """
+    return _resolve(source or CredentialSource())
+
+
+def check_stack_credentials(
+    source: CredentialSource | None = None,
+) -> list[CredentialCheck]:
+    """Ask each issuer, over HTTP, about the credentials a stack command would use.
+
+    The credentials are resolved by :func:`preflight_stack` and checked with
+    the source's :class:`CheckContext`, or a live one, whatever the source
+    says about ``preflight``. Each check is logged. The issuers are asked; the
+    config file is never written.
+
+    Parameters
+    ----------
+    source : CredentialSource or None, optional
+        Where the credentials come from, and the check context to use;
+        defaults to the default config file and a live context.
+
+    Returns
+    -------
+    list[CredentialCheck]
+        The checks, when none was rejected.
+
+    Raises
+    ------
+    CredentialError
+        If required AWS/Scaleway credentials cannot be resolved, or an issuer
+        rejects one.
+    """
+    checked = source or CredentialSource()
+    deploy_config, creds = preflight_stack(checked)
+    return _vet(checked, deploy_config, creds)
+
+
 def init_stack(
-    *,
-    config_path: Path = DEFAULT_CONFIG_PATH,
-    credentials: CredentialSet | None = None,
-    save_credentials_flag: bool = True,
-    ensure_bucket: bool = True,
+    source: CredentialSource | None = None, *, ensure_bucket: bool = True
 ) -> None:
     """Initialize the OpenTofu backend and providers using managed credentials.
 
     Parameters
     ----------
-    config_path : Path, optional
-        Path to the TOML config file used to load backend and site config.
-    credentials : CredentialSet or None, optional
-        Pre-resolved credentials; when ``None`` they are loaded and merged
-        from CLI, environment, and the config file.
-    save_credentials_flag : bool, optional
-        Persist resolved credentials back to *config_path* when ``True``.
+    source : CredentialSource or None, optional
+        Where the credentials come from and whether they are vetted first;
+        defaults to the default config file, saved and vetted.
     ensure_bucket : bool, optional
         Call :func:`ensure_backend_bucket` before running ``tofu init`` when
         ``True``.
@@ -249,37 +473,23 @@ def init_stack(
     Raises
     ------
     CredentialError
-        If required AWS/Scaleway credentials cannot be resolved.
+        If required AWS/Scaleway credentials cannot be resolved, or the
+        pre-flight finds one that its issuer rejects.
     FileNotFoundError
         If the ``tofu`` or ``aws`` binary is not found on ``PATH``.
     subprocess.CalledProcessError
         If any subprocess exits with a non-zero return code.
     """
-    deploy_config = _load_config(config_path)
-    creds = credentials or resolve_credentials(
-        config_path=config_path, config=deploy_config, save=save_credentials_flag
-    )
-    backend = _resolve_backend(deploy_config.backend, creds)
-    env = build_env(
-        creds, backend_region=backend.region, backend_endpoint=backend.endpoint
-    )
-    materialized_backend = _materialize_backend_file(backend, creds)
-    materialized_tfvars = _materialize_tfvars(deploy_config.site, creds)
-    try:
+    with _stack_run(source or CredentialSource()) as run:
         if ensure_bucket:
-            ensure_backend_bucket(backend, env)
-        _run_tofu_init(materialized_backend, materialized_tfvars, env)
-    finally:
-        materialized_backend.unlink(missing_ok=True)
-        materialized_tfvars.unlink(missing_ok=True)
+            ensure_backend_bucket(run.backend, run.env)
+        _run_tofu_init(run.backend_file, run.tfvars_file, run.env)
 
 
-def plan_stack(  # noqa: PLR0913 -- orchestration entry point needs explicit plan, config, creds, and flags
+def plan_stack(
+    source: CredentialSource | None = None,
     *,
     plan_file: Path = Path("plan.out"),
-    config_path: Path = DEFAULT_CONFIG_PATH,
-    credentials: CredentialSet | None = None,
-    save_credentials_flag: bool = True,
     run_init: bool = True,
     destroy: bool = False,
 ) -> None:
@@ -287,15 +497,11 @@ def plan_stack(  # noqa: PLR0913 -- orchestration entry point needs explicit pla
 
     Parameters
     ----------
+    source : CredentialSource or None, optional
+        Where the credentials come from and whether they are vetted first;
+        defaults to the default config file, saved and vetted.
     plan_file : Path, optional
         Output path for the binary plan file written by ``tofu plan -out``.
-    config_path : Path, optional
-        Path to the TOML config file used to load backend and site config.
-    credentials : CredentialSet or None, optional
-        Pre-resolved credentials; when ``None`` they are loaded and merged
-        from CLI, environment, and the config file.
-    save_credentials_flag : bool, optional
-        Persist resolved credentials back to *config_path* when ``True``.
     run_init : bool, optional
         Run ``tofu init`` before planning when ``True``.
     destroy : bool, optional
@@ -304,105 +510,82 @@ def plan_stack(  # noqa: PLR0913 -- orchestration entry point needs explicit pla
     Raises
     ------
     CredentialError
-        If required AWS/Scaleway credentials cannot be resolved.
+        If required AWS/Scaleway credentials cannot be resolved, or the
+        pre-flight finds one that its issuer rejects.
     FileNotFoundError
         If the ``tofu`` or ``aws`` binary is not found on ``PATH``.
     subprocess.CalledProcessError
         If any subprocess exits with a non-zero return code.
     """
-    deploy_config = _load_config(config_path)
-    creds = credentials or resolve_credentials(
-        config_path=config_path, config=deploy_config, save=save_credentials_flag
-    )
-    backend = _resolve_backend(deploy_config.backend, creds)
-    materialized_backend = _materialize_backend_file(backend, creds)
-    materialized_tfvars = _materialize_tfvars(deploy_config.site, creds)
-    env = build_env(
-        creds, backend_region=backend.region, backend_endpoint=backend.endpoint
-    )
-    try:
-        ensure_backend_bucket(backend, env)
+    with _stack_run(source or CredentialSource()) as run:
+        ensure_backend_bucket(run.backend, run.env)
         if run_init:
-            _run_tofu_init(materialized_backend, materialized_tfvars, env)
+            _run_tofu_init(run.backend_file, run.tfvars_file, run.env)
         plan_args = [
             "plan",
             "-destroy" if destroy else None,
             "-var-file",
-            str(materialized_tfvars),
+            str(run.tfvars_file),
             "-out",
             str(plan_file),
         ]
-        run_tofu([arg for arg in plan_args if arg is not None], env=env)
-    finally:
-        materialized_backend.unlink(missing_ok=True)
-        materialized_tfvars.unlink(missing_ok=True)
+        run_tofu([arg for arg in plan_args if arg is not None], env=run.env)
 
 
 def apply_stack(
+    source: CredentialSource | None = None,
     *,
     plan_file: Path | None = None,
-    config_path: Path = DEFAULT_CONFIG_PATH,
-    credentials: CredentialSet | None = None,
-    save_credentials_flag: bool = True,
     run_init: bool = True,
 ) -> None:
     """Apply infrastructure changes using managed credentials.
 
     Parameters
     ----------
+    source : CredentialSource or None, optional
+        Where the credentials come from and whether they are vetted first;
+        defaults to the default config file, saved and vetted.
     plan_file : Path or None, optional
         Pre-computed plan file to apply.  When ``None``, ``tofu apply`` is
         invoked with a ``-var-file`` argument instead.
-    config_path : Path, optional
-        Path to the TOML config file used to load backend and site config.
-    credentials : CredentialSet or None, optional
-        Pre-resolved credentials; when ``None`` they are loaded and merged
-        from CLI, environment, and the config file.
-    save_credentials_flag : bool, optional
-        Persist resolved credentials back to *config_path* when ``True``.
     run_init : bool, optional
         Run ``tofu init`` before applying when ``True``.
 
     Raises
     ------
     CredentialError
-        If required AWS/Scaleway credentials cannot be resolved.
+        If required AWS/Scaleway credentials cannot be resolved, or the
+        pre-flight finds one that its issuer rejects.
     FileNotFoundError
         If the ``tofu`` or ``aws`` binary is not found on ``PATH``.
     subprocess.CalledProcessError
         If any subprocess exits with a non-zero return code.
     """
-    deploy_config = _load_config(config_path)
-    creds = credentials or resolve_credentials(
-        config_path=config_path, config=deploy_config, save=save_credentials_flag
-    )
-    backend = _resolve_backend(deploy_config.backend, creds)
-    materialized_backend = _materialize_backend_file(backend, creds)
-    materialized_tfvars = _materialize_tfvars(deploy_config.site, creds)
-    env = build_env(
-        creds, backend_region=backend.region, backend_endpoint=backend.endpoint
-    )
-    try:
-        ensure_backend_bucket(backend, env)
+    with _stack_run(source or CredentialSource()) as run:
+        ensure_backend_bucket(run.backend, run.env)
         if run_init:
-            _run_tofu_init(materialized_backend, materialized_tfvars, env)
+            _run_tofu_init(run.backend_file, run.tfvars_file, run.env)
         if plan_file:
             args = ["apply", str(plan_file)]
         else:
-            args = ["apply", "-var-file", str(materialized_tfvars)]
-        run_tofu(args, env=env)
-    finally:
-        materialized_backend.unlink(missing_ok=True)
-        materialized_tfvars.unlink(missing_ok=True)
+            args = ["apply", "-var-file", str(run.tfvars_file)]
+        run_tofu(args, env=run.env)
 
 
 __all__ = [
     "DEFAULT_CONFIG_PATH",
     "_TEMP_FILE_MODE",
     "BackendConfig",
+    "CheckContext",
+    "CheckOutcome",
+    "CheckReason",
+    "CredentialCheck",
     "CredentialError",
     "CredentialSet",
+    "CredentialSource",
     "DeployConfig",
+    "DeploySite",
+    "ExpiryPolicy",
     "_format_hcl_value",
     "_is_hcl_bool",
     "_is_hcl_null",
@@ -413,9 +596,12 @@ __all__ = [
     "_resolve_backend",
     "apply_stack",
     "build_env",
+    "check_stack_credentials",
     "ensure_backend_bucket",
     "init_stack",
     "plan_stack",
+    "preflight_credentials",
+    "preflight_stack",
     "resolve_credentials",
     "run_tofu",
     "save_credentials",

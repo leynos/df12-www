@@ -115,13 +115,14 @@ checked-in configuration record that guarantees reproducible builds.
 `df12_pages/cli.py` only parses `pages generate` into `GenerateOptions`,
 converts them to a `GenerateRequest`, validates it, and hands it to
 `build_sites` in `df12_pages/site_build.py`, which owns everything after that
-and knows nothing of the command line. Its `_publish_documents` helper owns the
-scheduling: it renders a worker-sized batch of bundles through a
-`ThreadPoolExecutor` and writes each document in configuration order, so the
-published output does not depend on which worker finished first.
-`_write_documents` builds the render closure, logs the timing and delegates to
-it. The pool size comes from `--doc-workers` or `INPUT_DOC_WORKERS` and
-defaults to eight.
+and knows nothing of the command line. The CLI module also registers `bump` and
+the deploy commands, which live in `df12_pages/deploy_commands.py`.
+`site_build`'s `_publish_documents` helper owns the scheduling: it renders a
+worker-sized batch of bundles through a `ThreadPoolExecutor` and writes each
+document in configuration order, so the published output does not depend on
+which worker finished first. `_write_documents` builds the render closure, logs
+the timing and delegates to it. The pool size comes from `--doc-workers` or
+`INPUT_DOC_WORKERS` and defaults to eight.
 
 ### Runtime requirement
 
@@ -231,3 +232,23 @@ The infrastructure portion of df12 Pages lives under `modules/` and
 This modular layout maintains infrastructure code declarative, reuse deploy
 logic across providers, and ensure the build pipeline remains reproducible from
 source to CDN.
+
+### Credential pre-flight
+
+`pages init`, `plan`, and `apply` drive OpenTofu with credentials from
+`config.toml`, and both of the long-lived ones expire: the Scaleway API key and
+the Cloudflare API token. Left alone, an expired key surfaces as a bare
+`403 Forbidden` from the backend bucket check, which names neither the key nor
+the cause. So each command first asks the issuers about the credentials it is
+about to use, before the backend bucket is touched or OpenTofu runs.
+
+The checks call Scaleway IAM and Cloudflare's token-verify endpoints over
+HTTPS, authenticated by the credential under test, so they need no privilege
+beyond what the credential already holds. Each returns a verdict rather than
+raising, and only a credential the issuer rejects stops the command; an
+approaching expiry, an unreadable answer, or an issuer that cannot be reached
+only warns, since it shows nothing about the credential.
+[ADR 0002](adrs/adr-0002-credential-pre-flight-verdicts.md) records that
+policy, and the
+[developer's guide](developers-guide.md#deploy-commands-and-the-credential-pre-flight)
+describes the code.

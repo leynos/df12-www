@@ -8,8 +8,10 @@ Episodic, Netsuke, Stilyagi, Cuprum, and rstest-bdd sub-sites are generated,
 the shared Jinja macros and the component classes they pair with, the
 convention used for browser-side components, the cascade quirks introduced by
 the Netsuke sub-site's use of the Tailwind Play content delivery network (CDN),
-and how accessibility is checked. It does not restate deployment or OpenTofu
-guidance, which lives in [`AGENTS.md`](../AGENTS.md).
+how accessibility is checked, and the code behind the deploy commands and their
+credential pre-flight. It does not restate the deployment procedure or the
+OpenTofu guidance, which live in the [deployment guide](deploy.md) and
+[`AGENTS.md`](../AGENTS.md).
 
 For the shape of the repository, see [Repository layout](repository-layout.md).
 For the generator's architecture and extension points, see
@@ -2971,3 +2973,121 @@ honoured by putting that uv's directory on `PATH`, so the executable must be
 named `uv`. A Git-sourced tool that is not cached yet needs uv 0.11.28 or
 newer; with an older uv, running the tool once with `uvx` warms the cache.
 `uv.lock` changes only through a manual `uv lock`; the gates never change it.
+
+## Deploy commands and the credential pre-flight
+
+The `pages preflight`, `init`, `plan`, and `apply` commands deploy the site
+with OpenTofu. The [users' guide](users-guide.md#9-deploying-the-site)
+summarizes them for operators, and the [deployment guide](deploy.md) holds the
+full procedure; this section covers the code and the behaviour a maintainer
+needs before changing it.
+
+### Where the code lives
+
+- `df12_pages/cli.py` registers the four commands on the `pages` application
+  and does nothing else for them.
+- `df12_pages/deploy_commands.py` defines the commands. The options they share
+  are frozen dataclasses flattened into each command's own flags by
+  `Parameter(name="*")`: `StackOptions` carries `--config-path` and
+  `--no-preflight`, and `CredentialOverrides` carries the credential flags and
+  `--no-save` that only `init` takes.
+- `df12_pages/deploy/__init__.py` runs the stacks. A `CredentialSource` says
+  where a command's credentials come from: the config file, any credentials
+  already resolved, whether to save them, whether to vet them, and the
+  `CheckContext` to vet them with (`None` means a deploy's live one). The
+  `_stack_run` context manager does the work in three explicit steps:
+  `_resolve` loads the config and resolves the credentials, writing nothing;
+  `_vet` runs the pre-flight with the resolved backend; and only then is
+  `save_credentials` called, so a credential an issuer rejects is never stored.
+  With `--no-preflight` there is no check, and the credentials are saved as
+  resolved if saving is enabled. It then builds the subprocess environment and
+  writes the temporary backend and tfvars files, registering each with an
+  `ExitStack` as soon as it exists, so a failure writing the second still
+  removes the first. `preflight_stack` is a pure query: it resolves the config
+  and credentials and returns them, asking no issuer and writing nothing.
+  `check_stack_credentials`, which `pages preflight` calls, is the effect: it
+  asks the issuers over HTTP, whatever its source says about saving or
+  skipping, and writes nothing. `preflight_credentials` runs the checks, logs
+  them, and raises `CredentialError` only on a rejection.
+- The checks are split by reason to change. `df12_pages/deploy/_preflight.py`
+  chooses which credentials a deploy uses, in `check_credentials`, from a
+  `DeploySite` parsed once from the `[site]` table. It is the composition root:
+  its `CheckContext` pairs an HTTP client with the domain's `ExpiryPolicy`, and
+  `live_check_context` is the one place the live client and the clock are
+  chosen. It exports what callers need from the modules beneath it:
+  - `_issuers.py` speaks Scaleway IAM's and Cloudflare's protocols. It is the
+    adapter between their JSON and the domain: each check takes the HTTP
+    client and the expiry policy as arguments, reads each reply, parses any
+    expiry into a `datetime`, and checks that a Scaleway `200` carries the
+    key's own record before calling the key valid. It refuses a credential no
+    request header can carry before sending anything, since `http.client`
+    would quote it whole in an error;
+  - `_verdicts.py` is the domain: the four verdicts, the `CheckReason` that
+    says why each was reached, and the expiry policy, `classify_expiry` under
+    an `ExpiryPolicy` of the injected time and the warning window. It holds
+    no HTTP client and parses no wire format;
+  - `_report.py` words each check for the operator. Advice naming
+    `config.toml`, `--no-preflight`, or `IAMReadOnly` lives there alone;
+  - `_http.py` is the client: any `HttpGet` will do, and in a deploy it is
+    `urllib_get`, which returns an error status rather than raising and turns
+    an unreachable issuer, a malformed reply, or a header it cannot send into
+    `OSError`. The last is raised outside the handler, so it carries neither
+    a cause nor a context holding the original error, which quotes the header.
+
+  Each check returns a `CredentialCheck` rather than raising, so that one pass
+  reports every credential.
+
+The unit tests follow the layers: `tests/test_deploy_verdicts.py` covers the
+expiry policy and the operator's wording, `tests/test_deploy_issuers.py` the
+two issuers' protocols, and `tests/test_deploy_preflight.py` which credentials
+a deploy checks; they share the clock, URLs, and reply builders in
+`tests/support/preflight_cases.py`. Tests inject `FakeHttp`, from
+`tests/support/issuer_http.py`: as an argument to the issuer checks, as
+`tests/test_deploy_issuers.py` does, in a `CheckContext` to
+`check_credentials`, or through `CredentialSource.ctx` to the stack functions,
+as `tests/test_deploy_stack.py` and the scenarios in
+`features/deploy_config.feature` do. Only two kinds of test patch
+`urllib.request.urlopen`, with `FakeIssuers` from the same module, and both are
+in `tests/test_deploy_preflight_http.py`: the tests of `urllib_get` itself, and
+the end-to-end tests that run `cli.main`, where no context can be handed in.
+Patch the stack's other collaborators on the `df12_pages.deploy` package, where
+`_stack_run` looks them up.
+
+### What the pre-flight checks
+
+Each credential checked is the one the deploy will use:
+
+- **The provider's Scaleway key**, when `cloud_provider = scaleway`: `[site]`'s
+  `scaleway_access_key` and `scaleway_secret_key` when set, as the tfvars carry
+  them, and otherwise the resolved pair.
+- **The state backend's key**, when the backend endpoint is in Scaleway Object
+  Storage: the AWS-style pair the backend file carries, checked as a Scaleway
+  key unless it is the provider's key. Either Scaleway pair missing a half,
+  including through an empty `[site]` value, is reported as `NOT_CONFIGURED`
+  without a request.
+- **The Cloudflare token**: `[site]`'s `cloudflare_api_token` when the table
+  has the key, even empty, as the tfvars carry it; otherwise the resolved
+  token, including CLI and environment overrides. An empty token is reported as
+  not configured.
+
+An expired, disabled, or refused credential stops the command with one `error:`
+line and exit status 1, before the backend bucket or OpenTofu is touched. A
+credential that expires within 30 days, one whose expiry or status cannot be
+read, and one whose issuer is unreachable, rate-limited, or failing only warn,
+because none of them shows the credential is unusable. The policy, status by
+status, is recorded in
+[ADR 0002](adrs/adr-0002-credential-pre-flight-verdicts.md).
+
+Run the check on its own with `pages preflight`. Pass `--no-preflight` to
+`init`, `plan`, or `apply` to skip it, for example offline. The Cloudflare
+token needs Zone → DNS → Edit, Zone → Cache Purge → Purge, and Zone → Zone →
+Read, the last of which the pre-flight uses to verify an account-owned token.
+See
+[the deployment guide's pre-flight section](deploy.md#credential-pre-flight)
+for the details.
+
+### Upgrading
+
+The pre-flight is on by default from 0.2.0. See
+[Upgrading to 0.2.0](upgrading-to-0.2.0.md) for what changes for a deploy and
+how to keep the old behaviour.

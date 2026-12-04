@@ -42,16 +42,10 @@ from pathlib import Path
 import cyclopts
 from cyclopts import App, Parameter
 
+from . import deploy_commands
 from .bump import bump_latest_release_metadata
 from .config import load_site_config
-from .deploy import (
-    DEFAULT_CONFIG_PATH,
-    CredentialError,
-    apply_stack,
-    init_stack,
-    plan_stack,
-    resolve_credentials,
-)
+from .deploy import CredentialError
 from .releases import GitHubReleaseClient
 from .site_build import (
     DEFAULT_DOC_WORKERS,
@@ -215,175 +209,16 @@ def _release_label(release: ReleaseInfo | None) -> str:
     return release.tag_name
 
 
-@app.command(help="Initialize OpenTofu backend and providers with managed creds.")
-def init(  # noqa: PLR0913  FIXME: bundle credentials into CredentialsInput dataclass
-    *,
-    config_path: typ.Annotated[
-        Path,
-        Parameter(
-            help="Where to store credentials (TOML)",
-            env_var="DF12_CONFIG_FILE",
-        ),
-    ] = DEFAULT_CONFIG_PATH,
-    aws_access_key_id: str | None = None,
-    aws_secret_access_key: str | None = None,
-    scw_access_key: str | None = None,
-    scw_secret_key: str | None = None,
-    cloudflare_api_token: str | None = None,
-    github_token: str | None = None,
-    region: str | None = None,
-    s3_endpoint: str | None = None,
-    save: bool = True,
-) -> None:
-    """Initialize OpenTofu backend and bootstrap the backend bucket.
-
-    Parameters
-    ----------
-    config_path : Path, optional
-        TOML file used to load and persist credentials; defaults to
-        ``~/.config/df12-www/config.toml`` (overridable via
-        ``DF12_CONFIG_FILE``).
-    aws_access_key_id : str or None, optional
-        AWS/Scaleway access key (highest priority over env and stored).
-    aws_secret_access_key : str or None, optional
-        AWS/Scaleway secret key (highest priority over env and stored).
-    scw_access_key : str or None, optional
-        Scaleway-specific access key (highest priority).
-    scw_secret_key : str or None, optional
-        Scaleway-specific secret key (highest priority).
-    cloudflare_api_token : str or None, optional
-        Cloudflare API token (highest priority).
-    github_token : str or None, optional
-        GitHub personal access token (highest priority).
-    region : str or None, optional
-        AWS/Scaleway region (highest priority).
-    s3_endpoint : str or None, optional
-        S3-compatible endpoint URL (highest priority).
-    save : bool, optional
-        Persist resolved credentials back to *config_path* when ``True``.
-
-    Raises
-    ------
-    CredentialError
-        If neither CLI arguments nor the environment nor the stored config
-        can supply an AWS access key and secret key.
-    FileNotFoundError
-        If the ``tofu`` or ``aws`` binary is not found on ``PATH``.
-    subprocess.CalledProcessError
-        If ``tofu init`` or the bucket bootstrap command exits non-zero.
-    """
-    creds = resolve_credentials(
-        config_path=config_path,
-        aws_access_key_id=aws_access_key_id,
-        aws_secret_access_key=aws_secret_access_key,
-        scw_access_key=scw_access_key,
-        scw_secret_key=scw_secret_key,
-        cloudflare_api_token=cloudflare_api_token,
-        github_token=github_token,
-        region=region,
-        s3_endpoint=s3_endpoint,
-        save=save,
-    )
-    init_stack(
-        config_path=config_path,
-        credentials=creds,
-        save_credentials_flag=save,
-        ensure_bucket=True,
-    )
-
-
-@app.command(help="Generate a plan using stored credentials.")
-def plan(
-    *,
-    plan_file: typ.Annotated[
-        Path, Parameter(help="Where to write the binary plan")
-    ] = Path("plan.out"),
-    config_path: typ.Annotated[
-        Path,
-        Parameter(
-            help="Where to store credentials (TOML)",
-            env_var="DF12_CONFIG_FILE",
-        ),
-    ] = DEFAULT_CONFIG_PATH,
-    run_init: bool = True,
-    destroy: bool = False,
-) -> None:
-    """Generate an OpenTofu plan using stored credentials.
-
-    Parameters
-    ----------
-    plan_file : Path, optional
-        Output path for the binary plan file produced by ``tofu plan -out``.
-        Defaults to ``plan.out`` in the current working directory.
-    config_path : Path, optional
-        TOML file used to load and persist credentials; defaults to
-        ``~/.config/df12-www/config.toml`` (overridable via
-        ``DF12_CONFIG_FILE``).
-    run_init : bool, optional
-        Run ``tofu init`` before planning when ``True`` (default).
-    destroy : bool, optional
-        Pass ``-destroy`` to ``tofu plan`` to produce a destroy plan.
-
-    Raises
-    ------
-    CredentialError
-        If stored credentials are missing or incomplete.
-    FileNotFoundError
-        If the ``tofu`` or ``aws`` binary is not found on ``PATH``.
-    subprocess.CalledProcessError
-        If ``tofu plan`` or a prerequisite command exits non-zero.
-    """
-    plan_stack(
-        plan_file=plan_file,
-        config_path=config_path,
-        run_init=run_init,
-        destroy=destroy,
-    )
-
-
-@app.command(help="Apply changes using stored credentials.")
-def apply(
-    *,
-    plan_file: typ.Annotated[
-        Path | None, Parameter(help="Optional plan file to apply")
-    ] = None,
-    config_path: typ.Annotated[
-        Path,
-        Parameter(
-            help="Where to store credentials (TOML)",
-            env_var="DF12_CONFIG_FILE",
-        ),
-    ] = DEFAULT_CONFIG_PATH,
-    run_init: bool = True,
-) -> None:
-    """Apply infrastructure changes using stored credentials.
-
-    Parameters
-    ----------
-    plan_file : Path or None, optional
-        Pre-computed binary plan file to apply.  When ``None``, ``tofu
-        apply`` is invoked with a ``-var-file`` argument instead.
-    config_path : Path, optional
-        TOML file used to load and persist credentials; defaults to
-        ``~/.config/df12-www/config.toml`` (overridable via
-        ``DF12_CONFIG_FILE``).
-    run_init : bool, optional
-        Run ``tofu init`` before applying when ``True`` (default).
-
-    Raises
-    ------
-    CredentialError
-        If stored credentials are missing or incomplete.
-    FileNotFoundError
-        If the ``tofu`` or ``aws`` binary is not found on ``PATH``.
-    subprocess.CalledProcessError
-        If ``tofu apply`` or a prerequisite command exits non-zero.
-    """
-    apply_stack(
-        plan_file=plan_file,
-        config_path=config_path,
-        run_init=run_init,
-    )
+app.command(
+    deploy_commands.preflight,
+    help="Check the stored deploy credentials with their issuers.",
+)
+app.command(
+    deploy_commands.init,
+    help="Initialize OpenTofu backend and providers with managed creds.",
+)
+app.command(deploy_commands.plan, help="Generate a plan using stored credentials.")
+app.command(deploy_commands.apply, help="Apply changes using stored credentials.")
 
 
 _STDERR_DETAIL_LIMIT = 2000

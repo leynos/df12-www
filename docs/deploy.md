@@ -101,8 +101,11 @@ Additional variables for `cloud_provider = "scaleway"`:
 - Store the TOML file outside version control. The CLI writes it with mode
   `0600` and only touches the `[auth]` section when persisting credentials.
 - CLI flags or environment variables override `[auth]`; resolved values are
-  written back so you only have to supply them once locally. In CI, skip
-  persistence by passing `--no-save`.
+  written back so you only have to supply them once locally. Only `pages init`
+  can skip that with `--no-save`; `pages plan` and `pages apply` always write
+  them back. In CI, point `DF12_CONFIG_FILE` at a disposable file and delete it
+  when the job ends, as the
+  [CI example](#5-ci-integration-github-actions-example) does.
 - Temporary backend and tfvars files are generated on the fly (mode `0600`) and
   removed immediately after each command.
 
@@ -138,6 +141,50 @@ What it does:
 - Bootstraps the backend bucket if missing; SSE is disabled automatically for
   Scaleway endpoints (`encrypt = false`).
 - When `cloud_provider = scaleway`, the AWS state bucket module is skipped.
+
+### Credential pre-flight
+
+Before `init`, `plan`, or `apply` touches the backend, the CLI asks each
+credential's issuer whether it is still live and when it expires, and logs one
+line per credential. `pages preflight` runs the same check on its own, without
+OpenTofu and without writing `config.toml`:
+
+```bash
+pages preflight --config-path ~/.config/df12-www/config.toml
+```
+
+- The Scaleway key is checked when `cloud_provider = scaleway`. It is the key
+  the tfvars carry: `[site]`'s `scaleway_access_key` and `scaleway_secret_key`
+  when set, otherwise the resolved `scw_*` pair. Scaleway refuses an expired
+  key outright, so expiry is always caught. Reading the expiry date of a live
+  key needs IAM read access, such as the `IAMReadOnly` permission set; without
+  it, the key is reported as unverified.
+- When the `[backend]` endpoint's host is `scw.cloud` or one of its
+  subdomains, so the state is in Scaleway Object Storage, the
+  `aws_access_key_id` and `aws_secret_access_key` the backend uses are checked
+  as a Scaleway key too, unless they are the same key as the provider's.
+- A Scaleway key missing its access key or its secret, including one whose
+  `[site]` value is empty, is reported as not configured and is not sent.
+- The Cloudflare token is the one the deploy will use: `[site]`'s
+  `cloudflare_api_token` when the table has the key, otherwise the resolved
+  token, including CLI and environment overrides. An empty `[site]` token is
+  reported as not configured, since the deploy would use it. A user token is
+  verified directly. An account-owned token is verified under the account that
+  owns `cloudflare_zone_id`.
+- An expired, disabled, or invalid credential stops the command with exit
+  status 1, and is not saved to `config.toml`; credentials are written back
+  only once the check has passed. With `--no-preflight` nothing is checked, and
+  the credentials are saved as they were resolved. Only `init` accepts
+  `--no-save` to keep them out of `config.toml`; `plan` and `apply` always save
+  them. A credential holding a line break or another character a request header
+  cannot carry is stopped the same way, without being sent and without being
+  quoted. A credential that expires within 30 days, or one whose expiry cannot
+  be read, only warns. So does one whose issuer cannot be reached or answers
+  with a rate limit, a server error, or a reply without the token's status,
+  since that says nothing about the credential. The policy is recorded in
+  [ADR 0002](adrs/adr-0002-credential-pre-flight-verdicts.md).
+- Pass `--no-preflight` to `init`, `plan`, or `apply` to skip the check, for
+  example when working offline.
 
 Configuration path can be overridden with `DF12_CONFIG_FILE` if you prefer an
 alternate location.
@@ -194,10 +241,12 @@ scaleway_zone = "fr-par-1"
 
 #### Cloudflare token scopes
 
-The token used for cache purge must include, at minimum, for the target zone:
+Restrict the token to the site's zone, and grant it:
 
-- Zone → Cache Purge (write)
-- Zone → Zone (read)
+- Zone → DNS → Edit, for the DNS records OpenTofu manages.
+- Zone → Cache Purge → Purge, for the purge after each upload.
+- Zone → Zone → Read, which the credential pre-flight also uses to find the
+  account of an account-owned token.
 
 If the token is missing these scopes or belongs to a different account/zone,
 Cloudflare returns HTTP 403. The deploy step will now continue even if purge
@@ -304,22 +353,27 @@ jobs:
         run: bun run build
       - name: OpenTofu init/plan/apply
         env:
-          DF12_CONFIG_FILE: ${{ secrets.DF12_CONFIG_FILE_PATH || '$HOME/.config/df12-www/config.toml' }}
+          DF12_CONFIG_FILE: ${{ secrets.DF12_CONFIG_FILE_PATH || format('{0}/df12-www/config.toml', runner.temp) }}
           GITHUB_TOKEN: ${{ secrets.SITE_REPO_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
+          # plan and apply save the resolved credentials to the config file,
+          # so remove it however the step ends.
+          trap 'rm -f "$DF12_CONFIG_FILE"' EXIT
           pages init --config-path "$DF12_CONFIG_FILE" --no-save
-          pages plan --config-path "$DF12_CONFIG_FILE" --plan-file plan.out --no-save
-          pages apply --config-path "$DF12_CONFIG_FILE" --plan-file plan.out --no-save
+          pages plan --config-path "$DF12_CONFIG_FILE" --plan-file plan.out
+          pages apply --config-path "$DF12_CONFIG_FILE" --plan-file plan.out
 ```
 
 CI tips:
 
 - Keep the config file encrypted in CI (e.g. GitHub Actions secrets or
   workspace-scoped secrets). Provide `DF12_CONFIG_FILE` pointing to the
-  decrypted path at runtime.
+  decrypted path at runtime. `pages plan` and `pages apply` write the
+  credentials they resolve back to that file, including those taken from the
+  environment, so the example deletes it when the step ends.
 - Cache Bun’s package directory if builds become slow.
 - Set `BUN_TMPDIR` and `BUN_INSTALL` explicitly when runner ephemeral storage
   is read-only.

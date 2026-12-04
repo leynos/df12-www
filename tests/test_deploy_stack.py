@@ -137,6 +137,20 @@ def test_skipping_the_check_saves_the_credentials_unvetted(
     assert stack_calls == ["ensure", "init"]
 
 
+def test_skipping_the_check_with_no_save_writes_nothing(
+    config_path: Path, stack_calls: list[str]
+) -> None:
+    """Test that --no-save still holds when --no-preflight skips the check."""
+    before = config_path.read_bytes()
+    http = FakeHttp({})
+
+    deploy.init_stack(_source(config_path, http, save=False, preflight=False))
+
+    assert http.requests == [], "no issuer may be asked"
+    assert config_path.read_bytes() == before, "--no-save must not be overridden"
+    assert stack_calls == ["ensure", "init"]
+
+
 def test_preflight_stack_is_a_query(
     monkeypatch: pytest.MonkeyPatch, config_path: Path
 ) -> None:

@@ -160,6 +160,8 @@ pages preflight --config-path ~/.config/df12-www/config.toml
   subdomains, so the state is in Scaleway Object Storage, the
   `aws_access_key_id` and `aws_secret_access_key` the backend uses are checked
   as a Scaleway key too, unless they are the same key as the provider's.
+- A Scaleway key missing its access key or its secret, including one whose
+  `[site]` value is empty, is reported as not configured and is not sent.
 - The Cloudflare token is the one the deploy will use: `[site]`'s
   `cloudflare_api_token` when the table has the key, otherwise the resolved
   token, including CLI and environment overrides. An empty `[site]` token is
@@ -168,15 +170,15 @@ pages preflight --config-path ~/.config/df12-www/config.toml
   owns `cloudflare_zone_id`.
 - An expired, disabled, or invalid credential stops the command with exit
   status 1, and is not saved to `config.toml`; credentials are written back
-  only once the check has passed. With `--no-preflight` nothing is checked, and
-  the credentials are saved as they were resolved. A credential holding a line
-  break or another character a request header cannot carry is stopped the same
-  way, without being sent and without being quoted. A credential that expires
-  within 30 days, or one whose expiry cannot be read, only warns. So does one
-  whose issuer cannot be reached or answers with a rate limit, a server error,
-  or a reply without the token's status, since that says nothing about the
-  credential. The policy is recorded in
-  [ADR 0002](adrs/adr-0002-credential-pre-flight-verdicts.md).
+  only once the check has passed. With `--no-preflight` nothing is checked,
+  and, unless `--no-save` is also given, the credentials are saved as they were
+  resolved. A credential holding a line break or another character a request
+  header cannot carry is stopped the same way, without being sent and without
+  being quoted. A credential that expires within 30 days, or one whose expiry
+  cannot be read, only warns. So does one whose issuer cannot be reached or
+  answers with a rate limit, a server error, or a reply without the token's
+  status, since that says nothing about the credential. The policy is recorded
+  in [ADR 0002](adrs/adr-0002-credential-pre-flight-verdicts.md).
 - Pass `--no-preflight` to `init`, `plan`, or `apply` to skip the check, for
   example when working offline.
 

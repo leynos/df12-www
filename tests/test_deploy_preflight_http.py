@@ -127,7 +127,8 @@ def test_urllib_get_never_quotes_a_header_it_cannot_send(
 
     ``http.client`` raises ``ValueError("Invalid header value b'...'")``,
     quoting the credential, so the transport raises a plain ``OSError``
-    with the original suppressed, leaving nothing to print the credential.
+    outside the handler, carrying neither a cause nor a context that could
+    print the credential.
     """
     leaked = ValueError("Invalid header value b'Bearer secret-token\\n'")
     FakeIssuers({CF_USER_URL: leaked}).install(monkeypatch)
@@ -137,7 +138,7 @@ def test_urllib_get_never_quotes_a_header_it_cannot_send(
 
     assert "secret-token" not in str(excinfo.value)
     assert excinfo.value.__cause__ is None
-    assert excinfo.value.__suppress_context__
+    assert excinfo.value.__context__ is None
 
 
 def test_checks_run_through_urllib(monkeypatch: pytest.MonkeyPatch) -> None:

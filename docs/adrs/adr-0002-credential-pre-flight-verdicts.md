@@ -97,7 +97,10 @@ when the state lives in Scaleway Object Storage and the pair differs from the
 provider's key; and the Cloudflare token: `[site]`'s `cloudflare_api_token`
 whenever the table has the key, so an explicitly empty one is reported as not
 configured rather than falling back, and otherwise the resolved token,
-including CLI and environment overrides.
+including CLI and environment overrides. A Scaleway pair missing either half,
+including one whose `[site]` value is empty, is reported as `NOT_CONFIGURED`
+without a request, so a key the deploy would send incomplete is never silently
+skipped.
 
 ## Known risks and limitations
 

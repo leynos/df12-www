@@ -72,8 +72,10 @@ def urllib_get(url: str, headers: cabc.Mapping[str, str]) -> HttpResponse:
         raise _malformed_reply(exc) from exc
     except ValueError:
         # http.client quotes an illegal header value whole, and the value is
-        # a credential, so the original error is dropped rather than chained.
-        raise OSError(_UNSENDABLE_REQUEST) from None
+        # a credential. Raising outside the handler leaves the replacement
+        # with neither a cause nor a context that could carry it.
+        pass
+    raise OSError(_UNSENDABLE_REQUEST)
 
 
 def _read_error_body(exc: urllib.error.HTTPError) -> bytes:

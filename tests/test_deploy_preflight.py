@@ -13,7 +13,7 @@ from hypothesis import strategies as st
 from df12_pages import deploy
 from df12_pages.deploy import _preflight as preflight
 from df12_pages.deploy._preflight import CheckOutcome, HttpResponse
-from df12_pages.deploy._report import describe_check
+from df12_pages.deploy._report import describe_check, rejection_message
 from tests.support.issuer_http import FakeHttp
 
 if typ.TYPE_CHECKING:
@@ -122,17 +122,104 @@ def test_classify_expiry_partitions_time(offset: dt.timedelta) -> None:
     assert check.outcome is expected, "outcome must follow the expiry's distance"
 
 
+_REPLACE = "create a new one and update config.toml"
+
+#: The operator's line for each reason, for a check expiring in three days
+#: whose note is ``"note"``.
+_WORDING = {
+    preflight.CheckReason.NO_EXPIRY: "valid, with no expiry",
+    preflight.CheckReason.VALID_UNTIL: "valid until 2026-12-05",
+    preflight.CheckReason.EXPIRES_SOON: "expires on 2026-12-05 (in 3 days)",
+    preflight.CheckReason.EXPIRED: f"expired on 2026-12-05; {_REPLACE}",
+    preflight.CheckReason.REFUSED: "was rejected by Issuer (note)",
+    preflight.CheckReason.INACTIVE: f"is note; {_REPLACE}",
+    preflight.CheckReason.UNREADABLE_EXPIRY: (
+        "accepted, but its expiry date note could not be read"
+    ),
+    preflight.CheckReason.NO_STATUS: (
+        "accepted, but not checked; Issuer did not report its status"
+    ),
+    preflight.CheckReason.MALFORMED_RECORD: (
+        "accepted, but not checked; Issuer did not return the key's record"
+    ),
+    preflight.CheckReason.METADATA_FORBIDDEN: (
+        "accepted, but expiry not checked; the credential may not read its own metadata"
+    ),
+    preflight.CheckReason.VERIFICATION_REFUSED: (
+        "accepted, but expiry not checked; Issuer would not verify it (note)"
+    ),
+    preflight.CheckReason.NO_ACCOUNT: (
+        "accepted, but expiry not checked; the zone names no account"
+    ),
+    preflight.CheckReason.ISSUER_FAILED: "not checked; Issuer answered note",
+    preflight.CheckReason.UNREACHABLE: (
+        "not checked; the Issuer API could not be reached (note)"
+    ),
+    preflight.CheckReason.NOT_CONFIGURED: "not configured",
+    preflight.CheckReason.UNSENDABLE: (
+        "cannot be sent to Issuer; it holds a line break or another character "
+        "a request header cannot carry, so correct it in config.toml or "
+        "wherever it is set"
+    ),
+}
+
+
+def test_the_wording_table_covers_every_reason() -> None:
+    """Test that no reason is left out of the expected wording."""
+    assert set(_WORDING) == set(preflight.CheckReason)
+
+
 @pytest.mark.parametrize("reason", list(preflight.CheckReason))
 def test_every_reason_has_operator_wording(reason: preflight.CheckReason) -> None:
-    """Test that the report can word every reason a check can give."""
+    """Test the exact line the report gives for every reason a check can give."""
     check = preflight.CredentialCheck(
         "Test credential", "Issuer", reason, "note", NOW + dt.timedelta(days=3)
     )
 
-    line = _describe(check)
+    assert _describe(check) == f"Test credential: {_WORDING[reason]}"
 
-    assert line.startswith("Test credential: ")
-    assert len(line) > len("Test credential: ")
+
+def test_rejection_message_is_none_without_a_rejection() -> None:
+    """Test that checks that only pass or warn produce no error."""
+    checks = [
+        preflight.CredentialCheck("A", "Issuer", preflight.CheckReason.NO_EXPIRY),
+        preflight.CredentialCheck(
+            "B", "Issuer", preflight.CheckReason.UNREACHABLE, "down"
+        ),
+    ]
+
+    assert rejection_message(checks) is None
+
+
+def test_rejection_message_names_every_rejected_credential() -> None:
+    """Test the exact error, naming only the rejected credentials in order."""
+    checks = [
+        preflight.CredentialCheck(
+            "Scaleway API key", "Scaleway", preflight.CheckReason.EXPIRED
+        ),
+        preflight.CredentialCheck("Other", "Issuer", preflight.CheckReason.NO_EXPIRY),
+        preflight.CredentialCheck(
+            "Cloudflare API token", "Cloudflare", preflight.CheckReason.INACTIVE
+        ),
+    ]
+
+    assert rejection_message(checks) == (
+        "credential pre-flight failed for Scaleway API key, Cloudflare API token; "
+        "replace the credential, or pass --no-preflight to skip the check"
+    )
+
+
+def test_live_check_context_uses_urllib_and_the_current_utc_time() -> None:
+    """Test that a deploy's context asks over urllib at the time it is built."""
+    before = dt.datetime.now(dt.UTC)
+
+    ctx = preflight.live_check_context()
+
+    after = dt.datetime.now(dt.UTC)
+    assert ctx.http_get is preflight.urllib_get
+    assert ctx.expiry.now.utcoffset() == dt.timedelta(0)
+    assert before <= ctx.expiry.now <= after
+    assert ctx.expiry.warn_within == preflight.DEFAULT_WARN_WITHIN
 
 
 # -- Scaleway -----------------------------------------------------------------
@@ -654,6 +741,87 @@ def test_check_credentials_checks_the_backend_key_of_an_aws_site() -> None:
         preflight.SCALEWAY_BACKEND_LABEL,
         preflight.CLOUDFLARE_LABEL,
     ]
+
+
+@pytest.mark.parametrize("provider", ["Scaleway", " scaleway ", "SCALEWAY"])
+def test_check_credentials_reads_the_provider_loosely(provider: str) -> None:
+    """Test that the provider's case and surrounding space do not hide the key."""
+    http = FakeHttp({SCW_KEY_URL: _scw_record(), CF_USER_URL: _cf_active()})
+
+    checks = _check_credentials(_creds(), {"cloud_provider": provider}, _ctx(http))
+
+    assert [(c.credential, c.outcome) for c in checks] == [
+        (preflight.SCALEWAY_LABEL, CheckOutcome.VALID),
+        (preflight.CLOUDFLARE_LABEL, CheckOutcome.VALID),
+    ]
+    assert http.requests[0] == (SCW_KEY_URL, {"X-Auth-Token": "secret"})
+
+
+@pytest.mark.parametrize(
+    ("creds", "site"),
+    [
+        pytest.param(_creds(), {"scaleway_access_key": ""}, id="empty-site-access-key"),
+        pytest.param(_creds(), {"scaleway_secret_key": ""}, id="empty-site-secret"),
+        pytest.param(
+            deploy.CredentialSet(scw_access_key="SCWKEY", cloudflare_api_token="tok"),
+            {},
+            id="resolved-pair-without-secret",
+        ),
+        pytest.param(
+            deploy.CredentialSet(scw_secret_key="secret", cloudflare_api_token="tok"),
+            {},
+            id="resolved-pair-without-access-key",
+        ),
+    ],
+)
+def test_an_incomplete_provider_key_is_reported_and_not_sent(
+    creds: deploy.CredentialSet, site: dict[str, str]
+) -> None:
+    """Test that a pair missing a half is reported as not configured, unsent."""
+    http = FakeHttp({CF_USER_URL: _cf_active()})
+
+    checks = _check_credentials(
+        creds, {"cloud_provider": "scaleway", **site}, _ctx(http)
+    )
+
+    assert [(c.credential, c.reason) for c in checks] == [
+        (preflight.SCALEWAY_LABEL, preflight.CheckReason.NOT_CONFIGURED),
+        (preflight.CLOUDFLARE_LABEL, preflight.CheckReason.NO_EXPIRY),
+    ]
+    assert [url for url, _ in http.requests] == [CF_USER_URL], (
+        "no Scaleway request may be sent with a missing half"
+    )
+
+
+@pytest.mark.parametrize(
+    "backend_pair",
+    [
+        pytest.param({"aws_access_key_id": "BACKENDKEY"}, id="without-secret"),
+        pytest.param({"aws_secret_access_key": "backend-secret"}, id="without-key"),
+    ],
+)
+def test_an_incomplete_backend_key_is_reported_and_not_sent(
+    backend_pair: dict[str, str],
+) -> None:
+    """Test that the backend pair is judged apart from a complete provider key."""
+    creds = deploy.CredentialSet(
+        scw_access_key="SCWKEY",
+        scw_secret_key="secret",
+        cloudflare_api_token="tok",
+        **backend_pair,
+    )
+    http = FakeHttp({SCW_KEY_URL: _scw_record(), CF_USER_URL: _cf_active()})
+
+    checks = _check_credentials(
+        creds, {"cloud_provider": "scaleway"}, _ctx(http), backend=_scaleway_backend()
+    )
+
+    assert [(c.credential, c.reason) for c in checks] == [
+        (preflight.SCALEWAY_LABEL, preflight.CheckReason.NO_EXPIRY),
+        (preflight.SCALEWAY_BACKEND_LABEL, preflight.CheckReason.NOT_CONFIGURED),
+        (preflight.CLOUDFLARE_LABEL, preflight.CheckReason.NO_EXPIRY),
+    ]
+    assert [url for url, _ in http.requests] == [SCW_KEY_URL, CF_USER_URL]
 
 
 def test_check_credentials_prefers_site_cloudflare_token() -> None:

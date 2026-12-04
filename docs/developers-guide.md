@@ -3000,11 +3000,11 @@ needs before changing it.
   `_vet` runs the pre-flight with the resolved backend; and only then is
   `save_credentials` called, so a credential an issuer rejects is never stored.
   With `--no-preflight` there is no check, and the credentials are saved as
-  resolved. It then builds the subprocess environment and writes the temporary
-  backend and tfvars files, registering each with an `ExitStack` as soon as it
-  exists, so a failure writing the second still removes the first.
-  `preflight_stack` is a pure query: it resolves the config and credentials and
-  returns them, asking no issuer and writing nothing.
+  resolved if saving is enabled. It then builds the subprocess environment and
+  writes the temporary backend and tfvars files, registering each with an
+  `ExitStack` as soon as it exists, so a failure writing the second still
+  removes the first. `preflight_stack` is a pure query: it resolves the config
+  and credentials and returns them, asking no issuer and writing nothing.
   `check_stack_credentials`, which `pages preflight` calls, is the effect: it
   asks the issuers over HTTP, whatever its source says about saving or
   skipping, and writes nothing. `preflight_credentials` runs the checks, logs
@@ -3031,8 +3031,8 @@ needs before changing it.
   - `_http.py` is the client: any `HttpGet` will do, and in a deploy it is
     `urllib_get`, which returns an error status rather than raising and turns
     an unreachable issuer, a malformed reply, or a header it cannot send into
-    `OSError`. The last never chains the original error, which quotes the
-    header.
+    `OSError`. The last is raised outside the handler, so it carries neither
+    a cause nor a context holding the original error, which quotes the header.
 
   Each check returns a `CredentialCheck` rather than raising, so that one pass
   reports every credential.
@@ -3057,7 +3057,9 @@ Each credential checked is the one the deploy will use:
   them, and otherwise the resolved pair.
 - **The state backend's key**, when the backend endpoint is in Scaleway Object
   Storage: the AWS-style pair the backend file carries, checked as a Scaleway
-  key unless it is the provider's key.
+  key unless it is the provider's key. Either Scaleway pair missing a half,
+  including through an empty `[site]` value, is reported as `NOT_CONFIGURED`
+  without a request.
 - **The Cloudflare token**: `[site]`'s `cloudflare_api_token` when the table
   has the key, even empty, as the tfvars carry it; otherwise the resolved
   token, including CLI and environment overrides. An empty token is reported as

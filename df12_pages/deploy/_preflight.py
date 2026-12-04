@@ -36,6 +36,7 @@ from ._issuers import (
     CLOUDFLARE,
     CLOUDFLARE_API,
     CLOUDFLARE_LABEL,
+    SCALEWAY,
     SCALEWAY_API,
     SCALEWAY_LABEL,
     check_cloudflare_token,
@@ -177,15 +178,22 @@ def _scaleway_checks(
     backend: BackendConfig | None,
     ctx: CheckContext,
 ) -> list[CredentialCheck]:
-    """Check each Scaleway key the deploy will use that is fully configured."""
+    """Check each Scaleway key the deploy will use, provider's first."""
     return [
-        dc.replace(
-            check_scaleway_key(access, secret, ctx.http_get, ctx.expiry),
-            credential=label,
-        )
-        for label, (access, secret) in _scaleway_keys(creds, site, backend)
-        if access and secret
+        _scaleway_pair_check(label, pair, ctx)
+        for label, pair in _scaleway_keys(creds, site, backend)
     ]
+
+
+def _scaleway_pair_check(
+    label: str, pair: _KeyPair, ctx: CheckContext
+) -> CredentialCheck:
+    """Check one key pair; one missing either half is reported, never sent."""
+    access, secret = pair
+    if not (access and secret):
+        return CredentialCheck(label, SCALEWAY, CheckReason.NOT_CONFIGURED)
+    check = check_scaleway_key(access, secret, ctx.http_get, ctx.expiry)
+    return dc.replace(check, credential=label)
 
 
 def _cloudflare_check(

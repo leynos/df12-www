@@ -45,7 +45,7 @@ class StackOptions:
     preflight: bool = True
     """Check the credentials with their issuers before saving them and before
     running OpenTofu; ``--no-preflight`` skips the check, and then the
-    credentials are saved unchecked."""
+    credentials are saved unchecked if saving is enabled."""
 
     def source(
         self, *, credentials: CredentialSet | None = None, save: bool = True

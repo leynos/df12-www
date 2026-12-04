@@ -156,20 +156,25 @@ pages preflight --config-path ~/.config/df12-www/config.toml
   key outright, so expiry is always caught. Reading the expiry date of a live
   key needs IAM read access, such as the `IAMReadOnly` permission set; without
   it, the key is reported as unverified.
-- When the `[backend]` endpoint is in Scaleway Object Storage, the
+- When the `[backend]` endpoint's host is `scw.cloud` or one of its
+  subdomains, so the state is in Scaleway Object Storage, the
   `aws_access_key_id` and `aws_secret_access_key` the backend uses are checked
   as a Scaleway key too, unless they are the same key as the provider's.
 - The Cloudflare token is the one the deploy will use: `[site]`'s
-  `cloudflare_api_token` when set, otherwise `[auth]`'s. A user token is
+  `cloudflare_api_token` when the table has the key, otherwise the resolved
+  token, including CLI and environment overrides. An empty `[site]` token is
+  reported as not configured, since the deploy would use it. A user token is
   verified directly. An account-owned token is verified under the account that
   owns `cloudflare_zone_id`.
 - An expired, disabled, or invalid credential stops the command with exit
   status 1, and is not saved to `config.toml`; credentials are written back
-  only once the check has passed. A credential that expires within 30 days, or
-  one whose expiry cannot be read, only warns. So does one whose issuer cannot
-  be reached or answers with a rate limit, a server error, or a reply without
-  the token's status, since that says nothing about the credential. The policy
-  is recorded in [ADR 0002](adrs/adr-0002-credential-pre-flight-verdicts.md).
+  only once the check has passed. With `--no-preflight` nothing is checked, and
+  the credentials are saved as they were resolved. A credential that expires
+  within 30 days, or one whose expiry cannot be read, only warns. So does one
+  whose issuer cannot be reached or answers with a rate limit, a server error,
+  or a reply without the token's status, since that says nothing about the
+  credential. The policy is recorded in
+  [ADR 0002](adrs/adr-0002-credential-pre-flight-verdicts.md).
 - Pass `--no-preflight` to `init`, `plan`, or `apply` to skip the check, for
   example when working offline.
 

@@ -384,7 +384,8 @@ about its API token, before the state bucket or OpenTofu is touched:
   expiry or status cannot be read, and one whose issuer cannot be reached,
   rate-limits the check, or fails. The command goes on.
 - `--no-preflight` on `init`, `plan`, or `apply` skips the check, for example
-  without network access to the issuers' APIs.
+  without network access to the issuers' APIs. Nothing is checked then, so the
+  credentials are saved as given, as they were before 0.2.0.
 
 The Cloudflare token needs Zone → DNS → Edit, Zone → Cache Purge → Purge, and
 Zone → Zone → Read. See the deployment guide's

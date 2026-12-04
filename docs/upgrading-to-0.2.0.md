@@ -16,7 +16,8 @@ own.
   later, with a bare `403 Forbidden` from the backend bucket check or part-way
   through a plan.
 - A rejected credential is no longer saved to `config.toml`. Credentials that
-  pass the check are saved as before.
+  pass the check are saved as before, and so are all credentials when
+  `--no-preflight` skips the check.
 - Approaching expiry, an unreadable answer, and an unreachable issuer only
   warn.
 - The check needs outbound HTTPS to `api.scaleway.com` and

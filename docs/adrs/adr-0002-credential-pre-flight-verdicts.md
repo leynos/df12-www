@@ -70,7 +70,9 @@ The answers are classified as follows:
 - **Scaleway.** `401` is `REJECTED`, quoting the reason Scaleway gives. `403`
   means the key authenticated but may not read IAM, so it is `UNVERIFIED`, with
   a hint to grant `IAMReadOnly`. Any other unsuccessful status, including `429`
-  and `5xx`, is `UNVERIFIED`.
+  and `5xx`, is `UNVERIFIED`. A `200` is judged by its expiry only when its
+  body is the key's own API-key record; anything else, such as a proxy's HTML
+  page, is `UNVERIFIED`.
 - **Cloudflare.** `400`, `401`, and `403` are Cloudflare refusing the token, so
   they are `REJECTED`, except that a user-endpoint refusal is first retried
   under the account that owns the deploy's zone, because Cloudflare's user
@@ -101,7 +103,7 @@ provider's key; and the Cloudflare token, taking `[site]`'s over `[auth]`'s.
   escape hatch where that is unavailable.
 - An issuer that changes its status codes could move an answer between
   `UNVERIFIED` and `REJECTED`. The classification lives in
-  `df12_pages/deploy/_preflight.py`, and its tests pin each status.
+  `df12_pages/deploy/_issuers.py`, and its tests pin each status.
 
 ## Architectural rationale
 
@@ -114,4 +116,5 @@ where they were before the check existed, with a warning in hand.
 
 - [Deployment guide: credential pre-flight](../deploy.md#credential-pre-flight)
 - [Developer's guide: deploy commands and the credential pre-flight](../developers-guide.md#deploy-commands-and-the-credential-pre-flight)
-- `df12_pages/deploy/_preflight.py` and `tests/test_deploy_preflight.py`
+- `df12_pages/deploy/_verdicts.py`, `df12_pages/deploy/_issuers.py`, and
+  `tests/test_deploy_preflight.py`

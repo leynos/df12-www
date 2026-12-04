@@ -2993,22 +2993,33 @@ needs before changing it.
   `--no-save` that only `init` takes.
 - `df12_pages/deploy/__init__.py` runs the stacks. A `CredentialSource` says
   where a command's credentials come from: the config file, any credentials
-  already resolved, whether to save them, and whether to vet them. The
-  `_stack_run` context manager loads the config, resolves the credentials
-  without writing them, runs the pre-flight with the resolved backend, and only
-  then saves the credentials, so a credential an issuer rejects is never
-  stored. It then builds the subprocess environment and writes the temporary
-  backend and tfvars files, which it removes afterwards. `preflight_stack` runs
-  only the pre-flight, and never writes the config file.
-  `preflight_credentials` runs the checks, logs them, and raises
-  `CredentialError` only on a rejection.
+  already resolved, whether to save them, whether to vet them, and the
+  `CheckContext` to vet them with (`None` means a deploy's live one). The
+  `_stack_run` context manager does the work in three explicit steps:
+  `_resolve` loads the config and resolves the credentials, writing nothing;
+  `_vet` runs the pre-flight with the resolved backend; and only then is
+  `save_credentials` called, so a credential an issuer rejects is never stored.
+  With `--no-preflight` there is no check, and the credentials are saved as
+  resolved. It then builds the subprocess environment and writes the temporary
+  backend and tfvars files, registering each with an `ExitStack` as soon as it
+  exists, so a failure writing the second still removes the first.
+  `preflight_stack` is a query: it resolves and vets, whatever its source says
+  about saving or skipping, and writes nothing. `preflight_credentials` runs
+  the checks, logs them, and raises `CredentialError` only on a rejection.
 - The checks are split by reason to change. `df12_pages/deploy/_preflight.py`
-  chooses which credentials a deploy uses, in `check_credentials`, and exports
-  what callers need from the modules beneath it:
-  - `_issuers.py` speaks Scaleway IAM's and Cloudflare's protocols;
-  - `_verdicts.py` holds the four verdicts, the expiry policy, and the
+  chooses which credentials a deploy uses, in `check_credentials`, and is the
+  composition root: `live_check_context` is the one place the live HTTP client
+  is chosen. It exports what callers need from the modules beneath it:
+  - `_issuers.py` speaks Scaleway IAM's and Cloudflare's protocols. It is the
+    adapter between their JSON and the domain: it reads each reply, parses
+    any expiry into a `datetime`, and checks that a Scaleway `200` carries the
+    key's own record before calling the key valid;
+  - `_verdicts.py` is the domain: the four verdicts, the `CheckReason` that
+    says why each was reached, the expiry policy in `classify_expiry`, and the
     `CheckContext` that bundles the HTTP client, the clock, and the warning
-    window;
+    window. It imports no client and parses no wire format;
+  - `_report.py` words each check for the operator. Advice naming
+    `config.toml`, `--no-preflight`, or `IAMReadOnly` lives there alone;
   - `_http.py` is the client: any `HttpGet` will do, and in a deploy it is
     `urllib_get`, which returns an error status rather than raising and turns
     an unreachable issuer or a malformed reply into `OSError`.
@@ -3016,13 +3027,16 @@ needs before changing it.
   Each check returns a `CredentialCheck` rather than raising, so that one pass
   reports every credential.
 
-Tests inject a fake `HttpGet` through the `CheckContext`, as
-`tests/test_deploy_preflight.py` does, or patch `urllib.request.urlopen` with
-`FakeIssuers` from `tests/support/issuer_http.py` to run the real client. The
-end-to-end tests in `tests/test_deploy_preflight_http.py` and the scenarios in
-`features/deploy_config.feature` take the second route, from `cli.main` or the
-stack functions to the issuers' replies. Patch the stack's collaborators on the
-`df12_pages.deploy` package, where `_stack_run` looks them up.
+Tests inject `FakeHttp`, from `tests/support/issuer_http.py`, through a
+`CheckContext`: directly to the checks, as `tests/test_deploy_preflight.py`
+does, or through `CredentialSource.ctx` to the stack functions, as
+`tests/test_deploy_stack.py` and the scenarios in
+`features/deploy_config.feature` do. Only two kinds of test patch
+`urllib.request.urlopen`, with `FakeIssuers` from the same module, and both are
+in `tests/test_deploy_preflight_http.py`: the tests of `urllib_get` itself, and
+the end-to-end tests that run `cli.main`, where no context can be handed in.
+Patch the stack's other collaborators on the `df12_pages.deploy` package, where
+`_stack_run` looks them up.
 
 ### What the pre-flight checks
 
@@ -3034,8 +3048,10 @@ Each credential checked is the one the deploy will use:
 - **The state backend's key**, when the backend endpoint is in Scaleway Object
   Storage: the AWS-style pair the backend file carries, checked as a Scaleway
   key unless it is the provider's key.
-- **The Cloudflare token**: `[site]`'s `cloudflare_api_token` when set, and
-  otherwise `[auth]`'s.
+- **The Cloudflare token**: `[site]`'s `cloudflare_api_token` when the table
+  has the key, even empty, as the tfvars carry it; otherwise the resolved
+  token, including CLI and environment overrides. An empty token is reported as
+  not configured.
 
 An expired, disabled, or refused credential stops the command with one `error:`
 line and exit status 1, before the backend bucket or OpenTofu is touched. A

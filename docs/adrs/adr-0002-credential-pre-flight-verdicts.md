@@ -83,13 +83,21 @@ The answers are classified as follows:
   A successful reply that states a status other than `active`, such as
   `disabled`, is `REJECTED`; one that states no status is `UNVERIFIED`.
 - **Expiry.** An expiry date in the past is `REJECTED`. One that cannot be
-  parsed is `UNVERIFIED`.
+  parsed, including an empty string, is `UNVERIFIED`; only an absent or `null`
+  expiry means the credential never expires.
+- **Unsendable.** A credential holding a line break, or any character other
+  than printable ASCII, cannot travel in a request header, and `http.client`
+  would quote it whole in its error. It is `REJECTED` without a request, and
+  the report never quotes it.
 
 The credentials checked are the ones the deploy will use: the provider's
 Scaleway key, taking `[site]`'s `scaleway_access_key` and `scaleway_secret_key`
 over the resolved pair as the tfvars do; the state backend's AWS-style pair,
 when the state lives in Scaleway Object Storage and the pair differs from the
-provider's key; and the Cloudflare token, taking `[site]`'s over `[auth]`'s.
+provider's key; and the Cloudflare token: `[site]`'s `cloudflare_api_token`
+whenever the table has the key, so an explicitly empty one is reported as not
+configured rather than falling back, and otherwise the resolved token,
+including CLI and environment overrides.
 
 ## Known risks and limitations
 

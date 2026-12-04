@@ -3003,26 +3003,36 @@ needs before changing it.
   resolved. It then builds the subprocess environment and writes the temporary
   backend and tfvars files, registering each with an `ExitStack` as soon as it
   exists, so a failure writing the second still removes the first.
-  `preflight_stack` is a query: it resolves and vets, whatever its source says
-  about saving or skipping, and writes nothing. `preflight_credentials` runs
-  the checks, logs them, and raises `CredentialError` only on a rejection.
+  `preflight_stack` is a pure query: it resolves the config and credentials and
+  returns them, asking no issuer and writing nothing.
+  `check_stack_credentials`, which `pages preflight` calls, is the effect: it
+  asks the issuers over HTTP, whatever its source says about saving or
+  skipping, and writes nothing. `preflight_credentials` runs the checks, logs
+  them, and raises `CredentialError` only on a rejection.
 - The checks are split by reason to change. `df12_pages/deploy/_preflight.py`
-  chooses which credentials a deploy uses, in `check_credentials`, and is the
-  composition root: `live_check_context` is the one place the live HTTP client
-  is chosen. It exports what callers need from the modules beneath it:
+  chooses which credentials a deploy uses, in `check_credentials`, from a
+  `DeploySite` parsed once from the `[site]` table. It is the composition root:
+  its `CheckContext` pairs an HTTP client with the domain's `ExpiryPolicy`, and
+  `live_check_context` is the one place the live client and the clock are
+  chosen. It exports what callers need from the modules beneath it:
   - `_issuers.py` speaks Scaleway IAM's and Cloudflare's protocols. It is the
-    adapter between their JSON and the domain: it reads each reply, parses
-    any expiry into a `datetime`, and checks that a Scaleway `200` carries the
-    key's own record before calling the key valid;
+    adapter between their JSON and the domain: each check takes the HTTP
+    client and the expiry policy as arguments, reads each reply, parses any
+    expiry into a `datetime`, and checks that a Scaleway `200` carries the
+    key's own record before calling the key valid. It refuses a credential no
+    request header can carry before sending anything, since `http.client`
+    would quote it whole in an error;
   - `_verdicts.py` is the domain: the four verdicts, the `CheckReason` that
-    says why each was reached, the expiry policy in `classify_expiry`, and the
-    `CheckContext` that bundles the HTTP client, the clock, and the warning
-    window. It imports no client and parses no wire format;
+    says why each was reached, and the expiry policy, `classify_expiry` under
+    an `ExpiryPolicy` of the injected time and the warning window. It holds
+    no HTTP client and parses no wire format;
   - `_report.py` words each check for the operator. Advice naming
     `config.toml`, `--no-preflight`, or `IAMReadOnly` lives there alone;
   - `_http.py` is the client: any `HttpGet` will do, and in a deploy it is
     `urllib_get`, which returns an error status rather than raising and turns
-    an unreachable issuer or a malformed reply into `OSError`.
+    an unreachable issuer, a malformed reply, or a header it cannot send into
+    `OSError`. The last never chains the original error, which quotes the
+    header.
 
   Each check returns a `CredentialCheck` rather than raising, so that one pass
   reports every credential.

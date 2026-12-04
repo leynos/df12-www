@@ -169,7 +169,9 @@ pages preflight --config-path ~/.config/df12-www/config.toml
 - An expired, disabled, or invalid credential stops the command with exit
   status 1, and is not saved to `config.toml`; credentials are written back
   only once the check has passed. With `--no-preflight` nothing is checked, and
-  the credentials are saved as they were resolved. A credential that expires
+  the credentials are saved as they were resolved. A credential holding a line
+  break or another character a request header cannot carry is stopped the same
+  way, without being sent and without being quoted. A credential that expires
   within 30 days, or one whose expiry cannot be read, only warns. So does one
   whose issuer cannot be reached or answers with a rate limit, a server error,
   or a reply without the token's status, since that says nothing about the

@@ -101,8 +101,11 @@ Additional variables for `cloud_provider = "scaleway"`:
 - Store the TOML file outside version control. The CLI writes it with mode
   `0600` and only touches the `[auth]` section when persisting credentials.
 - CLI flags or environment variables override `[auth]`; resolved values are
-  written back so you only have to supply them once locally. In CI, skip
-  persistence by passing `--no-save`.
+  written back so you only have to supply them once locally. Only `pages init`
+  can skip that with `--no-save`; `pages plan` and `pages apply` always write
+  them back. In CI, point `DF12_CONFIG_FILE` at a disposable file and delete it
+  when the job ends, as the
+  [CI example](#5-ci-integration-github-actions-example) does.
 - Temporary backend and tfvars files are generated on the fly (mode `0600`) and
   removed immediately after each command.
 

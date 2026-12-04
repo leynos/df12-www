@@ -13,12 +13,12 @@ import datetime as dt
 import typing as typ
 import urllib.parse
 
-from ._verdicts import CheckContext, CheckReason, CredentialCheck, classify_expiry
+from ._verdicts import CheckReason, CredentialCheck, ExpiryPolicy, classify_expiry
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    from ._http import HttpResponse
+    from ._http import HttpGet, HttpResponse
 
 SCALEWAY_API = "https://api.scaleway.com"
 CLOUDFLARE_API = "https://api.cloudflare.com/client/v4"
@@ -42,14 +42,18 @@ def _json_object(value: object) -> dict[str, typ.Any]:
 def _parse_timestamp(value: object) -> dt.datetime | None:
     """Parse an ISO 8601 timestamp, reading a missing zone as UTC.
 
+    Only an absent expiry, ``None``, means the credential never expires. An
+    empty string is a timestamp the issuer failed to give.
+
     Raises
     ------
     TypeError
         If *value* is present but is not a string.
     ValueError
-        If *value* is a string but not an ISO 8601 timestamp.
+        If *value* is a string but not an ISO 8601 timestamp, including an
+        empty one.
     """
-    if value in {None, ""}:
+    if value is None:
         return None
     if not isinstance(value, str):
         msg = f"expected an ISO 8601 timestamp, got {value!r}"
@@ -59,7 +63,7 @@ def _parse_timestamp(value: object) -> dt.datetime | None:
 
 
 def _classify_reported_expiry(
-    credential: str, issuer: str, raw_expiry: object, ctx: CheckContext
+    credential: str, issuer: str, raw_expiry: object, policy: ExpiryPolicy
 ) -> CredentialCheck:
     """Parse an expiry field as the issuer sent it, then judge it."""
     try:
@@ -68,7 +72,16 @@ def _classify_reported_expiry(
         return CredentialCheck(
             credential, issuer, CheckReason.UNREADABLE_EXPIRY, repr(raw_expiry)
         )
-    return classify_expiry(credential, issuer, expires_at, ctx)
+    return classify_expiry(credential, issuer, expires_at, policy)
+
+
+def _sendable(value: str) -> bool:
+    """Whether *value* can travel in an HTTP header: printable ASCII only.
+
+    A line break or other control character makes ``http.client`` raise an
+    error that quotes the whole value, so such a credential is never sent.
+    """
+    return all(" " <= char <= "~" for char in value)
 
 
 def _unreachable(credential: str, issuer: str, exc: OSError) -> CredentialCheck:
@@ -82,7 +95,7 @@ def _scaleway_check(reason: CheckReason, note: str | None = None) -> CredentialC
 
 
 def _judge_scaleway_record(
-    body: object, access_key: str, ctx: CheckContext
+    body: object, access_key: str, policy: ExpiryPolicy
 ) -> CredentialCheck:
     """Classify the API-key record a successful IAM read returned.
 
@@ -93,7 +106,7 @@ def _judge_scaleway_record(
     if record.get("access_key") != access_key:
         return _scaleway_check(CheckReason.MALFORMED_RECORD)
     return _classify_reported_expiry(
-        SCALEWAY_LABEL, SCALEWAY, record.get("expires_at"), ctx
+        SCALEWAY_LABEL, SCALEWAY, record.get("expires_at"), policy
     )
 
 
@@ -106,7 +119,7 @@ def _scaleway_refusal(body: dict[str, typ.Any]) -> CredentialCheck:
 
 
 def check_scaleway_key(
-    access_key: str, secret_key: str, ctx: CheckContext
+    access_key: str, secret_key: str, http_get: HttpGet, policy: ExpiryPolicy
 ) -> CredentialCheck:
     """Ask Scaleway IAM whether an API key is live and when it expires.
 
@@ -121,23 +134,28 @@ def check_scaleway_key(
         The key's access key, which is also its IAM identifier.
     secret_key : str
         The key's secret, sent as ``X-Auth-Token``.
-    ctx : CheckContext
-        HTTP client, clock, and warning window.
+    http_get : HttpGet
+        The HTTP client that asks Scaleway.
+    policy : ExpiryPolicy
+        The time of the check and the warning window.
 
     Returns
     -------
     CredentialCheck
-        The verdict for the key.
+        The verdict for the key. A secret that cannot be sent in a header is
+        rejected without a request, and without quoting it.
     """
+    if not _sendable(secret_key):
+        return _scaleway_check(CheckReason.UNSENDABLE)
     key_id = urllib.parse.quote(access_key, safe="")
     url = f"{SCALEWAY_API}/iam/v1alpha1/api-keys/{key_id}"
     try:
-        response = ctx.http_get(url, {"X-Auth-Token": secret_key})
+        response = http_get(url, {"X-Auth-Token": secret_key})
     except OSError as exc:
         return _unreachable(SCALEWAY_LABEL, SCALEWAY, exc)
     match response.status:
         case 200:
-            return _judge_scaleway_record(response.body, access_key, ctx)
+            return _judge_scaleway_record(response.body, access_key, policy)
         case 401:
             return _scaleway_refusal(_json_object(response.body))
         case 403:
@@ -190,7 +208,7 @@ def _cloudflare_failure(response: HttpResponse) -> CredentialCheck:
 
 
 def _judge_cloudflare_token(
-    response: HttpResponse, ctx: CheckContext
+    response: HttpResponse, policy: ExpiryPolicy
 ) -> CredentialCheck:
     """Classify the token a successful token-verify call describes.
 
@@ -204,7 +222,7 @@ def _judge_cloudflare_token(
     if status != "active":
         return _cloudflare_check(CheckReason.INACTIVE, status)
     return _classify_reported_expiry(
-        CLOUDFLARE_LABEL, CLOUDFLARE, record.get("expires_on"), ctx
+        CLOUDFLARE_LABEL, CLOUDFLARE, record.get("expires_on"), policy
     )
 
 
@@ -216,7 +234,10 @@ def _zone_account_id(zone: HttpResponse) -> str | None:
 
 
 def _check_account_owned_token(
-    headers: cabc.Mapping[str, str], zone_id: str, ctx: CheckContext
+    headers: cabc.Mapping[str, str],
+    zone_id: str,
+    http_get: HttpGet,
+    policy: ExpiryPolicy,
 ) -> CredentialCheck:
     """Verify a token the user-token endpoint refused as account-owned.
 
@@ -225,25 +246,25 @@ def _check_account_owned_token(
     to manage is useless to the deploy, so a refusal there is a rejection.
     """
     zone_path = urllib.parse.quote(zone_id, safe="")
-    zone = ctx.http_get(f"{CLOUDFLARE_API}/zones/{zone_path}", headers)
+    zone = http_get(f"{CLOUDFLARE_API}/zones/{zone_path}", headers)
     if not _cloudflare_succeeded(zone):
         return _cloudflare_failure(zone)
     account_id = _zone_account_id(zone)
     if account_id is None:
         return _cloudflare_check(CheckReason.NO_ACCOUNT)
     account_path = urllib.parse.quote(account_id, safe="")
-    verify = ctx.http_get(
+    verify = http_get(
         f"{CLOUDFLARE_API}/accounts/{account_path}/tokens/verify", headers
     )
     if _cloudflare_succeeded(verify):
-        return _judge_cloudflare_token(verify, ctx)
+        return _judge_cloudflare_token(verify, policy)
     return _cloudflare_check(
         CheckReason.VERIFICATION_REFUSED, _cloudflare_error(verify)
     )
 
 
 def check_cloudflare_token(
-    token: str, zone_id: str | None, ctx: CheckContext
+    token: str, zone_id: str | None, http_get: HttpGet, policy: ExpiryPolicy
 ) -> CredentialCheck:
     """Ask Cloudflare whether an API token is active and when it expires.
 
@@ -258,22 +279,27 @@ def check_cloudflare_token(
     zone_id : str or None
         The deploy's zone, used to find the account of an account-owned
         token. Without it, a token the user endpoint refuses is rejected.
-    ctx : CheckContext
-        HTTP client, clock, and warning window.
+    http_get : HttpGet
+        The HTTP client that asks Cloudflare.
+    policy : ExpiryPolicy
+        The time of the check and the warning window.
 
     Returns
     -------
     CredentialCheck
-        The verdict for the token.
+        The verdict for the token. A token that cannot be sent in a header is
+        rejected without a request, and without quoting it.
     """
+    if not _sendable(token):
+        return _cloudflare_check(CheckReason.UNSENDABLE)
     headers = {"Authorization": f"Bearer {token}"}
     try:
-        user = ctx.http_get(f"{CLOUDFLARE_API}/user/tokens/verify", headers)
+        user = http_get(f"{CLOUDFLARE_API}/user/tokens/verify", headers)
         if _cloudflare_succeeded(user):
-            return _judge_cloudflare_token(user, ctx)
+            return _judge_cloudflare_token(user, policy)
         if not (zone_id and _cloudflare_refused(user)):
             return _cloudflare_failure(user)
-        return _check_account_owned_token(headers, zone_id, ctx)
+        return _check_account_owned_token(headers, zone_id, http_get, policy)
     except OSError as exc:
         return _unreachable(CLOUDFLARE_LABEL, CLOUDFLARE, exc)
 

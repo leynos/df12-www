@@ -6,10 +6,10 @@ verdict as a :class:`CheckReason`; each reason implies one of the four
 :class:`CheckOutcome` verdicts. Turning a check into words for the operator
 is the presentation layer's job, in :mod:`._report`.
 
-:func:`classify_expiry` turns a parsed expiry into a check.
-:class:`CheckContext` holds what every check shares: the HTTP client, the
-clock, and the warning window. It names the client's type but supplies no
-client; the composition root does. ADR 0002 records the policy.
+:func:`classify_expiry` turns a parsed expiry into a check under an
+:class:`ExpiryPolicy`: the time the check runs and how far ahead an expiry
+warns. This module knows nothing of HTTP or of the issuers' wire formats.
+ADR 0002 records the policy.
 """
 
 from __future__ import annotations
@@ -17,10 +17,6 @@ from __future__ import annotations
 import dataclasses as dc
 import datetime as dt
 import enum
-import typing as typ
-
-if typ.TYPE_CHECKING:
-    from ._http import HttpGet
 
 #: How far ahead an approaching expiry is reported as a warning.
 DEFAULT_WARN_WITHIN = dt.timedelta(days=30)
@@ -56,6 +52,7 @@ class CheckReason(enum.Enum):
     ISSUER_FAILED = CheckOutcome.UNVERIFIED, "issuer-failed"
     UNREACHABLE = CheckOutcome.UNVERIFIED, "unreachable"
     NOT_CONFIGURED = CheckOutcome.UNVERIFIED, "not-configured"
+    UNSENDABLE = CheckOutcome.REJECTED, "unsendable"
 
     @property
     def outcome(self) -> CheckOutcome:
@@ -96,27 +93,24 @@ class CredentialCheck:
 
 
 @dc.dataclass(frozen=True, slots=True)
-class CheckContext:
-    """What every check shares: its HTTP client, its clock, and its warning window.
+class ExpiryPolicy:
+    """When a check runs, and how near an expiry must be to warn.
 
     Attributes
     ----------
-    http_get : HttpGet
-        HTTP client. The deploy supplies the live one; tests supply a fake.
     now : datetime.datetime
-        Timezone-aware current time; defaults to the system clock when the
-        context is created.
+        Timezone-aware time of the check. The caller supplies it, so a test
+        can fix it.
     warn_within : datetime.timedelta
         An expiry no further away than this is reported as approaching.
     """
 
-    http_get: HttpGet
-    now: dt.datetime = dc.field(default_factory=lambda: dt.datetime.now(dt.UTC))
+    now: dt.datetime
     warn_within: dt.timedelta = DEFAULT_WARN_WITHIN
 
 
 def classify_expiry(
-    credential: str, issuer: str, expires_at: dt.datetime | None, ctx: CheckContext
+    credential: str, issuer: str, expires_at: dt.datetime | None, policy: ExpiryPolicy
 ) -> CredentialCheck:
     """Judge a live credential by the expiry its issuer reported.
 
@@ -128,22 +122,21 @@ def classify_expiry(
         Name of the service that issued it.
     expires_at : datetime.datetime or None
         Timezone-aware expiry, or ``None`` for a credential that never expires.
-    ctx : CheckContext
-        Supplies the current time and the warning window; its HTTP client is
-        not used.
+    policy : ExpiryPolicy
+        The time of the check and the warning window.
 
     Returns
     -------
     CredentialCheck
         ``EXPIRED`` once the expiry has passed, ``EXPIRES_SOON`` within
-        the context's warning window of it, and ``VALID_UNTIL`` or
+        the policy's warning window of it, and ``VALID_UNTIL`` or
         ``NO_EXPIRY`` otherwise.
 
     Examples
     --------
     >>> now = dt.datetime(2026, 12, 1, tzinfo=dt.UTC)
-    >>> ctx = CheckContext(http_get=lambda url, headers: None, now=now)
-    >>> check = classify_expiry("key", "Scaleway", now + dt.timedelta(days=3), ctx)
+    >>> policy = ExpiryPolicy(now=now)
+    >>> check = classify_expiry("key", "Scaleway", now + dt.timedelta(days=3), policy)
     >>> check.reason is CheckReason.EXPIRES_SOON
     True
     >>> check.outcome
@@ -151,10 +144,10 @@ def classify_expiry(
     """
     if expires_at is None:
         return CredentialCheck(credential, issuer, CheckReason.NO_EXPIRY)
-    remaining = expires_at - ctx.now
+    remaining = expires_at - policy.now
     if remaining <= dt.timedelta(0):
         reason = CheckReason.EXPIRED
-    elif remaining <= ctx.warn_within:
+    elif remaining <= policy.warn_within:
         reason = CheckReason.EXPIRES_SOON
     else:
         reason = CheckReason.VALID_UNTIL
@@ -163,9 +156,9 @@ def classify_expiry(
 
 __all__ = [
     "DEFAULT_WARN_WITHIN",
-    "CheckContext",
     "CheckOutcome",
     "CheckReason",
     "CredentialCheck",
+    "ExpiryPolicy",
     "classify_expiry",
 ]

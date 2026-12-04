@@ -16,8 +16,11 @@ change:
 * :mod:`._issuers` speaks Scaleway IAM's and Cloudflare's protocols.
 * :mod:`._report` words the checks for the operator.
 
-:func:`live_check_context` is where the live HTTP client is chosen; nothing
-beneath this module defaults one.
+:class:`CheckContext` pairs the HTTP client with the domain's
+:class:`ExpiryPolicy`, and :func:`live_check_context` is where a deploy's
+live client and clock are chosen; nothing beneath this module defaults
+either. :class:`DeploySite` is the part of the ``[site]`` table the check
+reads, parsed once at the configuration boundary.
 
 The names a caller needs from all four are exported here.
 """
@@ -25,6 +28,7 @@ The names a caller needs from all four are exported here.
 from __future__ import annotations
 
 import dataclasses as dc
+import datetime as dt
 import typing as typ
 
 from ._http import HttpGet, HttpResponse, urllib_get
@@ -39,10 +43,10 @@ from ._issuers import (
 )
 from ._verdicts import (
     DEFAULT_WARN_WITHIN,
-    CheckContext,
     CheckOutcome,
     CheckReason,
     CredentialCheck,
+    ExpiryPolicy,
     classify_expiry,
 )
 
@@ -55,31 +59,101 @@ if typ.TYPE_CHECKING:
 SCALEWAY_BACKEND_LABEL = "Scaleway API key for the state backend"
 
 
+@dc.dataclass(frozen=True, slots=True)
+class CheckContext:
+    """What a pre-flight run uses: an HTTP client and an expiry policy.
+
+    Attributes
+    ----------
+    http_get : HttpGet
+        The client that asks the issuers; a test supplies a fake.
+    expiry : ExpiryPolicy
+        The time of the check and the warning window.
+    """
+
+    http_get: HttpGet
+    expiry: ExpiryPolicy
+
+
 def live_check_context() -> CheckContext:
-    """Return the context a real deploy checks with: the live client, now."""
-    return CheckContext(http_get=urllib_get)
+    """Return the context a real deploy checks with: the live client, and now.
+
+    Calling this performs no request; the checks that use the context do.
+    """
+    return CheckContext(urllib_get, ExpiryPolicy(now=dt.datetime.now(dt.UTC)))
 
 
-def _deploys_to_scaleway(site: cabc.Mapping[str, typ.Any]) -> bool:
-    """Whether the site's ``cloud_provider`` is Scaleway; OpenTofu defaults to AWS."""
-    return str(site.get("cloud_provider") or "aws").strip().lower() == "scaleway"
+@dc.dataclass(frozen=True, slots=True)
+class DeploySite:
+    """The settings of the ``[site]`` table that decide which credentials to check.
+
+    Each key override is ``None`` when the table lacks the key, and keeps an
+    empty string when the table sets one, because the tfvars carry a present
+    key whatever its value.
+
+    Attributes
+    ----------
+    on_scaleway : bool
+        Whether ``cloud_provider`` is Scaleway; OpenTofu defaults to AWS.
+    scaleway_access_key, scaleway_secret_key : str or None
+        The provider key the tfvars will carry in place of the resolved one.
+    cloudflare_api_token : str or None
+        The token the tfvars will carry in place of the resolved one.
+    cloudflare_zone_id : str or None
+        The deploy's zone, used to verify an account-owned token.
+    """
+
+    on_scaleway: bool = False
+    scaleway_access_key: str | None = None
+    scaleway_secret_key: str | None = None
+    cloudflare_api_token: str | None = None
+    cloudflare_zone_id: str | None = None
+
+    @classmethod
+    def from_mapping(cls, site: cabc.Mapping[str, typ.Any]) -> DeploySite:
+        """Read the check's settings from a parsed ``[site]`` table.
+
+        Examples
+        --------
+        >>> DeploySite.from_mapping({"cloud_provider": "Scaleway"}).on_scaleway
+        True
+        >>> DeploySite.from_mapping({"cloudflare_api_token": ""}).cloudflare_api_token
+        ''
+        """
+        provider = str(site.get("cloud_provider") or "aws").strip().lower()
+        zone_id = site.get("cloudflare_zone_id")
+        return cls(
+            on_scaleway=provider == "scaleway",
+            scaleway_access_key=_present(site, "scaleway_access_key"),
+            scaleway_secret_key=_present(site, "scaleway_secret_key"),
+            cloudflare_api_token=_present(site, "cloudflare_api_token"),
+            cloudflare_zone_id=str(zone_id) if zone_id else None,
+        )
 
 
-type _KeyPair = tuple[object, object]
+def _present(site: cabc.Mapping[str, typ.Any], key: str) -> str | None:
+    """Return *key*'s value as text when the table has it, otherwise ``None``."""
+    return str(site[key]) if site.get(key) is not None else None
 
 
-def _provider_key(creds: CredentialSet, site: cabc.Mapping[str, typ.Any]) -> _KeyPair:
+def _first(override: str | None, resolved: str | None) -> str | None:
+    """Return the ``[site]`` override when the table has one, else *resolved*."""
+    return resolved if override is None else override
+
+
+type _KeyPair = tuple[str | None, str | None]
+
+
+def _provider_key(creds: CredentialSet, site: DeploySite) -> _KeyPair:
     """Return the Scaleway key the tfvars will carry: ``[site]``'s first."""
     return (
-        site.get("scaleway_access_key", creds.scw_access_key),
-        site.get("scaleway_secret_key", creds.scw_secret_key),
+        _first(site.scaleway_access_key, creds.scw_access_key),
+        _first(site.scaleway_secret_key, creds.scw_secret_key),
     )
 
 
 def _scaleway_keys(
-    creds: CredentialSet,
-    site: cabc.Mapping[str, typ.Any],
-    backend: BackendConfig | None,
+    creds: CredentialSet, site: DeploySite, backend: BackendConfig | None
 ) -> list[tuple[str, _KeyPair]]:
     """Name each distinct Scaleway key the deploy will use, provider's first.
 
@@ -88,7 +162,7 @@ def _scaleway_keys(
     are the same key it is checked once.
     """
     keys: list[tuple[str, _KeyPair]] = []
-    if _deploys_to_scaleway(site):
+    if site.on_scaleway:
         keys.append((SCALEWAY_LABEL, _provider_key(creds, site)))
     if backend is not None and backend.on_scaleway:
         backend_key = (creds.aws_access_key_id, creds.aws_secret_access_key)
@@ -99,41 +173,45 @@ def _scaleway_keys(
 
 def _scaleway_checks(
     creds: CredentialSet,
-    site: cabc.Mapping[str, typ.Any],
+    site: DeploySite,
     backend: BackendConfig | None,
     ctx: CheckContext,
 ) -> list[CredentialCheck]:
     """Check each Scaleway key the deploy will use that is fully configured."""
     return [
-        dc.replace(check_scaleway_key(str(access), str(secret), ctx), credential=label)
+        dc.replace(
+            check_scaleway_key(access, secret, ctx.http_get, ctx.expiry),
+            credential=label,
+        )
         for label, (access, secret) in _scaleway_keys(creds, site, backend)
         if access and secret
     ]
 
 
 def _cloudflare_check(
-    creds: CredentialSet, site: cabc.Mapping[str, typ.Any], ctx: CheckContext
+    creds: CredentialSet, site: DeploySite, ctx: CheckContext
 ) -> CredentialCheck:
     """Check the Cloudflare token the tfvars will carry: ``[site]``'s first.
 
     The tfvars keep a ``[site]`` value whenever the key is present, even an
     empty one, so the same presence rule chooses the token checked here.
     """
-    token = site.get("cloudflare_api_token", creds.cloudflare_api_token)
+    token = _first(site.cloudflare_api_token, creds.cloudflare_api_token)
     if not token:
         return CredentialCheck(CLOUDFLARE_LABEL, CLOUDFLARE, CheckReason.NOT_CONFIGURED)
-    zone_id = site.get("cloudflare_zone_id")
-    return check_cloudflare_token(str(token), str(zone_id) if zone_id else None, ctx)
+    return check_cloudflare_token(
+        token, site.cloudflare_zone_id, ctx.http_get, ctx.expiry
+    )
 
 
 def check_credentials(
     creds: CredentialSet,
-    site: cabc.Mapping[str, typ.Any],
+    site: DeploySite,
     ctx: CheckContext,
     *,
     backend: BackendConfig | None = None,
 ) -> list[CredentialCheck]:
-    """Check every deploy credential that has an issuer able to report on it.
+    """Ask each deploy credential's issuer about it, over HTTP.
 
     Each credential checked is the one the deploy will use. The provider's
     Scaleway key is checked when the site deploys to Scaleway: the
@@ -148,10 +226,10 @@ def check_credentials(
     ----------
     creds : CredentialSet
         Resolved credentials, after fallbacks.
-    site : Mapping[str, Any]
-        The ``[site]`` table of ``config.toml``.
+    site : DeploySite
+        The ``[site]`` settings the check reads.
     ctx : CheckContext
-        HTTP client, clock, and warning window; see
+        The HTTP client that asks the issuers, and the expiry policy; see
         :func:`live_check_context` for a deploy's.
     backend : BackendConfig or None, optional
         The resolved state backend; without it, no backend key is checked.
@@ -177,6 +255,8 @@ __all__ = [
     "CheckOutcome",
     "CheckReason",
     "CredentialCheck",
+    "DeploySite",
+    "ExpiryPolicy",
     "HttpGet",
     "HttpResponse",
     "check_cloudflare_token",

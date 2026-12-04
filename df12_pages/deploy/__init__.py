@@ -56,6 +56,8 @@ from ._preflight import (
     CheckOutcome,
     CheckReason,
     CredentialCheck,
+    DeploySite,
+    ExpiryPolicy,
     check_credentials,
     live_check_context,
 )
@@ -77,12 +79,12 @@ _REPORT_LEVELS = {
 
 def preflight_credentials(
     creds: CredentialSet,
-    site: dict[str, typ.Any],
+    site: DeploySite,
     ctx: CheckContext,
     *,
     backend: BackendConfig | None = None,
 ) -> list[CredentialCheck]:
-    """Check the deploy credentials with their issuers and stop on a rejection.
+    """Ask the issuers about the deploy credentials, over HTTP, and stop on a rejection.
 
     Every check is logged, one line per credential: a live credential at
     ``INFO``, an approaching expiry or an unverifiable credential at
@@ -94,10 +96,10 @@ def preflight_credentials(
     ----------
     creds : CredentialSet
         Resolved credentials, after fallbacks.
-    site : dict[str, Any]
-        The ``[site]`` table of ``config.toml``.
+    site : DeploySite
+        The ``[site]`` settings that decide which credentials are checked.
     ctx : CheckContext
-        HTTP client, clock, and warning window.
+        The HTTP client that asks the issuers, and the expiry policy.
     backend : BackendConfig or None, optional
         The resolved state backend, whose key is checked too when the state
         lives in Scaleway Object Storage.
@@ -113,7 +115,7 @@ def preflight_credentials(
         If an issuer reports a credential expired, disabled, or invalid.
     """
     checks = check_credentials(creds, site, ctx, backend=backend)
-    _report_checks(checks, now=ctx.now)
+    _report_checks(checks, now=ctx.expiry.now)
     _refuse_rejections(checks)
     return checks
 
@@ -331,8 +333,8 @@ class CredentialSource:
         :func:`preflight_credentials`, before they are saved and before the
         backend bucket or OpenTofu is touched.
     ctx : CheckContext or None
-        HTTP client, clock, and warning window for the check; ``None``
-        means a deploy's live context, from
+        The HTTP client and expiry policy for the check; ``None`` means a
+        deploy's live context, from
         :func:`~df12_pages.deploy._preflight.live_check_context`.
     """
 
@@ -365,10 +367,11 @@ def _resolve(source: CredentialSource) -> tuple[DeployConfig, CredentialSet]:
 def _vet(
     source: CredentialSource, deploy_config: DeployConfig, creds: CredentialSet
 ) -> list[CredentialCheck]:
-    """Run the pre-flight over every credential this config's deploy uses."""
+    """Ask the issuers, over HTTP, about every credential this config's deploy uses."""
     backend = _resolve_backend(deploy_config.backend, creds)
     ctx = source.ctx or live_check_context()
-    return preflight_credentials(creds, deploy_config.site, ctx, backend=backend)
+    site = DeploySite.from_mapping(deploy_config.site)
+    return preflight_credentials(creds, site, ctx, backend=backend)
 
 
 @contextlib.contextmanager
@@ -395,11 +398,41 @@ def _stack_run(source: CredentialSource) -> cabc.Iterator[_StackRun]:
         yield _StackRun(backend, env, backend_file, tfvars_file)
 
 
-def preflight_stack(source: CredentialSource | None = None) -> list[CredentialCheck]:
-    """Check the stored deploy credentials without running OpenTofu.
+def preflight_stack(
+    source: CredentialSource | None = None,
+) -> tuple[DeployConfig, CredentialSet]:
+    """Load the config and resolve the credentials a stack command would use.
 
-    This is a query: it resolves the credentials and checks them, whatever
-    *source* says about ``save`` and ``preflight``, and writes nothing.
+    A query: it makes no request and writes nothing, whatever *source* says
+    about ``save`` or ``preflight``.
+
+    Parameters
+    ----------
+    source : CredentialSource or None, optional
+        Where the credentials come from; defaults to the default config file.
+
+    Returns
+    -------
+    tuple[DeployConfig, CredentialSet]
+        The parsed config and the resolved credentials.
+
+    Raises
+    ------
+    CredentialError
+        If required AWS/Scaleway credentials cannot be resolved.
+    """
+    return _resolve(source or CredentialSource())
+
+
+def check_stack_credentials(
+    source: CredentialSource | None = None,
+) -> list[CredentialCheck]:
+    """Ask each issuer, over HTTP, about the credentials a stack command would use.
+
+    The credentials are resolved by :func:`preflight_stack` and checked with
+    the source's :class:`CheckContext`, or a live one, whatever the source
+    says about ``preflight``. Each check is logged. The issuers are asked; the
+    config file is never written.
 
     Parameters
     ----------
@@ -418,9 +451,9 @@ def preflight_stack(source: CredentialSource | None = None) -> list[CredentialCh
         If required AWS/Scaleway credentials cannot be resolved, or an issuer
         rejects one.
     """
-    query = source or CredentialSource()
-    deploy_config, creds = _resolve(query)
-    return _vet(query, deploy_config, creds)
+    checked = source or CredentialSource()
+    deploy_config, creds = preflight_stack(checked)
+    return _vet(checked, deploy_config, creds)
 
 
 def init_stack(
@@ -551,6 +584,8 @@ __all__ = [
     "CredentialSet",
     "CredentialSource",
     "DeployConfig",
+    "DeploySite",
+    "ExpiryPolicy",
     "_format_hcl_value",
     "_is_hcl_bool",
     "_is_hcl_null",
@@ -561,6 +596,7 @@ __all__ = [
     "_resolve_backend",
     "apply_stack",
     "build_env",
+    "check_stack_credentials",
     "ensure_backend_bucket",
     "init_stack",
     "plan_stack",

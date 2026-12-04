@@ -7,6 +7,7 @@ patching the HTTP client. OpenTofu and the backend bucket are stubbed.
 
 from __future__ import annotations
 
+import dataclasses as dc
 import datetime as dt
 import typing as typ
 
@@ -31,6 +32,8 @@ LIVE = {
 }
 EXPIRED = {**LIVE, SCW_KEY_URL: HttpResponse(401, {"reason": "expired"})}
 
+#: A secret holding a line break, which no HTTP header can carry.
+_BROKEN_SECRET = "line-one\nline-two"  # noqa: S105 -- a test value, not a secret
 _DISK_FULL = OSError(28, "No space left on device")
 
 #: Environment variables that would outrank the test config's credentials.
@@ -89,7 +92,7 @@ def _source(
     config_path: Path, http: FakeHttp, *, save: bool = True, preflight: bool = True
 ) -> deploy.CredentialSource:
     """Return a source for *config_path* whose checks ask *http*."""
-    ctx = deploy.CheckContext(http_get=http, now=NOW)
+    ctx = deploy.CheckContext(http, deploy.ExpiryPolicy(now=NOW))
     return deploy.CredentialSource(
         config_path=config_path, save=save, preflight=preflight, ctx=ctx
     )
@@ -137,21 +140,68 @@ def test_skipping_the_check_saves_the_credentials_unvetted(
 def test_preflight_stack_is_a_query(
     monkeypatch: pytest.MonkeyPatch, config_path: Path
 ) -> None:
-    """Test that the stand-alone check writes nothing, whatever the source asks."""
+    """Test that resolving a stack's credentials asks no issuer and writes nothing."""
     before = config_path.read_bytes()
     saved: list[object] = []
     monkeypatch.setattr(deploy, "save_credentials", lambda *a, **k: saved.append(a))
+    http = FakeHttp(LIVE)
 
-    checks = deploy.preflight_stack(
-        _source(config_path, FakeHttp(LIVE), save=True, preflight=False)
+    deploy_config, creds = deploy.preflight_stack(
+        _source(config_path, http, save=True, preflight=True)
+    )
+
+    assert creds.aws_access_key_id == "SCWKEY"
+    assert deploy_config.site == {"cloud_provider": "scaleway"}
+    assert http.requests == [], "the query must not ask the issuers"
+    assert saved == []
+    assert config_path.read_bytes() == before
+
+
+def test_check_stack_credentials_asks_the_issuers_and_writes_nothing(
+    monkeypatch: pytest.MonkeyPatch, config_path: Path
+) -> None:
+    """Test that the stand-alone check uses the injected client and saves nothing."""
+    before = config_path.read_bytes()
+    saved: list[object] = []
+    monkeypatch.setattr(deploy, "save_credentials", lambda *a, **k: saved.append(a))
+    http = FakeHttp(LIVE)
+
+    checks = deploy.check_stack_credentials(
+        _source(config_path, http, save=True, preflight=False)
     )
 
     assert [c.outcome for c in checks] == [
         deploy.CheckOutcome.VALID,
         deploy.CheckOutcome.VALID,
     ], "the check must run even when the source says to skip it"
+    assert [url for url, _ in http.requests] == [SCW_KEY_URL, CF_USER_URL]
     assert saved == []
     assert config_path.read_bytes() == before
+
+
+def test_a_credential_with_a_line_break_stops_without_being_quoted(
+    config_path: Path, stack_calls: list[str]
+) -> None:
+    """Test that a secret no header can carry is rejected unsent and unquoted.
+
+    ``http.client`` would raise an error quoting the whole header, which
+    carries the secret, so the check must refuse it before any request.
+    """
+    creds = deploy.CredentialSet(
+        aws_access_key_id="SCWKEY",
+        aws_secret_access_key=_BROKEN_SECRET,
+        cloudflare_api_token="tok",
+    ).with_fallbacks()
+    http = FakeHttp(LIVE)
+    source = dc.replace(_source(config_path, http, save=False), credentials=creds)
+
+    with pytest.raises(deploy.CredentialError) as excinfo:
+        deploy.init_stack(source)
+
+    assert "line-one" not in str(excinfo.value)
+    assert "Scaleway API key" in str(excinfo.value)
+    assert SCW_KEY_URL not in [url for url, _ in http.requests]
+    assert stack_calls == []
 
 
 def test_a_failed_tfvars_write_still_removes_the_backend_file(

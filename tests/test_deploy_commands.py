@@ -35,7 +35,7 @@ def test_pages_preflight_succeeds_quietly(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Test that `pages preflight` exits 0 with no error when nothing is rejected."""
-    monkeypatch.setattr(deploy_commands, "preflight_stack", lambda *a, **k: [])
+    monkeypatch.setattr(deploy_commands, "check_stack_credentials", lambda *a, **k: [])
     monkeypatch.setattr(sys, "argv", ["pages", "preflight"])
 
     with pytest.raises(SystemExit) as excinfo:
@@ -55,7 +55,7 @@ def test_pages_preflight_reports_rejection(
         msg = "credential pre-flight failed for Cloudflare API token"
         raise deploy.CredentialError(msg)
 
-    monkeypatch.setattr(deploy_commands, "preflight_stack", reject)
+    monkeypatch.setattr(deploy_commands, "check_stack_credentials", reject)
     monkeypatch.setattr(sys, "argv", ["pages", "preflight"])
 
     with pytest.raises(SystemExit) as excinfo:

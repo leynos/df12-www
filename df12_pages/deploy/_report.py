@@ -82,6 +82,11 @@ _DETAILS: dict[CheckReason, _Render] = {
         f"not checked; the {c.issuer} API could not be reached ({c.note})"
     ),
     CheckReason.NOT_CONFIGURED: lambda _c, _n: "not configured",
+    CheckReason.UNSENDABLE: lambda c, _n: (
+        f"cannot be sent to {c.issuer}; it holds a line break or another "
+        "character a request header cannot carry, so correct it in config.toml "
+        "or wherever it is set"
+    ),
 }
 
 

@@ -20,6 +20,7 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
 _HTTP_TIMEOUT_SECONDS = 15
+_UNSENDABLE_REQUEST = "request could not be sent; a header value is not valid"
 
 
 @dc.dataclass(frozen=True, slots=True)
@@ -56,18 +57,23 @@ def urllib_get(url: str, headers: cabc.Mapping[str, str]) -> HttpResponse:
     Raises
     ------
     OSError
-        If the service cannot be reached, the request times out, or the reply
+        If the service cannot be reached, the request times out, the reply
         is not well-formed HTTP, such as a garbled status line or a truncated
-        body.
+        body, or a header cannot be sent. The last never quotes the header,
+        which carries a credential.
     """
-    request = urllib.request.Request(url, headers=dict(headers))  # noqa: S310 -- callers pass fixed https API URLs
     try:
+        request = urllib.request.Request(url, headers=dict(headers))  # noqa: S310 -- callers pass fixed https API URLs
         with urllib.request.urlopen(request, timeout=_HTTP_TIMEOUT_SECONDS) as reply:  # noqa: S310 -- fixed https API URLs
             return HttpResponse(reply.status, _decode_json(reply.read()))
     except urllib.error.HTTPError as exc:
         return HttpResponse(exc.code, _decode_json(_read_error_body(exc)))
     except http.client.HTTPException as exc:
         raise _malformed_reply(exc) from exc
+    except ValueError:
+        # http.client quotes an illegal header value whole, and the value is
+        # a credential, so the original error is dropped rather than chained.
+        raise OSError(_UNSENDABLE_REQUEST) from None
 
 
 def _read_error_body(exc: urllib.error.HTTPError) -> bytes:

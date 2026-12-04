@@ -120,6 +120,26 @@ def test_urllib_get_raises_a_malformed_reply_as_oserror(
     assert excinfo.value.__cause__ is failure
 
 
+def test_urllib_get_never_quotes_a_header_it_cannot_send(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test that a header error, which quotes the header, is replaced unchained.
+
+    ``http.client`` raises ``ValueError("Invalid header value b'...'")``,
+    quoting the credential, so the transport raises a plain ``OSError``
+    with the original suppressed, leaving nothing to print the credential.
+    """
+    leaked = ValueError("Invalid header value b'Bearer secret-token\\n'")
+    FakeIssuers({CF_USER_URL: leaked}).install(monkeypatch)
+
+    with pytest.raises(OSError, match="header value is not valid") as excinfo:
+        preflight.urllib_get(CF_USER_URL, {"Authorization": "Bearer secret-token"})
+
+    assert "secret-token" not in str(excinfo.value)
+    assert excinfo.value.__cause__ is None
+    assert excinfo.value.__suppress_context__
+
+
 def test_checks_run_through_urllib(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that the live client carries each issuer's verdict to the checks."""
     FakeIssuers(
@@ -130,10 +150,14 @@ def test_checks_run_through_urllib(monkeypatch: pytest.MonkeyPatch) -> None:
             ),
         }
     ).install(monkeypatch)
-    ctx = preflight.CheckContext(http_get=preflight.urllib_get, now=NOW)
+    policy = preflight.ExpiryPolicy(now=NOW)
 
-    scaleway = preflight.check_scaleway_key("SCWKEY", "secret", ctx)
-    cloudflare = preflight.check_cloudflare_token("tok", None, ctx)
+    scaleway = preflight.check_scaleway_key(
+        "SCWKEY", "secret", preflight.urllib_get, policy
+    )
+    cloudflare = preflight.check_cloudflare_token(
+        "tok", None, preflight.urllib_get, policy
+    )
 
     assert scaleway.outcome is CheckOutcome.REJECTED
     assert describe_check(cloudflare, now=NOW) == (
@@ -145,10 +169,14 @@ def test_checks_survive_a_malformed_reply(monkeypatch: pytest.MonkeyPatch) -> No
     """Test that a garbled reply leaves both credentials unverified, not crashed."""
     garbled = http.client.BadStatusLine("garbled")
     FakeIssuers({SCW_KEY_URL: garbled, CF_USER_URL: garbled}).install(monkeypatch)
-    ctx = preflight.CheckContext(http_get=preflight.urllib_get, now=NOW)
+    policy = preflight.ExpiryPolicy(now=NOW)
 
-    scaleway = preflight.check_scaleway_key("SCWKEY", "secret", ctx)
-    cloudflare = preflight.check_cloudflare_token("tok", ZONE_ID, ctx)
+    scaleway = preflight.check_scaleway_key(
+        "SCWKEY", "secret", preflight.urllib_get, policy
+    )
+    cloudflare = preflight.check_cloudflare_token(
+        "tok", ZONE_ID, preflight.urllib_get, policy
+    )
 
     assert scaleway.outcome is CheckOutcome.UNVERIFIED
     assert cloudflare.outcome is CheckOutcome.UNVERIFIED

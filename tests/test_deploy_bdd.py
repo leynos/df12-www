@@ -152,7 +152,7 @@ def _unsaved(context: dict[str, object], http: FakeHttp) -> deploy.CredentialSou
     """
     config_path = context["config_path"]
     assert isinstance(config_path, Path)
-    ctx = deploy.CheckContext(http_get=http, now=_NOW)
+    ctx = deploy.CheckContext(http, deploy.ExpiryPolicy(now=_NOW))
     return deploy.CredentialSource(config_path=config_path, save=False, ctx=ctx)
 
 

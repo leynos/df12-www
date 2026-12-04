@@ -22,9 +22,9 @@ from .deploy import (
     CredentialSet,
     CredentialSource,
     apply_stack,
+    check_stack_credentials,
     init_stack,
     plan_stack,
-    preflight_stack,
     resolve_credentials,
 )
 
@@ -43,8 +43,9 @@ class StackOptions:
     """TOML file used to load and persist credentials."""
 
     preflight: bool = True
-    """Check the credentials with their issuers before running OpenTofu;
-    ``--no-preflight`` skips the check."""
+    """Check the credentials with their issuers before saving them and before
+    running OpenTofu; ``--no-preflight`` skips the check, and then the
+    credentials are saved unchecked."""
 
     def source(
         self, *, credentials: CredentialSet | None = None, save: bool = True
@@ -88,14 +89,15 @@ class CredentialOverrides:
     """S3-compatible endpoint URL."""
 
     save: bool = True
-    """Persist the resolved credentials back to the config file, once the
-    credential pre-flight has passed."""
+    """Persist the resolved credentials to the config file: after the
+    pre-flight passes, or, with ``--no-preflight``, unchecked as resolved."""
 
     def resolve(self, config_path: Path) -> CredentialSet:
         """Merge these overrides with the environment and the stored config.
 
-        Nothing is written here: the stack saves the credentials, when
-        ``save`` asks it to, only after the pre-flight has passed.
+        Nothing is written here. When ``save`` is set, the stack writes the
+        credentials later: after the pre-flight passes, so a rejected one is
+        never stored, or, with ``--no-preflight``, unchecked as resolved.
         """
         return resolve_credentials(
             config_path=config_path,
@@ -114,9 +116,9 @@ class CredentialOverrides:
 def preflight(*, config_path: ConfigPath = DEFAULT_CONFIG_PATH) -> None:
     """Report whether each deploy credential is live and when it expires.
 
-    Runs the same check that ``init``, ``plan``, and ``apply`` run first,
-    without touching OpenTofu or the backend bucket, and without writing
-    the config file.
+    Asks each issuer over HTTP, as ``init``, ``plan``, and ``apply`` do
+    before they save the credentials, without touching OpenTofu or the
+    backend bucket, and without writing the config file.
 
     Parameters
     ----------
@@ -130,7 +132,7 @@ def preflight(*, config_path: ConfigPath = DEFAULT_CONFIG_PATH) -> None:
     CredentialError
         If the credentials are missing, or an issuer rejects one.
     """
-    preflight_stack(CredentialSource(config_path=config_path))
+    check_stack_credentials(CredentialSource(config_path=config_path))
 
 
 _STACK_OPTIONS = StackOptions()

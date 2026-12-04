@@ -350,12 +350,15 @@ jobs:
         run: bun run build
       - name: OpenTofu init/plan/apply
         env:
-          DF12_CONFIG_FILE: ${{ secrets.DF12_CONFIG_FILE_PATH || '$HOME/.config/df12-www/config.toml' }}
+          DF12_CONFIG_FILE: ${{ secrets.DF12_CONFIG_FILE_PATH || format('{0}/df12-www/config.toml', runner.temp) }}
           GITHUB_TOKEN: ${{ secrets.SITE_REPO_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
+          # plan and apply save the resolved credentials to the config file,
+          # so remove it however the step ends.
+          trap 'rm -f "$DF12_CONFIG_FILE"' EXIT
           pages init --config-path "$DF12_CONFIG_FILE" --no-save
           pages plan --config-path "$DF12_CONFIG_FILE" --plan-file plan.out
           pages apply --config-path "$DF12_CONFIG_FILE" --plan-file plan.out
@@ -365,7 +368,9 @@ CI tips:
 
 - Keep the config file encrypted in CI (e.g. GitHub Actions secrets or
   workspace-scoped secrets). Provide `DF12_CONFIG_FILE` pointing to the
-  decrypted path at runtime.
+  decrypted path at runtime. `pages plan` and `pages apply` write the
+  credentials they resolve back to that file, including those taken from the
+  environment, so the example deletes it when the step ends.
 - Cache Bun’s package directory if builds become slow.
 - Set `BUN_TMPDIR` and `BUN_INSTALL` explicitly when runner ephemeral storage
   is read-only.

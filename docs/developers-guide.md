@@ -3037,10 +3037,15 @@ needs before changing it.
   Each check returns a `CredentialCheck` rather than raising, so that one pass
   reports every credential.
 
-Tests inject `FakeHttp`, from `tests/support/issuer_http.py`, through a
-`CheckContext`: directly to the checks, as `tests/test_deploy_preflight.py`
-does, or through `CredentialSource.ctx` to the stack functions, as
-`tests/test_deploy_stack.py` and the scenarios in
+The unit tests follow the layers: `tests/test_deploy_verdicts.py` covers the
+expiry policy and the operator's wording, `tests/test_deploy_issuers.py` the
+two issuers' protocols, and `tests/test_deploy_preflight.py` which credentials
+a deploy checks; they share the clock, URLs, and reply builders in
+`tests/support/preflight_cases.py`. Tests inject `FakeHttp`, from
+`tests/support/issuer_http.py`: as an argument to the issuer checks, as
+`tests/test_deploy_issuers.py` does, in a `CheckContext` to
+`check_credentials`, or through `CredentialSource.ctx` to the stack functions,
+as `tests/test_deploy_stack.py` and the scenarios in
 `features/deploy_config.feature` do. Only two kinds of test patch
 `urllib.request.urlopen`, with `FakeIssuers` from the same module, and both are
 in `tests/test_deploy_preflight_http.py`: the tests of `urllib_get` itself, and

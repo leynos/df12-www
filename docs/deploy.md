@@ -356,8 +356,8 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
           pages init --config-path "$DF12_CONFIG_FILE" --no-save
-          pages plan --config-path "$DF12_CONFIG_FILE" --plan-file plan.out --no-save
-          pages apply --config-path "$DF12_CONFIG_FILE" --plan-file plan.out --no-save
+          pages plan --config-path "$DF12_CONFIG_FILE" --plan-file plan.out
+          pages apply --config-path "$DF12_CONFIG_FILE" --plan-file plan.out
 ```
 
 CI tips:

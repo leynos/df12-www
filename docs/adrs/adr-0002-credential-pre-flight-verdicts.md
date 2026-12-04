@@ -127,5 +127,5 @@ where they were before the check existed, with a warning in hand.
 
 - [Deployment guide: credential pre-flight](../deploy.md#credential-pre-flight)
 - [Developer's guide: deploy commands and the credential pre-flight](../developers-guide.md#deploy-commands-and-the-credential-pre-flight)
-- `df12_pages/deploy/_verdicts.py`, `df12_pages/deploy/_issuers.py`, and
-  `tests/test_deploy_preflight.py`
+- `df12_pages/deploy/_verdicts.py`, `df12_pages/deploy/_issuers.py`,
+  `tests/test_deploy_verdicts.py`, and `tests/test_deploy_issuers.py`

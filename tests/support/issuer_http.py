@@ -1,8 +1,9 @@
 """Stand-ins for the credential issuers' HTTP APIs.
 
-:class:`FakeHttp` is an injectable ``HttpGet``: a test hands it to the checks
-in a :class:`~df12_pages.deploy._verdicts.CheckContext`, directly or through
-a :class:`~df12_pages.deploy.CredentialSource`. The tests that
+:class:`FakeHttp` is an injectable ``HttpGet``: a test hands it to an
+issuer check as an argument, to the stack in a
+:class:`~df12_pages.deploy._preflight.CheckContext`, or through a
+:class:`~df12_pages.deploy.CredentialSource`. The tests that
 need the real client, :func:`df12_pages.deploy._preflight.urllib_get`, patch
 ``urllib.request.urlopen`` with a :class:`FakeIssuers` instead, so that
 everything above the socket runs as it does in a deploy: the request is

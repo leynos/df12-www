@@ -19,6 +19,7 @@ import pytest
 from df12_pages import cli, deploy
 from df12_pages.deploy import _preflight as preflight
 from df12_pages.deploy._preflight import CheckOutcome, HttpResponse
+from df12_pages.deploy._report import describe_check
 from tests.support.issuer_http import FakeIssuers, json_reply
 
 if typ.TYPE_CHECKING:
@@ -129,20 +130,22 @@ def test_checks_run_through_urllib(monkeypatch: pytest.MonkeyPatch) -> None:
             ),
         }
     ).install(monkeypatch)
-    ctx = preflight.CheckContext(now=NOW)
+    ctx = preflight.CheckContext(http_get=preflight.urllib_get, now=NOW)
 
     scaleway = preflight.check_scaleway_key("SCWKEY", "secret", ctx)
     cloudflare = preflight.check_cloudflare_token("tok", None, ctx)
 
     assert scaleway.outcome is CheckOutcome.REJECTED
-    assert cloudflare.detail == "was rejected by Cloudflare (Invalid request)"
+    assert describe_check(cloudflare, now=NOW) == (
+        "Cloudflare API token: was rejected by Cloudflare (Invalid request)"
+    )
 
 
 def test_checks_survive_a_malformed_reply(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that a garbled reply leaves both credentials unverified, not crashed."""
     garbled = http.client.BadStatusLine("garbled")
     FakeIssuers({SCW_KEY_URL: garbled, CF_USER_URL: garbled}).install(monkeypatch)
-    ctx = preflight.CheckContext(now=NOW)
+    ctx = preflight.CheckContext(http_get=preflight.urllib_get, now=NOW)
 
     scaleway = preflight.check_scaleway_key("SCWKEY", "secret", ctx)
     cloudflare = preflight.check_cloudflare_token("tok", ZONE_ID, ctx)
@@ -264,7 +267,7 @@ def test_pages_preflight_never_writes_the_config(
     before = deploy_dir.read_bytes()
     FakeIssuers(
         {
-            SCW_KEY_URL: json_reply(200, {"expires_at": None}),
+            SCW_KEY_URL: json_reply(200, {"access_key": "SCWKEY", "expires_at": None}),
             CF_USER_URL: json_reply(200, CF_ACTIVE),
         }
     ).install(monkeypatch)
@@ -283,7 +286,7 @@ def test_an_unverified_token_lets_apply_continue_end_to_end(
     """Test that a Cloudflare outage only warns, and the apply goes ahead."""
     FakeIssuers(
         {
-            SCW_KEY_URL: json_reply(200, {"expires_at": None}),
+            SCW_KEY_URL: json_reply(200, {"access_key": "SCWKEY", "expires_at": None}),
             CF_USER_URL: urllib.error.URLError("connection refused"),
         }
     ).install(monkeypatch)

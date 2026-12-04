@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
 import typing as typ
 import urllib.error
@@ -13,12 +14,14 @@ from pytest_bdd import given, scenarios, then, when
 
 from df12_pages import deploy
 from df12_pages.deploy import _preflight as preflight
-from tests.support.issuer_http import FakeIssuers, json_reply
+from df12_pages.deploy._http import HttpResponse
+from tests.support.issuer_http import FakeHttp
 
 scenarios("../features/deploy_config.feature")
 
 _SCALEWAY_KEY_URL = f"{preflight.SCALEWAY_API}/iam/v1alpha1/api-keys/AKIA_CFG"
 _CLOUDFLARE_VERIFY_URL = f"{preflight.CLOUDFLARE_API}/user/tokens/verify"
+_NOW = dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.UTC)
 
 #: Environment variables that would outrank the config file's credentials.
 _CREDENTIAL_ENV = (
@@ -50,15 +53,16 @@ def context() -> dict[str, object]:
 
 
 @pytest.fixture
-def issuers(monkeypatch: pytest.MonkeyPatch) -> FakeIssuers:
+def issuers(monkeypatch: pytest.MonkeyPatch) -> FakeHttp:
     """Answer the issuers' APIs from a mapping the scenario's steps fill in.
 
-    Only the network is stubbed: the pre-flight itself runs, from the
-    credentials in the config file through ``urllib`` to the verdicts.
+    The stack is handed this client in its credential source's check
+    context, so only the HTTP client is replaced: the pre-flight itself
+    runs, from the credentials in the config file to the verdicts.
     """
     for name in _CREDENTIAL_ENV:
         monkeypatch.delenv(name, raising=False)
-    return FakeIssuers({}).install(monkeypatch)
+    return FakeHttp({})
 
 
 @pytest.fixture
@@ -114,45 +118,51 @@ def a_deploy_config_file_with_backend_and_site_values(
 
 
 @given("Scaleway reports the key as expired")
-def scaleway_reports_the_key_as_expired(issuers: FakeIssuers) -> None:
+def scaleway_reports_the_key_as_expired(issuers: FakeHttp) -> None:
     """Refuse the Scaleway key as Scaleway IAM refuses an expired one."""
-    issuers.replies[_SCALEWAY_KEY_URL] = json_reply(401, {"reason": "expired"})
+    issuers.responses[_SCALEWAY_KEY_URL] = HttpResponse(401, {"reason": "expired"})
 
 
 @given("Scaleway reports the key as live")
-def scaleway_reports_the_key_as_live(issuers: FakeIssuers) -> None:
+def scaleway_reports_the_key_as_live(issuers: FakeHttp) -> None:
     """Describe the Scaleway key as live, with no expiry."""
-    issuers.replies[_SCALEWAY_KEY_URL] = json_reply(200, {"expires_at": None})
+    issuers.responses[_SCALEWAY_KEY_URL] = HttpResponse(
+        200, {"access_key": "AKIA_CFG", "expires_at": None}
+    )
 
 
 @given("Cloudflare reports the token as active")
-def cloudflare_reports_the_token_as_active(issuers: FakeIssuers) -> None:
+def cloudflare_reports_the_token_as_active(issuers: FakeHttp) -> None:
     """Describe the Cloudflare token as active, with no expiry."""
-    issuers.replies[_CLOUDFLARE_VERIFY_URL] = json_reply(
+    issuers.responses[_CLOUDFLARE_VERIFY_URL] = HttpResponse(
         200, {"success": True, "errors": [], "result": {"status": "active"}}
     )
 
 
 @given("Cloudflare cannot be reached")
-def cloudflare_cannot_be_reached(issuers: FakeIssuers) -> None:
+def cloudflare_cannot_be_reached(issuers: FakeHttp) -> None:
     """Fail to connect to the Cloudflare API."""
-    issuers.replies[_CLOUDFLARE_VERIFY_URL] = urllib.error.URLError("refused")
+    issuers.responses[_CLOUDFLARE_VERIFY_URL] = urllib.error.URLError("refused")
 
 
-def _unsaved(context: dict[str, object]) -> deploy.CredentialSource:
-    """Return a credential source for the scenario's config, never written back."""
+def _unsaved(context: dict[str, object], http: FakeHttp) -> deploy.CredentialSource:
+    """Return a credential source for the scenario's config, never written back.
+
+    Its check context asks *http* rather than the network.
+    """
     config_path = context["config_path"]
     assert isinstance(config_path, Path)
-    return deploy.CredentialSource(config_path=config_path, save=False)
+    ctx = deploy.CheckContext(http_get=http, now=_NOW)
+    return deploy.CredentialSource(config_path=config_path, save=False, ctx=ctx)
 
 
 @when("I try to initialise the stack with the config")
 def i_try_to_initialise_the_stack(
-    context: dict[str, object], stack_calls: list[str]
+    context: dict[str, object], issuers: FakeHttp, stack_calls: list[str]
 ) -> None:
     """Run init_stack, keeping the credential error it raises."""
     with pytest.raises(deploy.CredentialError) as excinfo:
-        deploy.init_stack(_unsaved(context))
+        deploy.init_stack(_unsaved(context, issuers))
     context["error"] = excinfo.value
 
 
@@ -160,12 +170,15 @@ def i_try_to_initialise_the_stack(
 def i_plan_the_stack(
     caplog: pytest.LogCaptureFixture,
     context: dict[str, object],
+    issuers: FakeHttp,
     stack_calls: list[str],
-    tmp_path: Path,
 ) -> None:
-    """Run plan_stack, capturing the pre-flight's report."""
+    """Run plan_stack in the scenario's directory, capturing the pre-flight's report.
+
+    OpenTofu is stubbed, so the default plan file is never written.
+    """
     caplog.set_level(logging.INFO, logger="df12_pages.deploy")
-    deploy.plan_stack(_unsaved(context), plan_file=tmp_path / "plan.out")
+    deploy.plan_stack(_unsaved(context, issuers))
 
 
 @then("the command stops with a credential error naming the Scaleway API key")

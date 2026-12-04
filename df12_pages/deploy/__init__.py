@@ -8,6 +8,7 @@ It is split into these submodules:
 * :mod:`._preflight` — choosing which credentials a deploy uses and asking
   each one's issuer whether it is still live and when it expires, with
   :mod:`._http`, :mod:`._verdicts`, and :mod:`._issuers` beneath it.
+* :mod:`._report` — the operator's wording for each check.
 
 ``ensure_backend_bucket``, ``preflight_credentials``, ``run_tofu``, and the
 ``*_stack`` orchestration functions live in this module so that test monkeypatching via
@@ -53,12 +54,16 @@ from ._credentials import (
 from ._preflight import (
     CheckContext,
     CheckOutcome,
+    CheckReason,
     CredentialCheck,
     check_credentials,
+    live_check_context,
 )
+from ._report import describe_check, rejection_message
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    import datetime as dt
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +78,7 @@ _REPORT_LEVELS = {
 def preflight_credentials(
     creds: CredentialSet,
     site: dict[str, typ.Any],
-    ctx: CheckContext | None = None,
+    ctx: CheckContext,
     *,
     backend: BackendConfig | None = None,
 ) -> list[CredentialCheck]:
@@ -91,8 +96,8 @@ def preflight_credentials(
         Resolved credentials, after fallbacks.
     site : dict[str, Any]
         The ``[site]`` table of ``config.toml``.
-    ctx : CheckContext or None, optional
-        HTTP client, clock, and warning window; defaults to a live context.
+    ctx : CheckContext
+        HTTP client, clock, and warning window.
     backend : BackendConfig or None, optional
         The resolved state backend, whose key is checked too when the state
         lives in Scaleway Object Storage.
@@ -108,26 +113,22 @@ def preflight_credentials(
         If an issuer reports a credential expired, disabled, or invalid.
     """
     checks = check_credentials(creds, site, ctx, backend=backend)
-    _report_checks(checks)
+    _report_checks(checks, now=ctx.now)
     _refuse_rejections(checks)
     return checks
 
 
-def _report_checks(checks: cabc.Iterable[CredentialCheck]) -> None:
+def _report_checks(checks: cabc.Iterable[CredentialCheck], *, now: dt.datetime) -> None:
     """Log each check at the level its verdict warrants."""
     for check in checks:
-        logger.log(_REPORT_LEVELS[check.outcome], "%s", check.describe())
+        logger.log(_REPORT_LEVELS[check.outcome], "%s", describe_check(check, now=now))
 
 
 def _refuse_rejections(checks: cabc.Iterable[CredentialCheck]) -> None:
     """Raise :class:`CredentialError` naming every credential an issuer rejected."""
-    rejected = [c.credential for c in checks if c.outcome is CheckOutcome.REJECTED]
-    if rejected:
-        msg = (
-            f"credential pre-flight failed for {', '.join(rejected)}; "
-            "replace the credential, or pass --no-preflight to skip the check"
-        )
-        raise CredentialError(msg)
+    message = rejection_message(checks)
+    if message is not None:
+        raise CredentialError(message)
 
 
 def ensure_backend_bucket(
@@ -320,18 +321,26 @@ class CredentialSource:
         Pre-resolved credentials; when ``None`` they are merged from the
         environment and the config file.
     save : bool
-        Persist the credentials back to *config_path*, once the pre-flight
-        has passed, so that a credential an issuer rejects is never stored.
+        Persist the credentials back to *config_path* before the backend
+        bucket or OpenTofu is touched. With ``preflight`` set, the save
+        follows the check, so a credential an issuer rejects is never
+        stored; with it cleared, nothing is checked and the credentials are
+        saved as resolved.
     preflight : bool
         Check the credentials with their issuers, via
         :func:`preflight_credentials`, before they are saved and before the
         backend bucket or OpenTofu is touched.
+    ctx : CheckContext or None
+        HTTP client, clock, and warning window for the check; ``None``
+        means a deploy's live context, from
+        :func:`~df12_pages.deploy._preflight.live_check_context`.
     """
 
     config_path: Path = DEFAULT_CONFIG_PATH
     credentials: CredentialSet | None = None
     save: bool = True
     preflight: bool = True
+    ctx: CheckContext | None = None
 
 
 @dc.dataclass(frozen=True, slots=True)
@@ -344,52 +353,59 @@ class _StackRun:
     tfvars_file: Path
 
 
-def _vet(deploy_config: DeployConfig, creds: CredentialSet) -> list[CredentialCheck]:
-    """Run the pre-flight over every credential this config's deploy uses."""
-    backend = _resolve_backend(deploy_config.backend, creds)
-    return preflight_credentials(creds, deploy_config.site, backend=backend)
-
-
-def _prepare(source: CredentialSource) -> tuple[DeployConfig, CredentialSet]:
-    """Load the config, resolve the credentials, vet them, and only then save them."""
+def _resolve(source: CredentialSource) -> tuple[DeployConfig, CredentialSet]:
+    """Load the config and resolve the credentials, writing nothing."""
     deploy_config = _load_config(source.config_path)
     creds = source.credentials or resolve_credentials(
         config_path=source.config_path, config=deploy_config, save=False
     )
-    if source.preflight:
-        _vet(deploy_config, creds)
-    if source.save:
-        save_credentials(creds, path=source.config_path, existing=deploy_config)
     return deploy_config, creds
+
+
+def _vet(
+    source: CredentialSource, deploy_config: DeployConfig, creds: CredentialSet
+) -> list[CredentialCheck]:
+    """Run the pre-flight over every credential this config's deploy uses."""
+    backend = _resolve_backend(deploy_config.backend, creds)
+    ctx = source.ctx or live_check_context()
+    return preflight_credentials(creds, deploy_config.site, ctx, backend=backend)
 
 
 @contextlib.contextmanager
 def _stack_run(source: CredentialSource) -> cabc.Iterator[_StackRun]:
-    """Prepare a stack command, removing its temporary files afterwards."""
-    deploy_config, creds = _prepare(source)
+    """Resolve, vet, and save the credentials, then set up one OpenTofu command.
+
+    Each temporary file is registered for removal as soon as it exists, so a
+    failure while writing the next one still removes it.
+    """
+    deploy_config, creds = _resolve(source)
+    if source.preflight:
+        _vet(source, deploy_config, creds)
+    if source.save:
+        save_credentials(creds, path=source.config_path, existing=deploy_config)
     backend = _resolve_backend(deploy_config.backend, creds)
     env = build_env(
         creds, backend_region=backend.region, backend_endpoint=backend.endpoint
     )
-    backend_file = _materialize_backend_file(backend, creds)
-    tfvars_file = _materialize_tfvars(deploy_config.site, creds)
-    try:
+    with contextlib.ExitStack() as cleanup:
+        backend_file = _materialize_backend_file(backend, creds)
+        cleanup.callback(backend_file.unlink, missing_ok=True)
+        tfvars_file = _materialize_tfvars(deploy_config.site, creds)
+        cleanup.callback(tfvars_file.unlink, missing_ok=True)
         yield _StackRun(backend, env, backend_file, tfvars_file)
-    finally:
-        backend_file.unlink(missing_ok=True)
-        tfvars_file.unlink(missing_ok=True)
 
 
 def preflight_stack(source: CredentialSource | None = None) -> list[CredentialCheck]:
     """Check the stored deploy credentials without running OpenTofu.
 
-    The check runs whatever *source* says about ``preflight``, and nothing is
-    written back to the config file.
+    This is a query: it resolves the credentials and checks them, whatever
+    *source* says about ``save`` and ``preflight``, and writes nothing.
 
     Parameters
     ----------
     source : CredentialSource or None, optional
-        Where the credentials come from; defaults to the default config file.
+        Where the credentials come from, and the check context to use;
+        defaults to the default config file and a live context.
 
     Returns
     -------
@@ -402,9 +418,9 @@ def preflight_stack(source: CredentialSource | None = None) -> list[CredentialCh
         If required AWS/Scaleway credentials cannot be resolved, or an issuer
         rejects one.
     """
-    base = source or CredentialSource()
-    deploy_config, creds = _prepare(dc.replace(base, save=False, preflight=False))
-    return _vet(deploy_config, creds)
+    query = source or CredentialSource()
+    deploy_config, creds = _resolve(query)
+    return _vet(query, deploy_config, creds)
 
 
 def init_stack(
@@ -529,6 +545,7 @@ __all__ = [
     "BackendConfig",
     "CheckContext",
     "CheckOutcome",
+    "CheckReason",
     "CredentialCheck",
     "CredentialError",
     "CredentialSet",

@@ -13,9 +13,8 @@ from hypothesis import strategies as st
 from df12_pages import deploy
 from df12_pages.deploy import _preflight as preflight
 from df12_pages.deploy._preflight import CheckOutcome, HttpResponse
-
-if typ.TYPE_CHECKING:
-    import collections.abc as cabc
+from df12_pages.deploy._report import describe_check
+from tests.support.issuer_http import FakeHttp
 
 NOW = dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.UTC)
 ZONE_ID = "0123456789abcdef0123456789abcdef"
@@ -29,26 +28,24 @@ CF_INVALID = HttpResponse(
 )
 
 
-class FakeHttp:
-    """Serve canned responses by URL and record the requests made."""
-
-    def __init__(self, responses: cabc.Mapping[str, HttpResponse | OSError]) -> None:
-        """Store the canned responses, keyed by URL."""
-        self.responses = dict(responses)
-        self.requests: list[tuple[str, dict[str, str]]] = []
-
-    def __call__(self, url: str, headers: cabc.Mapping[str, str]) -> HttpResponse:
-        """Return the canned response for *url*, raising it if it is an error."""
-        self.requests.append((url, dict(headers)))
-        response = self.responses[url]
-        if isinstance(response, OSError):
-            raise response
-        return response
-
-
 def _ctx(http: FakeHttp) -> preflight.CheckContext:
     """Return a check context that serves *http* and reads the fixed clock."""
     return preflight.CheckContext(http_get=http, now=NOW)
+
+
+def _describe(check: preflight.CredentialCheck) -> str:
+    """Return the operator's one-line report for *check*, as of :data:`NOW`."""
+    return describe_check(check, now=NOW)
+
+
+def _detail(check: preflight.CredentialCheck) -> str:
+    """Return what the report says after the credential's name."""
+    return _describe(check).split(": ", 1)[1]
+
+
+def _scw_record(access_key: str = "SCWKEY", **fields: object) -> HttpResponse:
+    """Build Scaleway IAM's record for an API key, with no expiry unless given."""
+    return HttpResponse(200, {"access_key": access_key, "expires_at": None, **fields})
 
 
 def _cf_active(expires_on: str | None = None) -> HttpResponse:
@@ -94,10 +91,10 @@ def test_classify_expiry_reports(
     expires_at: dt.datetime | None, outcome: CheckOutcome, detail: str
 ) -> None:
     """Test that an expiry is judged and described for the operator."""
-    check = preflight.classify_expiry("key", expires_at, now=NOW)
+    check = preflight.classify_expiry("key", "Issuer", expires_at, _ctx(FakeHttp({})))
 
     assert check.outcome is outcome, "the expiry must be judged correctly"
-    assert check.detail == detail, "the report must state the expiry date"
+    assert _detail(check) == detail, "the report must state the expiry date"
 
 
 @given(
@@ -108,7 +105,7 @@ def test_classify_expiry_reports(
 def test_classify_expiry_partitions_time(offset: dt.timedelta) -> None:
     """Test that past, near, and far expiries fall in exactly one outcome."""
     window = preflight.DEFAULT_WARN_WITHIN
-    check = preflight.classify_expiry("key", NOW + offset, now=NOW)
+    check = preflight.classify_expiry("key", "Issuer", NOW + offset, _ctx(FakeHttp({})))
 
     if offset <= dt.timedelta(0):
         expected = CheckOutcome.REJECTED
@@ -119,14 +116,25 @@ def test_classify_expiry_partitions_time(offset: dt.timedelta) -> None:
     assert check.outcome is expected, "outcome must follow the expiry's distance"
 
 
+@pytest.mark.parametrize("reason", list(preflight.CheckReason))
+def test_every_reason_has_operator_wording(reason: preflight.CheckReason) -> None:
+    """Test that the report can word every reason a check can give."""
+    check = preflight.CredentialCheck(
+        "Test credential", "Issuer", reason, "note", NOW + dt.timedelta(days=3)
+    )
+
+    line = _describe(check)
+
+    assert line.startswith("Test credential: ")
+    assert len(line) > len("Test credential: ")
+
+
 # -- Scaleway -----------------------------------------------------------------
 
 
 def test_scaleway_key_reads_expiry_and_sends_secret() -> None:
     """Test that a readable key reports its expiry, authenticated by its secret."""
-    http = FakeHttp(
-        {SCW_KEY_URL: HttpResponse(200, {"expires_at": "2026-12-20T00:00:00Z"})}
-    )
+    http = FakeHttp({SCW_KEY_URL: _scw_record(expires_at="2026-12-20T00:00:00Z")})
 
     check = preflight.check_scaleway_key("SCWKEY", "secret", _ctx(http))
 
@@ -151,7 +159,7 @@ def test_scaleway_key_reads_expiry_and_sends_secret() -> None:
                 },
             ),
             CheckOutcome.REJECTED,
-            "has expired; create a new key and update config.toml",
+            "has expired; create a new one and update config.toml",
         ),
         (
             HttpResponse(401, {"reason": "invalid_argument"}),
@@ -172,7 +180,7 @@ def test_scaleway_key_reads_expiry_and_sends_secret() -> None:
             "not checked; Scaleway answered HTTP 503",
         ),
         (
-            HttpResponse(200, {"expires_at": "soon"}),
+            _scw_record(expires_at="soon"),
             CheckOutcome.UNVERIFIED,
             "accepted, but its expiry date 'soon' could not be read",
         ),
@@ -181,16 +189,48 @@ def test_scaleway_key_reads_expiry_and_sends_secret() -> None:
             CheckOutcome.UNVERIFIED,
             "not checked; the Scaleway API could not be reached (timed out)",
         ),
+        (
+            HttpResponse(200, None),
+            CheckOutcome.UNVERIFIED,
+            "accepted, but not checked; Scaleway did not return the key's record",
+        ),
+        (
+            HttpResponse(200, {}),
+            CheckOutcome.UNVERIFIED,
+            "accepted, but not checked; Scaleway did not return the key's record",
+        ),
+        (
+            _scw_record("SCWOTHER"),
+            CheckOutcome.UNVERIFIED,
+            "accepted, but not checked; Scaleway did not return the key's record",
+        ),
+        (_scw_record(), CheckOutcome.VALID, "valid, with no expiry"),
+    ],
+    ids=[
+        "expired",
+        "refused",
+        "no-iam-read",
+        "server-error",
+        "unreadable-expiry",
+        "unreachable",
+        "non-json-record",
+        "empty-record",
+        "another-keys-record",
+        "record-without-expiry",
     ],
 )
 def test_scaleway_key_outcomes(
     response: HttpResponse | OSError, outcome: CheckOutcome, detail: str
 ) -> None:
-    """Test that each Scaleway answer maps to the right verdict."""
+    """Test that each Scaleway answer maps to the right verdict.
+
+    A ``200`` proves only that the key authenticated. The key's own record
+    says it is valid; a proxy's HTML page or another key's record does not.
+    """
     check = _check_scaleway(response)
 
     assert check.outcome is outcome, "the verdict must follow Scaleway's answer"
-    assert check.describe() == f"Scaleway API key: {detail}"
+    assert _describe(check) == f"Scaleway API key: {detail}"
 
 
 # -- Cloudflare ---------------------------------------------------------------
@@ -203,7 +243,7 @@ def test_cloudflare_user_token_reports_expiry() -> None:
     check = preflight.check_cloudflare_token("tok", ZONE_ID, _ctx(http))
 
     assert check.outcome is CheckOutcome.VALID
-    assert check.detail == "valid until 2027-06-01"
+    assert _detail(check) == "valid until 2027-06-01"
     assert http.requests == [(CF_USER_URL, {"Authorization": "Bearer tok"})], (
         "a live user token must need only the one verify call"
     )
@@ -219,7 +259,7 @@ def test_cloudflare_disabled_token_is_rejected() -> None:
     check = preflight.check_cloudflare_token("tok", ZONE_ID, _ctx(http))
 
     assert check.outcome is CheckOutcome.REJECTED
-    assert check.detail == ("is disabled; create a new token and update config.toml"), (
+    assert _detail(check) == ("is disabled; create a new one and update config.toml"), (
         "the report must name the token's state"
     )
 
@@ -261,7 +301,7 @@ def test_cloudflare_invalid_token_is_rejected() -> None:
     check = preflight.check_cloudflare_token("tok", ZONE_ID, _ctx(http))
 
     assert check.outcome is CheckOutcome.REJECTED
-    assert check.detail == "was rejected by Cloudflare (Invalid access token)"
+    assert _detail(check) == "was rejected by Cloudflare (Invalid access token)"
 
 
 def test_cloudflare_token_without_zone_is_rejected_on_refusal() -> None:
@@ -271,7 +311,7 @@ def test_cloudflare_token_without_zone_is_rejected_on_refusal() -> None:
     check = preflight.check_cloudflare_token("tok", None, _ctx(http))
 
     assert check.outcome is CheckOutcome.REJECTED
-    assert check.detail == "was rejected by Cloudflare (Invalid API Token)"
+    assert _detail(check) == "was rejected by Cloudflare (Invalid API Token)"
 
 
 def test_cloudflare_account_verify_refusal_is_unverified() -> None:
@@ -304,7 +344,7 @@ def test_cloudflare_failing_to_answer_is_unverified(status: int) -> None:
         check = preflight.check_cloudflare_token("tok", zone_id, _ctx(http))
 
         assert check.outcome is CheckOutcome.UNVERIFIED, f"zone {zone_id!r}"
-        assert check.detail == f"not checked; Cloudflare answered HTTP {status}"
+        assert _detail(check) == f"not checked; Cloudflare answered HTTP {status}"
 
 
 def test_cloudflare_zone_read_failing_to_answer_is_unverified() -> None:
@@ -335,7 +375,7 @@ def test_cloudflare_bad_request_is_rejected() -> None:
 
     assert without_zone.outcome is CheckOutcome.REJECTED
     assert with_zone.outcome is CheckOutcome.REJECTED
-    assert with_zone.detail == "was rejected by Cloudflare (Invalid request)"
+    assert _detail(with_zone) == "was rejected by Cloudflare (Invalid request)"
 
 
 @pytest.mark.parametrize(
@@ -367,7 +407,7 @@ def test_cloudflare_token_without_status_is_unverified(result: object) -> None:
     assert check.outcome is CheckOutcome.UNVERIFIED, (
         "only a status Cloudflare states may reject the token"
     )
-    assert check.detail == (
+    assert _detail(check) == (
         "accepted, but not checked; Cloudflare did not report its status"
     )
 
@@ -426,7 +466,7 @@ def test_cloudflare_unreachable_is_unverified() -> None:
     check = preflight.check_cloudflare_token("tok", ZONE_ID, _ctx(http))
 
     assert check.outcome is CheckOutcome.UNVERIFIED
-    assert "could not be reached" in check.detail
+    assert "could not be reached" in _detail(check)
 
 
 # -- orchestration ------------------------------------------------------------
@@ -455,7 +495,7 @@ def test_check_credentials_skips_scaleway_for_aws_sites() -> None:
 def test_check_credentials_prefers_site_scaleway_key() -> None:
     """Test that the provider key checked is the one the tfvars will carry."""
     site_key_url = f"{preflight.SCALEWAY_API}/iam/v1alpha1/api-keys/SITEKEY"
-    http = FakeHttp({site_key_url: HttpResponse(200, {}), CF_USER_URL: _cf_active()})
+    http = FakeHttp({site_key_url: _scw_record(), CF_USER_URL: _cf_active()})
     site = {
         "cloud_provider": "scaleway",
         "scaleway_access_key": "SITEKEY",
@@ -492,7 +532,7 @@ def test_check_credentials_checks_a_distinct_backend_key() -> None:
     backend_url = f"{preflight.SCALEWAY_API}/iam/v1alpha1/api-keys/BACKENDKEY"
     http = FakeHttp(
         {
-            SCW_KEY_URL: HttpResponse(200, {}),
+            SCW_KEY_URL: _scw_record(),
             backend_url: HttpResponse(401, {"reason": "expired"}),
             CF_USER_URL: _cf_active(),
         }
@@ -512,7 +552,7 @@ def test_check_credentials_checks_a_distinct_backend_key() -> None:
 
 def test_check_credentials_checks_a_shared_backend_key_once() -> None:
     """Test that a backend using the provider's own key costs no second check."""
-    http = FakeHttp({SCW_KEY_URL: HttpResponse(200, {}), CF_USER_URL: _cf_active()})
+    http = FakeHttp({SCW_KEY_URL: _scw_record(), CF_USER_URL: _cf_active()})
 
     checks = preflight.check_credentials(
         _creds(),
@@ -530,7 +570,7 @@ def test_check_credentials_checks_a_shared_backend_key_once() -> None:
 
 def test_check_credentials_checks_the_backend_key_of_an_aws_site() -> None:
     """Test that Scaleway state is checked even when the site is not on Scaleway."""
-    http = FakeHttp({SCW_KEY_URL: HttpResponse(200, {}), CF_USER_URL: _cf_active()})
+    http = FakeHttp({SCW_KEY_URL: _scw_record(), CF_USER_URL: _cf_active()})
 
     checks = preflight.check_credentials(
         _creds(), {"cloud_provider": "aws"}, _ctx(http), backend=_scaleway_backend()
@@ -544,7 +584,7 @@ def test_check_credentials_checks_the_backend_key_of_an_aws_site() -> None:
 
 def test_check_credentials_prefers_site_cloudflare_token() -> None:
     """Test that the token checked is the one the tfvars will carry."""
-    http = FakeHttp({SCW_KEY_URL: HttpResponse(200, {}), CF_USER_URL: _cf_active()})
+    http = FakeHttp({SCW_KEY_URL: _scw_record(), CF_USER_URL: _cf_active()})
 
     checks = preflight.check_credentials(
         _creds(),
@@ -556,13 +596,28 @@ def test_check_credentials_prefers_site_cloudflare_token() -> None:
     assert http.requests[-1] == (CF_USER_URL, {"Authorization": "Bearer site-tok"})
 
 
-def test_check_credentials_reports_missing_cloudflare_token() -> None:
-    """Test that a missing Cloudflare token is reported rather than skipped."""
-    creds = deploy.CredentialSet(aws_access_key_id="k", aws_secret_access_key="s")
+@pytest.mark.parametrize(
+    ("resolved", "site"),
+    [(None, {}), ("tok", {"cloudflare_api_token": ""})],
+    ids=["none-anywhere", "empty-in-site"],
+)
+def test_check_credentials_reports_missing_cloudflare_token(
+    resolved: str | None, site: dict[str, str]
+) -> None:
+    """Test that a token the tfvars will not carry is reported as not configured.
 
-    checks = preflight.check_credentials(creds, {}, _ctx(FakeHttp({})))
+    An empty ``[site]`` token reaches the tfvars as ``""``, outranking the
+    resolved one, so the resolved token is not the one to check.
+    """
+    creds = deploy.CredentialSet(
+        aws_access_key_id="k", aws_secret_access_key="s", cloudflare_api_token=resolved
+    )
+    http = FakeHttp({})
 
-    assert [c.describe() for c in checks] == ["Cloudflare API token: not configured"]
+    checks = preflight.check_credentials(creds, site, _ctx(http))
+
+    assert [_describe(c) for c in checks] == ["Cloudflare API token: not configured"]
+    assert http.requests == [], "no token may be sent"
 
 
 def test_preflight_credentials_raises_on_rejection(
@@ -589,7 +644,7 @@ def test_preflight_credentials_raises_on_rejection(
     assert [(r.levelno, r.getMessage()) for r in caplog.records] == [
         (
             logging.ERROR,
-            "Scaleway API key: has expired; create a new key and update config.toml",
+            "Scaleway API key: has expired; create a new one and update config.toml",
         ),
         (logging.INFO, "Cloudflare API token: valid, with no expiry"),
     ], "every credential must be reported at a level matching its verdict"
@@ -615,7 +670,7 @@ def test_preflight_credentials_warns_of_an_approaching_expiry(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test that a key expiring within the warning window warns but passes."""
-    expiring = HttpResponse(200, {"expires_at": "2026-12-12T00:00:00Z"})
+    expiring = _scw_record(expires_at="2026-12-12T00:00:00Z")
     http = FakeHttp({SCW_KEY_URL: expiring, CF_USER_URL: _cf_active()})
     caplog.set_level(logging.INFO, logger="df12_pages.deploy")
 

@@ -1,23 +1,19 @@
 """The two issuers' protocols: Scaleway IAM and Cloudflare token verification.
 
 Each check authenticates a request for the credential's own metadata with
-the credential under test, so it needs no privilege the credential lacks,
-and classifies the issuer's answer as a :class:`CredentialCheck`.
+the credential under test, so it needs no privilege the credential lacks.
+This module is the adapter between the issuers' wire formats and the
+verdict layer: it reads each JSON reply, parses any expiry into a
+:class:`datetime.datetime`, and hands the domain only parsed values.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import typing as typ
 import urllib.parse
 
-from ._verdicts import (
-    CheckContext,
-    CheckOutcome,
-    CredentialCheck,
-    classify_reported_expiry,
-    json_object,
-    unreachable_check,
-)
+from ._verdicts import CheckContext, CheckReason, CredentialCheck, classify_expiry
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -33,19 +29,91 @@ _HTTP_OK = 200
 _CLOUDFLARE_REFUSALS = frozenset({400, 401, 403})
 
 SCALEWAY_LABEL = "Scaleway API key"
+SCALEWAY = "Scaleway"
 CLOUDFLARE_LABEL = "Cloudflare API token"
+CLOUDFLARE = "Cloudflare"
+
+
+def _json_object(value: object) -> dict[str, typ.Any]:
+    """Return *value* when it is a JSON object, otherwise an empty dict."""
+    return value if isinstance(value, dict) else {}
+
+
+def _parse_timestamp(value: object) -> dt.datetime | None:
+    """Parse an ISO 8601 timestamp, reading a missing zone as UTC.
+
+    Raises
+    ------
+    TypeError
+        If *value* is present but is not a string.
+    ValueError
+        If *value* is a string but not an ISO 8601 timestamp.
+    """
+    if value in {None, ""}:
+        return None
+    if not isinstance(value, str):
+        msg = f"expected an ISO 8601 timestamp, got {value!r}"
+        raise TypeError(msg)
+    parsed = dt.datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.UTC)
+
+
+def _classify_reported_expiry(
+    credential: str, issuer: str, raw_expiry: object, ctx: CheckContext
+) -> CredentialCheck:
+    """Parse an expiry field as the issuer sent it, then judge it."""
+    try:
+        expires_at = _parse_timestamp(raw_expiry)
+    except TypeError, ValueError:
+        return CredentialCheck(
+            credential, issuer, CheckReason.UNREADABLE_EXPIRY, repr(raw_expiry)
+        )
+    return classify_expiry(credential, issuer, expires_at, ctx)
+
+
+def _unreachable(credential: str, issuer: str, exc: OSError) -> CredentialCheck:
+    """Report a check that could not reach its issuer."""
+    return CredentialCheck(credential, issuer, CheckReason.UNREACHABLE, str(exc))
+
+
+def _scaleway_check(reason: CheckReason, note: str | None = None) -> CredentialCheck:
+    """Return a Scaleway key check for *reason*."""
+    return CredentialCheck(SCALEWAY_LABEL, SCALEWAY, reason, note)
+
+
+def _judge_scaleway_record(
+    body: object, access_key: str, ctx: CheckContext
+) -> CredentialCheck:
+    """Classify the API-key record a successful IAM read returned.
+
+    Only a JSON object naming the key is a record. Anything else, such as a
+    proxy's HTML page, says nothing about the key.
+    """
+    record = _json_object(body)
+    if record.get("access_key") != access_key:
+        return _scaleway_check(CheckReason.MALFORMED_RECORD)
+    return _classify_reported_expiry(
+        SCALEWAY_LABEL, SCALEWAY, record.get("expires_at"), ctx
+    )
+
+
+def _scaleway_refusal(body: dict[str, typ.Any]) -> CredentialCheck:
+    """Classify Scaleway's ``401``: an expired key, or another refusal."""
+    if body.get("reason") == "expired":
+        return _scaleway_check(CheckReason.EXPIRED)
+    reason = body.get("reason") or body.get("message") or "unauthorized"
+    return _scaleway_check(CheckReason.REFUSED, str(reason))
 
 
 def check_scaleway_key(
-    access_key: str, secret_key: str, ctx: CheckContext | None = None
+    access_key: str, secret_key: str, ctx: CheckContext
 ) -> CredentialCheck:
     """Ask Scaleway IAM whether an API key is live and when it expires.
 
     The key authenticates a request for its own metadata. Scaleway refuses an
     expired key with a ``401`` naming the reason, so expiry is detected even
     when the key may not read IAM; reading the expiry date of a live key
-    needs IAM read access (for example the ``IAMReadOnly`` permission set),
-    and a key without it is reported as unverified.
+    needs IAM read access, and a key without it is reported as unverified.
 
     Parameters
     ----------
@@ -53,58 +121,49 @@ def check_scaleway_key(
         The key's access key, which is also its IAM identifier.
     secret_key : str
         The key's secret, sent as ``X-Auth-Token``.
-    ctx : CheckContext or None, optional
-        HTTP client, clock, and warning window; defaults to a live context.
+    ctx : CheckContext
+        HTTP client, clock, and warning window.
 
     Returns
     -------
     CredentialCheck
         The verdict for the key.
     """
-    context = ctx or CheckContext()
     key_id = urllib.parse.quote(access_key, safe="")
     url = f"{SCALEWAY_API}/iam/v1alpha1/api-keys/{key_id}"
     try:
-        response = context.http_get(url, {"X-Auth-Token": secret_key})
+        response = ctx.http_get(url, {"X-Auth-Token": secret_key})
     except OSError as exc:
-        return unreachable_check(SCALEWAY_LABEL, "Scaleway", exc)
-    body = json_object(response.body)
+        return _unreachable(SCALEWAY_LABEL, SCALEWAY, exc)
     match response.status:
         case 200:
-            return classify_reported_expiry(
-                SCALEWAY_LABEL, body.get("expires_at"), context
-            )
-        case 401 if body.get("reason") == "expired":
-            detail = "has expired; create a new key and update config.toml"
-            return CredentialCheck(SCALEWAY_LABEL, CheckOutcome.REJECTED, detail)
+            return _judge_scaleway_record(response.body, access_key, ctx)
         case 401:
-            reason = body.get("reason") or body.get("message") or "unauthorized"
-            detail = f"was rejected by Scaleway ({reason})"
-            return CredentialCheck(SCALEWAY_LABEL, CheckOutcome.REJECTED, detail)
+            return _scaleway_refusal(_json_object(response.body))
         case 403:
-            detail = (
-                "accepted, but expiry not checked; the key may not read IAM "
-                "(grant it IAMReadOnly to check)"
-            )
-            return CredentialCheck(SCALEWAY_LABEL, CheckOutcome.UNVERIFIED, detail)
+            return _scaleway_check(CheckReason.METADATA_FORBIDDEN)
         case status:
-            detail = f"not checked; Scaleway answered HTTP {status}"
-            return CredentialCheck(SCALEWAY_LABEL, CheckOutcome.UNVERIFIED, detail)
+            return _scaleway_check(CheckReason.ISSUER_FAILED, f"HTTP {status}")
+
+
+def _cloudflare_check(reason: CheckReason, note: str | None = None) -> CredentialCheck:
+    """Return a Cloudflare token check for *reason*."""
+    return CredentialCheck(CLOUDFLARE_LABEL, CLOUDFLARE, reason, note)
 
 
 def _cloudflare_succeeded(response: HttpResponse) -> bool:
     """Whether a Cloudflare API envelope reports success."""
     return (
         response.status == _HTTP_OK
-        and json_object(response.body).get("success") is True
+        and _json_object(response.body).get("success") is True
     )
 
 
 def _cloudflare_error(response: HttpResponse) -> str:
     """Return the first error message in a Cloudflare envelope."""
-    errors = json_object(response.body).get("errors")
+    errors = _json_object(response.body).get("errors")
     if isinstance(errors, list) and errors:
-        message = json_object(errors[0]).get("message")
+        message = _json_object(errors[0]).get("message")
         if message:
             return str(message)
     return f"HTTP {response.status}"
@@ -122,17 +181,12 @@ def _cloudflare_failure(response: HttpResponse) -> CredentialCheck:
     failure, such as a rate limit or a server error, establishes nothing
     about the token, so it is reported as unverified.
     """
-    if _cloudflare_refused(response):
-        return CredentialCheck(
-            CLOUDFLARE_LABEL,
-            CheckOutcome.REJECTED,
-            f"was rejected by Cloudflare ({_cloudflare_error(response)})",
-        )
-    return CredentialCheck(
-        CLOUDFLARE_LABEL,
-        CheckOutcome.UNVERIFIED,
-        f"not checked; Cloudflare answered {_cloudflare_error(response)}",
+    reason = (
+        CheckReason.REFUSED
+        if _cloudflare_refused(response)
+        else CheckReason.ISSUER_FAILED
     )
+    return _cloudflare_check(reason, _cloudflare_error(response))
 
 
 def _judge_cloudflare_token(
@@ -143,24 +197,21 @@ def _judge_cloudflare_token(
     Only a status Cloudflare states rejects the token; a reply without one
     establishes nothing about it.
     """
-    record = json_object(json_object(response.body).get("result"))
+    record = _json_object(_json_object(response.body).get("result"))
     status = record.get("status")
     if not isinstance(status, str) or not status.strip():
-        detail = "accepted, but not checked; Cloudflare did not report its status"
-        return CredentialCheck(CLOUDFLARE_LABEL, CheckOutcome.UNVERIFIED, detail)
+        return _cloudflare_check(CheckReason.NO_STATUS)
     if status != "active":
-        return CredentialCheck(
-            CLOUDFLARE_LABEL,
-            CheckOutcome.REJECTED,
-            f"is {status}; create a new token and update config.toml",
-        )
-    return classify_reported_expiry(CLOUDFLARE_LABEL, record.get("expires_on"), ctx)
+        return _cloudflare_check(CheckReason.INACTIVE, status)
+    return _classify_reported_expiry(
+        CLOUDFLARE_LABEL, CLOUDFLARE, record.get("expires_on"), ctx
+    )
 
 
 def _zone_account_id(zone: HttpResponse) -> str | None:
     """Return the ID of the account that owns a zone, as a zone read reports it."""
-    result = json_object(json_object(zone.body).get("result"))
-    account_id = json_object(result.get("account")).get("id")
+    result = _json_object(_json_object(zone.body).get("result"))
+    account_id = _json_object(result.get("account")).get("id")
     return account_id if isinstance(account_id, str) and account_id else None
 
 
@@ -179,23 +230,20 @@ def _check_account_owned_token(
         return _cloudflare_failure(zone)
     account_id = _zone_account_id(zone)
     if account_id is None:
-        detail = "accepted, but expiry not checked; the zone names no account"
-        return CredentialCheck(CLOUDFLARE_LABEL, CheckOutcome.UNVERIFIED, detail)
+        return _cloudflare_check(CheckReason.NO_ACCOUNT)
     account_path = urllib.parse.quote(account_id, safe="")
     verify = ctx.http_get(
         f"{CLOUDFLARE_API}/accounts/{account_path}/tokens/verify", headers
     )
     if _cloudflare_succeeded(verify):
         return _judge_cloudflare_token(verify, ctx)
-    detail = (
-        "accepted, but expiry not checked; Cloudflare would not verify it "
-        f"({_cloudflare_error(verify)})"
+    return _cloudflare_check(
+        CheckReason.VERIFICATION_REFUSED, _cloudflare_error(verify)
     )
-    return CredentialCheck(CLOUDFLARE_LABEL, CheckOutcome.UNVERIFIED, detail)
 
 
 def check_cloudflare_token(
-    token: str, zone_id: str | None, ctx: CheckContext | None = None
+    token: str, zone_id: str | None, ctx: CheckContext
 ) -> CredentialCheck:
     """Ask Cloudflare whether an API token is active and when it expires.
 
@@ -210,30 +258,31 @@ def check_cloudflare_token(
     zone_id : str or None
         The deploy's zone, used to find the account of an account-owned
         token. Without it, a token the user endpoint refuses is rejected.
-    ctx : CheckContext or None, optional
-        HTTP client, clock, and warning window; defaults to a live context.
+    ctx : CheckContext
+        HTTP client, clock, and warning window.
 
     Returns
     -------
     CredentialCheck
         The verdict for the token.
     """
-    context = ctx or CheckContext()
     headers = {"Authorization": f"Bearer {token}"}
     try:
-        user = context.http_get(f"{CLOUDFLARE_API}/user/tokens/verify", headers)
+        user = ctx.http_get(f"{CLOUDFLARE_API}/user/tokens/verify", headers)
         if _cloudflare_succeeded(user):
-            return _judge_cloudflare_token(user, context)
+            return _judge_cloudflare_token(user, ctx)
         if not (zone_id and _cloudflare_refused(user)):
             return _cloudflare_failure(user)
-        return _check_account_owned_token(headers, zone_id, context)
+        return _check_account_owned_token(headers, zone_id, ctx)
     except OSError as exc:
-        return unreachable_check(CLOUDFLARE_LABEL, "Cloudflare", exc)
+        return _unreachable(CLOUDFLARE_LABEL, CLOUDFLARE, exc)
 
 
 __all__ = [
+    "CLOUDFLARE",
     "CLOUDFLARE_API",
     "CLOUDFLARE_LABEL",
+    "SCALEWAY",
     "SCALEWAY_API",
     "SCALEWAY_LABEL",
     "check_cloudflare_token",

@@ -12,6 +12,7 @@ import dataclasses as dc
 import os
 import tempfile
 import typing as typ
+import urllib.parse
 from pathlib import Path
 
 import tomlkit
@@ -30,8 +31,18 @@ class BackendConfig:
 
     @property
     def on_scaleway(self) -> bool:
-        """Whether the state lives in Scaleway Object Storage, by its endpoint."""
-        return bool(self.endpoint and "scw.cloud" in self.endpoint)
+        """Whether the state lives in Scaleway Object Storage, by its endpoint's host.
+
+        Only ``scw.cloud`` and its subdomains count, so an endpoint that
+        merely contains the string, such as ``scw.cloud.example.org``, is
+        never sent a Scaleway key. An endpoint without a scheme is read as a
+        bare host.
+        """
+        if not self.endpoint:
+            return False
+        endpoint = self.endpoint if "//" in self.endpoint else f"//{self.endpoint}"
+        host = (urllib.parse.urlsplit(endpoint).hostname or "").rstrip(".")
+        return host == "scw.cloud" or host.endswith(".scw.cloud")
 
     @classmethod
     def from_mapping(

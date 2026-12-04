@@ -1,6 +1,8 @@
-"""A stand-in for the credential issuers' HTTP APIs, at the ``urllib`` boundary.
+"""Stand-ins for the credential issuers' HTTP APIs.
 
-The pre-flight's own tests mostly inject a fake ``HttpGet``. The tests that
+:class:`FakeHttp` is an injectable ``HttpGet``: a test hands it to the checks
+in a :class:`~df12_pages.deploy._verdicts.CheckContext`, directly or through
+a :class:`~df12_pages.deploy.CredentialSource`. The tests that
 need the real client, :func:`df12_pages.deploy._preflight.urllib_get`, patch
 ``urllib.request.urlopen`` with a :class:`FakeIssuers` instead, so that
 everything above the socket runs as it does in a deploy: the request is
@@ -23,7 +25,27 @@ if typ.TYPE_CHECKING:
 
     import pytest
 
+    from df12_pages.deploy._http import HttpResponse
+
 _FIRST_ERROR_STATUS = 400
+
+
+class FakeHttp:
+    """Serve canned responses by URL and record the requests made."""
+
+    def __init__(self, responses: cabc.Mapping[str, HttpResponse | OSError]) -> None:
+        """Store the canned responses, keyed by URL."""
+        self.responses = dict(responses)
+        self.requests: list[tuple[str, dict[str, str]]] = []
+
+    def __call__(self, url: str, headers: cabc.Mapping[str, str]) -> HttpResponse:
+        """Return the canned response for *url*, raising it if it is an error."""
+        self.requests.append((url, dict(headers)))
+        response = self.responses[url]
+        if isinstance(response, OSError):
+            raise response
+        return response
+
 
 #: A reply the fake serves: a status and raw body, or an exception to raise.
 type Reply = tuple[int, bytes] | BaseException

@@ -14,6 +14,10 @@ change:
 * :mod:`._http` is the HTTP client, injectable so the checks run offline.
 * :mod:`._verdicts` holds the four verdicts and the expiry policy.
 * :mod:`._issuers` speaks Scaleway IAM's and Cloudflare's protocols.
+* :mod:`._report` words the checks for the operator.
+
+:func:`live_check_context` is where the live HTTP client is chosen; nothing
+beneath this module defaults one.
 
 The names a caller needs from all four are exported here.
 """
@@ -25,6 +29,7 @@ import typing as typ
 
 from ._http import HttpGet, HttpResponse, urllib_get
 from ._issuers import (
+    CLOUDFLARE,
     CLOUDFLARE_API,
     CLOUDFLARE_LABEL,
     SCALEWAY_API,
@@ -36,6 +41,7 @@ from ._verdicts import (
     DEFAULT_WARN_WITHIN,
     CheckContext,
     CheckOutcome,
+    CheckReason,
     CredentialCheck,
     classify_expiry,
 )
@@ -47,6 +53,11 @@ if typ.TYPE_CHECKING:
     from ._credentials import CredentialSet
 
 SCALEWAY_BACKEND_LABEL = "Scaleway API key for the state backend"
+
+
+def live_check_context() -> CheckContext:
+    """Return the context a real deploy checks with: the live client, now."""
+    return CheckContext(http_get=urllib_get)
 
 
 def _deploys_to_scaleway(site: cabc.Mapping[str, typ.Any]) -> bool:
@@ -103,12 +114,14 @@ def _scaleway_checks(
 def _cloudflare_check(
     creds: CredentialSet, site: cabc.Mapping[str, typ.Any], ctx: CheckContext
 ) -> CredentialCheck:
-    """Check the Cloudflare token the tfvars will carry: ``[site]``'s first."""
-    token = site.get("cloudflare_api_token") or creds.cloudflare_api_token
+    """Check the Cloudflare token the tfvars will carry: ``[site]``'s first.
+
+    The tfvars keep a ``[site]`` value whenever the key is present, even an
+    empty one, so the same presence rule chooses the token checked here.
+    """
+    token = site.get("cloudflare_api_token", creds.cloudflare_api_token)
     if not token:
-        return CredentialCheck(
-            CLOUDFLARE_LABEL, CheckOutcome.UNVERIFIED, "not configured"
-        )
+        return CredentialCheck(CLOUDFLARE_LABEL, CLOUDFLARE, CheckReason.NOT_CONFIGURED)
     zone_id = site.get("cloudflare_zone_id")
     return check_cloudflare_token(str(token), str(zone_id) if zone_id else None, ctx)
 
@@ -116,7 +129,7 @@ def _cloudflare_check(
 def check_credentials(
     creds: CredentialSet,
     site: cabc.Mapping[str, typ.Any],
-    ctx: CheckContext | None = None,
+    ctx: CheckContext,
     *,
     backend: BackendConfig | None = None,
 ) -> list[CredentialCheck]:
@@ -128,8 +141,8 @@ def check_credentials(
     when it sets them, and otherwise the resolved pair. The backend's
     AWS-style pair is checked as a Scaleway key when the state lives in
     Scaleway Object Storage, unless it is the provider's key. The Cloudflare
-    token is the ``[site]`` table's, when it sets one, and otherwise the
-    resolved credential.
+    token is the ``[site]`` table's, when the table has the key, and
+    otherwise the resolved credential.
 
     Parameters
     ----------
@@ -137,8 +150,9 @@ def check_credentials(
         Resolved credentials, after fallbacks.
     site : Mapping[str, Any]
         The ``[site]`` table of ``config.toml``.
-    ctx : CheckContext or None, optional
-        HTTP client, clock, and warning window; defaults to a live context.
+    ctx : CheckContext
+        HTTP client, clock, and warning window; see
+        :func:`live_check_context` for a deploy's.
     backend : BackendConfig or None, optional
         The resolved state backend; without it, no backend key is checked.
 
@@ -147,9 +161,8 @@ def check_credentials(
     list[CredentialCheck]
         One check per credential, in a stable order.
     """
-    context = ctx or CheckContext()
-    checks = _scaleway_checks(creds, site, backend, context)
-    checks.append(_cloudflare_check(creds, site, context))
+    checks = _scaleway_checks(creds, site, backend, ctx)
+    checks.append(_cloudflare_check(creds, site, ctx))
     return checks
 
 
@@ -162,6 +175,7 @@ __all__ = [
     "SCALEWAY_LABEL",
     "CheckContext",
     "CheckOutcome",
+    "CheckReason",
     "CredentialCheck",
     "HttpGet",
     "HttpResponse",
@@ -169,5 +183,6 @@ __all__ = [
     "check_credentials",
     "check_scaleway_key",
     "classify_expiry",
+    "live_check_context",
     "urllib_get",
 ]

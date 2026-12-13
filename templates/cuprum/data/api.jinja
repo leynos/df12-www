@@ -1139,7 +1139,7 @@
         "module": "cuprum.sh.results",
         "path": "cuprum/sh/results.py",
         "line": 211,
-        "display": "class CapturedResult(stdout: str, stderr: str)",
+        "display": "class CapturedResult(\n    program: Program,\n    argv: tuple[str, ...],\n    exit_code: int,\n    pid: int,\n    stdout: str,\n    stderr: str,\n    started_at: float = dc.field(default=0.0, kw_only=True),\n    duration: float = dc.field(default=0.0, kw_only=True),\n    max_rss_bytes: int | None = dc.field(default=None, kw_only=True),\n    user_cpu_seconds: float | None = dc.field(default=None, kw_only=True),\n    system_cpu_seconds: float | None = dc.field(default=None, kw_only=True),\n    resolved_path: str | None = dc.field(default=None, kw_only=True),\n    relay_fallbacks: tuple[RelayFallback, ...] = (),\n    captures: tuple[CapturedStream, ...] = dc.field(default=(), kw_only=True),\n)",
         "doc": {
           "summary": "Single-command result with both decoded output streams present.",
           "body": [
@@ -10643,7 +10643,7 @@
           {
             "name": "InMemoryMetrics",
             "kind": "class",
-            "display": "class InMemoryMetrics(\n    counters: dict[str, float] = dc.field(default_factory=dict),\n    histograms: dict[str, list[float]] = dc.field(default_factory=dict),\n    gauges: dict[str, float] = dc.field(default_factory=dict),\n)",
+            "display": "class InMemoryMetrics(\n    _lock: threading.Lock = dc.field(default_factory=threading.Lock, repr=False, compare=False),\n    counters: dict[str, float] = dc.field(default_factory=dict),\n    histograms: dict[str, list[float]] = dc.field(default_factory=dict),\n    gauges: dict[str, float] = dc.field(default_factory=dict),\n)",
             "doc": {
               "summary": "Reference in-memory metrics collector for testing and examples.",
               "body": [
@@ -10822,7 +10822,7 @@
           {
             "name": "InMemoryTracer",
             "kind": "class",
-            "display": "class InMemoryTracer(\n    spans: list[InMemorySpan] = dc.field(default_factory=list),\n)",
+            "display": "class InMemoryTracer(\n    _lock: threading.Lock = dc.field(default_factory=threading.Lock, repr=False, compare=False),\n    spans: list[InMemorySpan] = dc.field(default_factory=list),\n)",
             "doc": {
               "summary": "Reference in-memory tracer for testing and examples.",
               "body": [

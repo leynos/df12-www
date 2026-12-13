@@ -261,6 +261,57 @@ def test_a_dataclass_signature_comes_from_its_fields(api: dict[str, typ.Any]) ->
     assert api["Settings"].signature == "(depth: int = 3, label: str | None = None)"
 
 
+def test_a_dataclass_signature_includes_inherited_fields(tmp_path: PathType) -> None:
+    """A subclass lists its dataclass ancestors' fields first, as ``dataclasses`` does.
+
+    A redeclared field keeps the ancestor's position with the subclass's
+    annotation, and a plain mixin's annotations are not constructor fields.
+    """
+    source = {
+        "__init__.py": """
+            \"\"\"A fixture package.\"\"\"
+            from pkg.results import Narrow
+            __all__ = ["Narrow"]
+            """,
+        "results.py": """
+            \"\"\"Results.\"\"\"
+            import dataclasses as dc
+
+
+            class _Tagged:
+                \"\"\"A plain mixin.\"\"\"
+
+                tag: str
+
+
+            @dc.dataclass(frozen=True)
+            class Base:
+                \"\"\"A base result.\"\"\"
+
+                code: int
+                text: str | None
+                elapsed: float = dc.field(default=0.0, kw_only=True)
+
+
+            @dc.dataclass(frozen=True)
+            class Narrow(_Tagged, Base):
+                \"\"\"A narrowed result.\"\"\"
+
+                text: str
+                extra: int = 0
+            """,
+    }
+    for relative, text in source.items():
+        path = tmp_path / "pkg" / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(textwrap.dedent(text).lstrip(), encoding="utf-8")
+    (entry,) = load_api(tmp_path, "pkg")
+    assert entry.signature == (
+        "(code: int, text: str, elapsed: float = dc.field(default=0.0, kw_only=True),"
+        " extra: int = 0)"
+    )
+
+
 def test_class_members_keep_public_fields_properties_and_one_overload(
     api: dict[str, typ.Any],
 ) -> None:

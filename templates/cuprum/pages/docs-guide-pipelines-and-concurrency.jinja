@@ -65,7 +65,11 @@ assert [stage.exit_code for stage in result.stages] == [0, 0]
     <code>stages</code>. The release is best-effort: a burst can outlast the
     window, a close can fail, and a producer can ignore the broken pipe, so a
     pipeline that must end whatever its producer does still needs a
-    <code>timeout=</code>. The drain window belongs to the Python pump; a
+    <code>timeout=</code>, which bounds the stage waits and output
+    collection. It does not bound the final drain of
+    <a href="/cuprum/docs/guides/observe/#hook-backpressure">awaitable observe hooks</a>,
+    which runs outside it, so a hook that never finishes still holds the
+    pipeline open. The drain window belongs to the Python pump; a
     hop handed to the native
     <a href="/cuprum/internals/rust-extension/">Rust pump</a> has no such
     window, and keeps a producer that never stops writing busy for as long as

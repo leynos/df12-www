@@ -341,11 +341,16 @@ assert asyncio.run(read_live()) == (b"\xff\xfe", b"note")
     {{ api.ref('StreamClosure') }}<code>.EOF</code>; that remainder still
     reaches the capture, which is on and byte-exact by default and arrives
     on the {{ api.ref('BytesCommandResult') }}. <code>aclose()</code> releases
-    one reader without stopping the child, the other stream, or the capture,
-    and a drain that fails makes iteration raise
-    {{ api.ref('LiveStreamError') }}, chained to its cause. Consume each
-    stream to its end before awaiting the result when the live bytes and the
-    capture must agree.
+    one reader without stopping the child, the other stream, or the capture;
+    it discards any chunks that reader still had queued, and later live bytes
+    for that stream go only to the capture. A drain that fails stops a child
+    that is still running and makes iteration raise
+    {{ api.ref('LiveStreamError') }}, chained to its cause. The live bytes and
+    the capture agree only when both hold: each stream is consumed to its end
+    before the result is awaited, so settlement truncates nothing, and the
+    stream's capture is complete, since a
+    {{ api.ref('BoundedCapture') }}<code>(max_bytes=4)</code> keeps four of
+    the ten bytes a reader saw.
   </p>
   <p>
     The handle's <code>wait()</code>, <code>terminate()</code>,
@@ -475,7 +480,7 @@ Path(workdir).rmdir()
     ('A shell pipe, a | b', '(a_cmd | b_cmd).run_sync()'),
     ('stdout=None (inherit the terminal)', 'output=RunOutputOptions(capture=False, stdout=StdioTarget.inherit(), stderr=StdioTarget.inherit())'),
     ('subprocess.Popen and .terminate()', 'await cmd.start(); see Hold a running child, above'),
-    ('Popen(..., stdout=PIPE) read while it runs', 'await cmd.start_bytes(), then iterate handle.stdout; see Read a running child’s output as bytes'),
+    ('Popen(..., stdout=PIPE) read while it runs', 'await cmd.start_bytes(), then iterate handle.stdout. stderr gets a bounded live reader too, not the parent’s stream, so drain it concurrently or aclose() it when it is not wanted; see Read a running child’s output as bytes'),
     ('Popen(..., start_new_session=True), left running', 'cmd.launch_detached_sync(): the caller then owns stopping and reaping the worker'),
   ] %}
   <tr role="row">

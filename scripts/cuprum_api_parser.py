@@ -589,27 +589,43 @@ def _clean(text: str | None) -> str | None:
     return inspect.cleandoc(text)
 
 
-def _class_signature(node: ast.ClassDef) -> str:
-    """Render a class's constructor from ``__init__`` or its dataclass fields."""
+def _dataclass_fields(node: ast.ClassDef) -> list[tuple[str, str]]:
+    """Return a dataclass body's own fields as ``(name, parameter)`` pairs."""
+    fields: list[tuple[str, str]] = []
+    for item in node.body:
+        if (
+            isinstance(item, ast.AnnAssign)
+            and isinstance(item.target, ast.Name)
+            and "ClassVar" not in ast.unparse(item.annotation)
+        ):
+            default = f" = {ast.unparse(item.value)}" if item.value is not None else ""
+            fields.append(
+                (
+                    item.target.id,
+                    f"{item.target.id}: {ast.unparse(item.annotation)}{default}",
+                )
+            )
+    return fields
+
+
+def _class_signature(node: ast.ClassDef, module: str, resolver: _Resolver) -> str:
+    """Render a class's constructor from ``__init__`` or its dataclass fields.
+
+    A dataclass inherits the fields of its dataclass ancestors, so they are
+    gathered as :mod:`dataclasses` does: in reverse method resolution order,
+    with a field the subclass redeclares keeping its ancestor's position and
+    taking the subclass's annotation and default.
+    """
     for item in node.body:
         if isinstance(item, ast.FunctionDef) and item.name == "__init__":
             return _signature(item, drop_self=True)
-    if "dataclass" in _decorators(node):
-        params: list[str] = []
-        for item in node.body:
-            if (
-                isinstance(item, ast.AnnAssign)
-                and isinstance(item.target, ast.Name)
-                and "ClassVar" not in ast.unparse(item.annotation)
-            ):
-                default = (
-                    f" = {ast.unparse(item.value)}" if item.value is not None else ""
-                )
-                params.append(
-                    f"{item.target.id}: {ast.unparse(item.annotation)}{default}"
-                )
-        return f"({', '.join(params)})"
-    return ""
+    if "dataclass" not in _decorators(node):
+        return ""
+    params: dict[str, str] = {}
+    for _owner, ancestor in reversed(_linearize(node, module, resolver)):
+        if ancestor is node or "dataclass" in _decorators(ancestor):
+            params.update(_dataclass_fields(ancestor))
+    return f"({', '.join(params.values())})"
 
 
 def _module_members(
@@ -657,7 +673,7 @@ def _entry(
                 module,
                 path,
                 line,
-                _class_signature(node),
+                _class_signature(node, module, resolver),
                 tuple(ast.unparse(base) for base in node.bases),
                 parse_docstring(ast.get_docstring(node)),
                 (*own, *inherited),

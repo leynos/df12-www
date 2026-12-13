@@ -217,8 +217,11 @@ result: False 1 '1 failed, 41 passed\n'
   <p>
     The group and the annotation both carry only the run's bounded label,
     <code>ci: python3</code> (escaped as <code>ci%3A</code> in the
-    annotation's workflow command), and never an argument, so a secret passed
-    on the command line stays out of the step's log and the job summary.
+    annotation's workflow command), and never an argument, so the default
+    titles no longer expose command-line arguments. That guarantee covers the
+    titles only: with <code>echo=True</code> the child's own output is
+    mirrored into the log as written, so a secret the child prints still
+    appears there, and redaction does not alter mirrored output.
     Cuprum before 0.2.0-beta3 titled the group with the whole command line;
     a sink built with <code>argv_title=True</code> still does. Off the runner the flags do nothing: the
     output is echoed as usual and the result is the same. An explicit

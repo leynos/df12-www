@@ -188,15 +188,24 @@ else:
     and output already captured, are kept.
   </p>
   <p>
-    A run can overshoot its deadline by its cleanup allowances and nothing
-    else: <code>cancel_grace</code>, 0.5 seconds by default; a fixed
+    Once the deadline passes, Cuprum's own cleanup is bounded by these
+    allowances: <code>cancel_grace</code>, 0.5 seconds by default; a fixed
     0.25-second window for readers to see end-of-file; up to 1.25 seconds to
     settle a stdin writer when the run was given input; and, under
     <code>OWN_GROUP</code>, up to one second for the killed group to
-    disappear. Under the default <code>INHERIT</code> the run still raises
-    on time, but only the direct child is signalled, so a descendant holding
-    the pipes can outlive it; <a href="#descendants">process-group ownership</a>
-    reclaims it.
+    disappear. Under the default <code>INHERIT</code> only the direct child
+    is signalled, so a descendant holding the pipes can outlive it;
+    <a href="#descendants">process-group ownership</a> reclaims it.
+  </p>
+  <p>
+    The allowances bound Cuprum's cleanup, not every way a run can be held
+    open. Two waits sit outside them: a
+    <a href="/cuprum/docs/guides/output/#keep-less">file-backed capture</a>
+    whose spill write is stalled on an unresponsive filesystem holds
+    settlement until the write returns, and the final drain of
+    <a href="/cuprum/docs/guides/observe/#hook-backpressure">awaitable observe hooks</a>
+    runs outside the timeout, so a hook that never finishes holds completion
+    indefinitely.
   </p>
 </section>
 

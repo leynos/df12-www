@@ -171,8 +171,8 @@ result: False 1
     shared by every step. The flags carry no <code>force</code>: they act
     only when <code>GITHUB_ACTIONS</code> is <code>true</code>, and write to
     the parent's stderr. This step calls <code>python3</code> from
-    <code>PATH</code>, so the group's default title is the command line
-    itself.
+    <code>PATH</code>, and the group takes its default title from the run's
+    bounded label, the project and the program.
   </p>
 </div>
 <div class="cu-pair mt-8">
@@ -197,7 +197,7 @@ print("result:", result.ok, result.exit_code, repr(result.stdout))
 {% endcall %}
   <div>
   {% call ui.output('Observed output', 'GITHUB_ACTIONS=true, stdout and stderr') %}
-::group::python3 -c import sys; print('1 failed, 41 passed'); sys.exit(1)
+::group::ci: python3
 ::stop-commands::977dbae16495e769
 1 failed, 41 passed
 ::977dbae16495e769::
@@ -215,11 +215,12 @@ result: False 1 '1 failed, 41 passed\n'
 </div>
 <div class="cu-prose mt-10">
   <p>
-    The group is titled with the whole command line, arguments included, so
-    it appears in the step's log. The annotation, which GitHub also shows on
-    the job summary, carries only the run's bounded label,
-    <code>ci: python3</code> (escaped as <code>ci%3A</code> in the workflow
-    command), and never an argument. Off the runner the flags do nothing: the
+    The group and the annotation both carry only the run's bounded label,
+    <code>ci: python3</code> (escaped as <code>ci%3A</code> in the
+    annotation's workflow command), and never an argument, so a secret passed
+    on the command line stays out of the step's log and the job summary.
+    Cuprum before 0.2.0-beta3 titled the group with the whole command line;
+    a sink built with <code>argv_title=True</code> still does. Off the runner the flags do nothing: the
     output is echoed as usual and the result is the same. An explicit
     <code>sink=</code> always wins over the flags, so a step that needs its
     own title passes a sink as the first two runs do.

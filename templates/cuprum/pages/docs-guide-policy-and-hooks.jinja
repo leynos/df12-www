@@ -93,7 +93,10 @@ with scoped(catalogue=allowed):
     for execution. The ready-made builders in
     {{ api.ref('builders', 'cuprum.builders') }} resolve the active catalogue
     the same way, so inside a catalogue scope that catalogue must list the
-    tool.
+    tool. A {{ api.ref('SafeCmd.lines') }} stream is checked when its first
+    event is pulled, against the scope in force there rather than where the
+    stream was built; see
+    <a href="/cuprum/docs/guides/output/#stream">Stream lines as they arrive</a>.
   </p>
 </section>
 
@@ -141,6 +144,41 @@ with scoped(ScopeConfig(allowlist=frozenset([OTHER]))):
     registration is detached or its block exits. Called in the default
     unrestricted context, it restricts that context to exactly the programs
     it names. Review every <code>allow()</code> as a policy change.
+  </p>
+  <p>
+    A {{ api.ref('scoped') }} manager validates and stores its configuration
+    when it is constructed, and derives its policy each time it is entered,
+    from the context active at that moment. A manager prepared before a
+    restriction therefore intersects with that restriction when entered
+    under it, rather than widening it:
+  </p>
+{% call ui.code_panel('scope_entry.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import sys
+
+from cuprum import Program, ScopeConfig, current_context, scoped
+
+PYTHON, GIT = Program(sys.executable), Program("git")
+
+# Prepared before any restriction, entered under one.
+prepared = scoped(ScopeConfig(allowlist=frozenset([PYTHON, GIT])))
+
+with scoped(ScopeConfig(allowlist=frozenset([GIT]))):
+    with prepared:
+        # The policy is derived on entry, so it intersects with the
+        # restriction in force rather than widening it.
+        assert current_context().is_allowed(GIT)
+        assert not current_context().is_allowed(PYTHON)
+{% endfilter %}
+{% endcall %}
+  <p>
+    One manager can be reused sequentially, nested, or entered in different
+    async tasks; each entry derives fresh policy and must exit in
+    last-in, first-out order in the context where it was entered. An
+    out-of-order exit, or one from another context, raises
+    <code>RuntimeError</code> and leaves the active context unchanged. This
+    is new in 0.2.0-beta3; in earlier releases such a manager widened the
+    restriction it was entered under.
   </p>
 </section>
 

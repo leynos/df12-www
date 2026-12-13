@@ -176,6 +176,28 @@ else:
     separately from a non-zero exit: one means the deadline passed, the
     other that the child finished and failed.
   </p>
+  <p>
+    The deadline is one budget for the whole run, not just the wait for the
+    child to exit. Since 0.2.0-beta3 that holds on every route,
+    <code>run()</code>, {{ api.ref('SafeCmd.lines') }}, and pipelines alike:
+    reading the child's output after it exits, settling a stdin writer, and
+    time a <code>lines()</code> consumer spends not consuming all count
+    against it, so a descendant that inherited a pipe can no longer keep a run
+    open past its deadline. A pipeline starts the budget when output
+    collection begins, after its stages have spawned. Lines already yielded,
+    and output already captured, are kept.
+  </p>
+  <p>
+    A run can overshoot its deadline by its cleanup allowances and nothing
+    else: <code>cancel_grace</code>, 0.5 seconds by default; a fixed
+    0.25-second window for readers to see end-of-file; up to 1.25 seconds to
+    settle a stdin writer when the run was given input; and, under
+    <code>OWN_GROUP</code>, up to one second for the killed group to
+    disappear. Under the default <code>INHERIT</code> the run still raises
+    on time, but only the direct child is signalled, so a descendant holding
+    the pipes can outlive it; <a href="#descendants">process-group ownership</a>
+    reclaims it.
+  </p>
 </section>
 
 <section aria-labelledby="where">
@@ -184,7 +206,7 @@ else:
   <ol>
     <li>The <code>timeout</code> argument to <code>run()</code> or <code>run_sync()</code>.</li>
     <li>{{ api.ref('ExecutionContext') }}<code>.timeout</code>.</li>
-    <li>A {{ api.ref('ScopeConfig') }}<code>(timeout=...)</code> default from the enclosing <code>scoped()</code> block, which applies to every command run inside it.</li>
+    <li>A {{ api.ref('ScopeConfig') }}<code>(timeout=...)</code> default from the enclosing <code>scoped()</code> block, which applies to every command run inside it. For <code>lines()</code>, that is the scope in force when the first event is pulled, not where the stream was built.</li>
   </ol>
 {% call ui.code_panel('scope_timeout.py', 'Tested', foot=[docs_tested]) %}
 {% filter highlight('python', 'cuprum-syntax') %}
@@ -272,6 +294,16 @@ assert ExecutionContext().process_group is ProcessGroupPolicy.INHERIT
     reported as a <code>group_teardown</code> event and a
     <code>WARNING</code>, so a teardown that left a process alive is never
     silent.
+  </p>
+  <p>
+    A run whose setup fails after the spawn, because a <code>start</code>
+    observe hook raised or the stdin writer or a stream consumer could not
+    start, now stops and reaps the child before the
+    original error propagates; earlier releases left it running unowned. A
+    reclaim step that itself fails is reported as a <code>teardown_error</code>
+    event and a <code>WARNING</code> on the <code>cuprum.reclaim</code>
+    logger, naming the step in a bounded <code>operation</code> value, rather
+    than replacing the error the caller is owed.
   </p>
 </section>
 {% endblock %}

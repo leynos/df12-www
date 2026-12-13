@@ -20,7 +20,67 @@
     is safe. {{ api.ref('CommandResult') }}<code>.relay_fallbacks</code>
     records any echo that fell back, by stream and closed category and
     without the output itself; see
-    <a href="#sink-fails">when an echo destination fails</a>.
+    <a href="#sink-fails">when an echo destination fails</a>. Capture
+    keeps a child's whole output in the parent's memory; a command that can
+    write far more than the caller will read should
+    <a href="#keep-less">keep less of it</a>.
+  </p>
+</section>
+
+<section aria-labelledby="typed">
+  <h2 id="typed">Captured results and type checkers</h2>
+  <p>
+    A captured single-command text run returns
+    {{ api.ref('CapturedResult') }}, whose <code>stdout</code> and
+    <code>stderr</code> are always strings, <code>""</code> when empty.
+    <code>run()</code> and <code>run_sync()</code> with no
+    <code>output</code>, or <code>output=None</code>, are typed as returning
+    it. A call with explicit {{ api.ref('RunOutputOptions') }} is typed as
+    returning {{ api.ref('CommandResult') }}, because those options might turn
+    capture off, even though it still returns a <code>CapturedResult</code>
+    at run time when both streams were captured in full. Narrow such a result
+    with <code>require_captured()</code> rather than writing
+    <code>result.stdout or ""</code>, which turns a forgotten capture into an
+    apparently empty diagnostic:
+  </p>
+{% call ui.code_panel('typed_results.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import sys
+
+from cuprum import CapturedResult, Program, ProgramCatalogue, RunOutputOptions, sh
+
+catalogue = ProgramCatalogue.from_programs(sys.executable, name="typed-results")
+command = sh.make(Program(sys.executable), catalogue=catalogue)("-c", "print('ok')")
+
+# A default run is typed, and returned, as CapturedResult: both streams are str.
+default = command.run_sync()
+assert isinstance(default, CapturedResult) and default.stderr == ""
+
+# Explicit options may turn capture off, so the call is typed as CommandResult.
+# Narrow it with a check instead of writing `result.stdout or ""`.
+explicit = command.run_sync(output=RunOutputOptions(echo=False))
+assert explicit.require_captured().stdout == "ok\n"
+
+quiet = command.run_sync(output=RunOutputOptions(capture=False))
+try:
+    quiet.require_captured()
+except ValueError:
+    pass
+else:
+    raise AssertionError("an uncaptured run cannot be narrowed")
+{% endfilter %}
+{% endcall %}
+  <p>
+    <code>require_captured()</code> returns the result unchanged when it is
+    already narrowed, and otherwise raises <code>ValueError</code> naming the
+    missing streams and pointing at <code>RunOutputOptions(capture=True)</code>.
+    It also refuses a stream whose text is not on the result: one left
+    uncaptured, or one a <a href="#keep-less">file-backed policy</a> moved to
+    a file. <code>CapturedResult</code> is a distinct dataclass, so it never
+    compares equal to a <code>CommandResult</code> with the same fields, and
+    <code>type(result) is CommandResult</code> no longer matches a captured
+    run; use <code>isinstance(result, CommandResult)</code>, and compare
+    fields one by one.
   </p>
 </section>
 
@@ -51,6 +111,40 @@ assert [(line.stream, line.text) for line in lines] == [
 ]
 {% endfilter %}
 {% endcall %}
+  <p>Three more facts are worth knowing before relying on a callback:</p>
+  <ul>
+    <li><strong>A callback that raises ends the run.</strong> For a single command, Cuprum stops the child and the callback's own error reaches the caller; a pipeline reports it only once every stage has exited. See <a href="#callback-fails">when a line callback fails</a>.</li>
+    <li><strong>A very long line arrives in pieces.</strong> A line longer than <code>max_line_chars</code>, 64 Ki characters by default, is delivered as fragments of at most that many characters, so no single event grows without limit. The bound covers what a callback receives, not what the run keeps.</li>
+    <li><strong>A pipeline observes its outward-facing streams.</strong> <code>on_line</code> on a pipeline run sees the final stage's stdout and every stage's stderr; interior stdout feeds the next stage instead.</li>
+  </ul>
+{% call ui.code_panel('long_lines.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import sys
+
+from cuprum import Program, ProgramCatalogue, RunOutputOptions, sh
+
+catalogue = ProgramCatalogue.from_programs(sys.executable, name="long-lines")
+python = sh.make(Program(sys.executable), catalogue=catalogue)
+command = python("-c", "print('a' * 10)")
+pieces = []
+result = command.run_sync(
+    output=RunOutputOptions(max_line_chars=4, on_line=pieces.append),
+)
+assert [piece.text for piece in pieces] == ["aaaa", "aaaa", "aa"]
+assert result.stdout == "a" * 10 + "\n", "capture is not fragmented"
+{% endfilter %}
+{% endcall %}
+  <p>
+    The count covers line content only, so a line of exactly the bound with
+    its terminator is still one event, and a fragment can split a grapheme
+    cluster. The same bound applies to {{ api.ref('SafeCmd.lines') }} and to
+    pipelines, and it is separate from <code>max_echo_line_bytes</code>,
+    which bounds the echoed copy in bytes. Pass
+    <code>max_line_chars=None</code> only when retaining one unbounded line
+    is acceptable. Either bound takes a positive integer or
+    <code>None</code>: anything else, <code>bool</code> included, raises
+    <code>TypeError</code>, and zero or less raises <code>ValueError</code>.
+  </p>
 </section>
 
 <section aria-labelledby="stream">
@@ -94,6 +188,98 @@ assert asyncio.run(first_line()) == "0"
     pipeline run observes the final stage's stdout and every stage's
     stderr, since interior stdout feeds the next stage instead.
   </p>
+  <p>
+    <code>lines()</code> is lazy: it builds the stream at once but plans and
+    spawns the child only when the first event is requested, and those two
+    moments can sit in different scopes. Everything the building scope
+    decided is therefore decided again in the task that pulls the first
+    event. A program the consuming scope forbids raises
+    {{ api.ref('ForbiddenProgramError') }} then, before any hook runs or any
+    child starts, and <code>stream.result</code> stays <code>None</code>:
+  </p>
+{% call ui.code_panel('lines_authorized.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import asyncio
+import sys
+
+from cuprum import ECHO, ForbiddenProgramError, Program, ProgramCatalogue, ScopeConfig, scoped, sh
+
+catalogue = ProgramCatalogue.from_programs(sys.executable, name="pulled")
+python = sh.make(Program(sys.executable), catalogue=catalogue)
+stream = python("-c", "print('hello')").lines()  # built where everything may run
+
+
+async def consume() -> None:
+    with scoped(ScopeConfig(allowlist=frozenset([ECHO]))):
+        try:
+            async for _event in stream:
+                raise AssertionError("no child should start")
+        except ForbiddenProgramError:
+            pass  # checked again on the first pull, before any spawn
+    assert stream.result is None
+
+
+asyncio.run(consume())
+{% endfilter %}
+{% endcall %}
+  <p>
+    The executable binding, the environment policy, the registered hooks,
+    and an inherited timeout come from the consuming scope too; an explicit
+    <code>lines(timeout=...)</code> still wins. The deadline includes time
+    the iterator spends waiting on a caller that has stopped consuming, but a
+    suspended caller cannot be interrupted, so an expiry is raised on its next
+    <code>async for</code> step, and lines already yielded are never taken
+    back. When the options name a presentation sink, such as
+    <code>group=True</code> on GitHub Actions, the stream is framed exactly
+    as a <code>run()</code> is, from the first pull until it closes; see
+    <a href="/cuprum/docs/guides/observe/#actions">Present output in GitHub Actions</a>.
+  </p>
+</section>
+
+<section aria-labelledby="callback-fails">
+  <h2 id="callback-fails">When a line callback fails</h2>
+  <p>
+    For a single command, through <code>run()</code> or
+    <code>lines()</code>, a stdout or stderr consumer that fails ends the
+    run at once. That covers an <code>on_line</code> callback that raises,
+    and the decoder rejecting a byte under
+    <code>ExecutionContext(errors="strict")</code>. Cuprum terminates and
+    reaps the child, and its owned process group when one was requested,
+    then re-raises the consumer's own error unchanged. A child that would
+    otherwise keep writing into a pipe nobody drains can no longer hold a run
+    without a <code>timeout=</code> open for ever:
+  </p>
+{% call ui.code_panel('callback_fails.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import sys
+
+from cuprum import LineEvent, Program, ProgramCatalogue, RunOutputOptions, sh
+
+catalogue = ProgramCatalogue.from_programs(sys.executable, name="callback-fails")
+python = sh.make(Program(sys.executable), catalogue=catalogue)
+# Without the early end, this child would fill its pipe and block for ever.
+chatty = python("-c", "while True: print('x' * 1000, flush=True)")
+
+
+def refuse(event: LineEvent) -> None:
+    raise LookupError(f"unexpected {event.stream} line")
+
+
+try:
+    chatty.run_sync(output=RunOutputOptions(on_line=refuse))
+except LookupError as exc:
+    assert str(exc) == "unexpected stdout line"
+else:
+    raise AssertionError("the callback's error should end the run")
+{% endfilter %}
+{% endcall %}
+  <ul>
+    <li><strong>No result is returned.</strong> Captured output is discarded with the run, and lines <code>lines()</code> had read but not yet yielded are lost. A callback that must not interrupt the command should catch its own exceptions.</li>
+    <li><strong>The failure is reported.</strong> An <code>ERROR</code> record, <code>subprocess_teardown_drain_failed</code>, names the failing streams, as does the <code>teardown_error</code> event, and the run settles with the <code>error</code> outcome.</li>
+    <li><strong>A cancelled consumer counts too.</strong> A callback that raises <code>asyncio.CancelledError</code>, or a consumer task cancelled from outside, ends the run the same way and raises {{ api.ref('ConsumerCancelledError') }}, naming the stream in its <code>stream</code> attribute. It is deliberately not a <code>CancelledError</code>, so code cancelling the run itself still receives <code>CancelledError</code>, and neither <code>except asyncio.CancelledError</code> nor <code>asyncio.timeout</code> mistakes it for its own.</li>
+    <li><strong>Some failures outrank it.</strong> A stdin source that failed as well is reported instead, as {{ api.ref('StdinSourceError') }}, because it stopped the input the child was waiting for; and an exit wait that has already settled with its own timeout makes that timeout the run's outcome.</li>
+    <li><strong>Pipelines and handles are unchanged.</strong> They settle their readers after every process has exited, so a failing consumer there is reported at the end, and <code>timeout=</code> is the bound. Set one on a pipeline run whose lines are observed.</li>
+  </ul>
 </section>
 
 <section aria-labelledby="sink-fails">
@@ -151,6 +337,73 @@ assert [(f.stream, f.error_category) for f in result.relay_fallbacks] == [
     is affected; any other sink <code>OSError</code> propagates under both
     policies.
   </p>
+  <h3 id="exit-status">Preserve the exit status at shutdown</h3>
+  <p>
+    The broken-pipe policy covers Cuprum's own writes during a run. A
+    command-line tool can still lose its status afterwards: CPython flushes
+    <code>sys.stdout</code> and <code>sys.stderr</code> after every
+    <code>atexit</code> callback, so a reader that has gone away by then
+    makes that flush fail, and the interpreter reports status 120 in place of
+    the one the tool asked for. {{ api.ref('install_exit_status_guard') }},
+    new in 0.2.0-beta3, closes that gap. Call it once at the tool's entry
+    point, before it writes any output. The example runs a small tool twice,
+    closing its stdout each time, and uses <code>subprocess</code> directly
+    because it must close the reading end of the pipe by hand:
+  </p>
+{% call ui.code_panel('exit_status_guard.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import os
+import subprocess
+import sys
+
+# A stand-in command-line tool: it buffers a report, waits until its reader has
+# gone away, and then asks to exit with status 3.
+TOOL = """
+import sys
+import cuprum
+
+if sys.argv[1] == "guarded":
+    cuprum.install_exit_status_guard()
+print("report")
+sys.stdin.readline()
+sys.exit(3)
+"""
+
+
+def exit_status(mode: str) -> int:
+    tool = subprocess.Popen(
+        [sys.executable, "-c", TOOL, mode],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    assert tool.stdin is not None and tool.stdout is not None
+    tool.stdout.close()  # The reader leaves, as `tool | head -0` would.
+    tool.stdin.write(b"\n")
+    tool.stdin.close()
+    return tool.wait()
+
+
+if os.name == "posix":
+    assert exit_status("unguarded") == 120, "CPython reports the failed flush"
+    assert exit_status("guarded") == 3, "the guard preserves the requested status"
+{% endfilter %}
+{% endcall %}
+  <p>
+    The guard registers one shutdown callback that flushes each standard
+    stream and, only when a flush raises <code>BrokenPipeError</code>, points
+    that stream at the null device so the interpreter's final flush succeeds
+    harmlessly. A healthy, deliberately closed, or <code>None</code> stream is
+    left alone, and any other flush failure is reported on stderr rather than
+    masked. It is opt-in and per process, calling it twice is harmless, and
+    importing <code>cuprum</code> never installs it, so call it from the
+    entry point, never from a library. It cannot help a write that fails
+    while the tool runs, or an exit through <code>os._exit</code>, which
+    skips finalization. It preserves the status on POSIX only: on Windows a
+    closed pipe fails with <code>OSError</code> rather than
+    <code>BrokenPipeError</code>, so the guard reports that it could not
+    inspect the stream and the interpreter still exits with 120.
+  </p>
 </section>
 
 <section aria-labelledby="quiet">
@@ -161,8 +414,10 @@ assert [(f.stream, f.error_category) for f in result.relay_fallbacks] == [
     silent interval; the default is off. The notice is never mixed into
     captured output. <code>on_idle(total, idle)</code> replaces it. A
     heartbeat reports silence, not a deadlock, and changes neither the
-    deadline nor the exit status. Keep the callback and any sink it writes
-    to prompt: both run on the command's event loop.
+    deadline nor the exit status. Keep the callback prompt: it always runs
+    on the command's event loop. So, by default, do the built-in notice's
+    sink write and every echoed write, which is why a slow sink can delay
+    stream reads, timeouts, and cancellation.
   </p>
 {% call ui.code_panel('heartbeat.py', 'Tested', foot=[docs_tested]) %}
 {% filter highlight('python', 'cuprum-syntax') %}
@@ -176,6 +431,56 @@ result = command.run_sync(output=RunOutputOptions(idle_after=30.0))
 assert result.ok and result.stdout == "done\n"
 {% endfilter %}
 {% endcall %}
+  <h3 id="bounded-delivery">Keep blocking writes off the run loop</h3>
+  <p>
+    {{ api.ref('RunOutputOptions') }}<code>(delivery=</code>{{ api.ref('BoundedDelivery') }}<code>(...))</code>,
+    new in 0.2.0-beta3, moves echoed output and the built-in heartbeat
+    notice to one worker the run owns, behind a queue bounded by
+    <code>max_queued_bytes</code>:
+  </p>
+{% call ui.code_panel('bounded_delivery.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import io
+import sys
+
+from cuprum import (
+    BoundedDelivery,
+    ExecutionContext,
+    Program,
+    ProgramCatalogue,
+    RunOutputOptions,
+    sh,
+)
+
+catalogue = ProgramCatalogue.from_programs(sys.executable, name="idle-delivery")
+python = sh.make(Program(sys.executable), catalogue=catalogue)
+heartbeat_log = io.StringIO()
+result = python("-c", "import time; time.sleep(0.08)").run_sync(
+    output=RunOutputOptions(
+        idle_after=0.02,
+        delivery=BoundedDelivery(max_queued_bytes=64 * 1024),
+    ),
+    context=ExecutionContext(stderr_sink=heartbeat_log),
+)
+
+assert result.ok
+assert heartbeat_log.getvalue().startswith("[cuprum] still running")
+{% endfilter %}
+{% endcall %}
+  <p>
+    One FIFO keeps stdout and stderr chunks in the order the loop queued
+    them, pipelines included. Delivery never stalls the run: a chunk that
+    would overflow the bound is dropped, even into an empty queue, so choose
+    a bound at least as large as the largest expected chunk. A worker write
+    that fails stops further delivery, and output still queued when the
+    worker's drain grace, <code>drain_grace_s</code>, 0.25 seconds by
+    default, runs out is abandoned. Each is reported in
+    <code>relay_fallbacks</code> as <code>dropped</code>,
+    <code>delivery_error</code>, or <code>undelivered</code>, and none of
+    them touches captured output or the exit status. An
+    <code>on_idle</code> callback still runs on the loop, and a GitHub
+    Actions group's opening frame is still written before the child starts.
+  </p>
 </section>
 
 <section aria-labelledby="redirect">
@@ -233,9 +538,9 @@ assert log.read_text(encoding="utf-8") == "redirected\n"
     choosing one side:
   </p>
   <ul>
-    <li><strong>Capture or echo with a redirected stream, including <code>inherit()</code>.</strong> Both read from a pipe, and a redirected stream has none. Line observation and the heartbeat are not rejected, but they see nothing from a redirected stream.</li>
+    <li><strong>Capture or echo with a redirected stream, including <code>inherit()</code>.</strong> Both read from a pipe, and a redirected stream has none. Redirection never turns them off for you: set that stream's own capture and echo fields to <code>False</code>, or the <code>capture</code> and <code>echo</code> shorthands. Line observation and the heartbeat are not rejected, but they see nothing from a redirected stream.</li>
     <li><strong>One path for both stdout and stderr.</strong> Each open starts at offset 0, so the two streams would overwrite each other. Use two paths, or one <code>fd()</code> target the caller manages.</li>
-    <li><strong>A redirected stdout with <code>lines()</code>, or either stream with <code>start()</code>.</strong> Both read the child's output in the parent. Use <code>run()</code> or <code>run_sync()</code> instead.</li>
+    <li><strong>A redirected stdout with <code>lines()</code>, or either stream with <code>start()</code> or <code>start_bytes()</code>.</strong> They read the child's output in the parent, even when that stream's capture is off. Use <code>run()</code> or <code>run_sync()</code> instead.</li>
     <li><strong>An inherited stdin alongside a stdin source.</strong> <code>RunOutputOptions(stdin=StdioTarget.inherit())</code> with <code>stdin=StdinInput(...)</code> or <code>stdin=StdinStream(...)</code> gives two answers to where the input comes from; this is checked when the run starts. A <code>pipe()</code> stdin target with a source is accepted, because the source is written through that pipe.</li>
     <li><strong>Targets on a <code>Pipeline</code>.</strong> Redirect a single command instead.</li>
     <li><strong><code>path()</code> or <code>fd()</code> on Windows.</strong> File and descriptor redirection needs POSIX descriptors; <code>pipe()</code> and <code>inherit()</code> work everywhere.</li>
@@ -300,6 +605,139 @@ assert result.stdout == payload
     payload keeps the child's own bytes. That replacement is scoped to byte
     mode; a text-mode run under <code>errors="strict"</code> still raises
     <code>UnicodeDecodeError</code> as before.
+  </p>
+  <p>
+    Byte-exact results carry <code>captures</code> records too, with the same
+    meaning as in text mode, since a byte payload cannot say by itself
+    whether a policy shortened it or moved it to a file. A bounded byte
+    capture keeps the exact byte tail, which need not decode on its own, and
+    a spilled one is read back from its file, so byte mode does not carry the
+    bounded-memory promise text mode does. To read a child's bytes while it
+    is still running, use
+    <a href="/cuprum/docs/guides/run-a-command/#live-bytes"><code>start_bytes()</code></a>.
+  </p>
+</section>
+
+<section aria-labelledby="keep-less">
+  <h2 id="keep-less">Keep less output in memory</h2>
+  <p>
+    Capture holds a child's whole output in the parent's memory: right for
+    the short output most commands produce, and wrong for one that can write
+    far more than the caller will read. Since 0.2.0-beta3 each stream can
+    name its own capture policy with <code>capture_stdout</code> and
+    <code>capture_stderr</code>; the <code>capture</code> shorthand still
+    sets both, and a per-stream value wins for its own stream, so
+    <code>capture=True, capture_stderr=False</code> keeps stdout in full and
+    nothing from stderr. A run that names no policy behaves exactly as
+    before.
+  </p>
+  {% call ui.matrix('capture-policies-caption', 'Capture policies, and what each stream reports', ['Policy', 'What the run keeps']) %}
+  {% for policy, keeps in [
+    ('True, or FullCapture()', 'The complete stream, in the parent’s memory. The default.'),
+    ('False', 'Nothing: None for that stream, and no record.'),
+    ('BoundedCapture(max_bytes=N)', 'The last N bytes, in memory, with a count of what was dropped.'),
+    ('FileBackedCapture(...)', 'The stream in memory until a threshold, then in a file.'),
+  ] %}
+  <tr role="row">
+    <th scope="row" role="rowheader"><code>{{ policy }}</code></th>
+    {% call ui.matrix_cell('What the run keeps') %}{{ keeps }}{% endcall %}
+  </tr>
+  {% endfor %}
+  {% endcall %}
+  <p>
+    {{ api.ref('BoundedCapture') }} keeps the tail of a stream. The bound
+    counts bytes, because bytes are what the child wrote, and a text capture
+    is trimmed forwards to a character boundary, so its tail always decodes
+    and may be a few bytes short of <code>max_bytes</code>, never longer:
+  </p>
+{% call ui.code_panel('bounded_capture.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import sys
+
+from cuprum import BoundedCapture, Program, ProgramCatalogue, RunOutputOptions, sh
+
+catalogue = ProgramCatalogue.from_programs(sys.executable, name="bounded-capture")
+command = sh.make(Program(sys.executable), catalogue=catalogue)(
+    "-c", "import sys; sys.stdout.write('abcdefghij')"
+)
+options = RunOutputOptions(
+    capture_stdout=BoundedCapture(max_bytes=4), capture_stderr=False
+)
+result = command.run_sync(output=options)
+assert result.stdout == "ghij"
+
+# The record says how much of the stream the result does not show.
+(record,) = result.captures
+assert record.stream == "stdout"
+assert record.policy == "bounded"
+assert record.total_bytes == 10
+assert record.dropped_bytes == 6
+assert record.truncated is True
+{% endfilter %}
+{% endcall %}
+  <p>
+    That repair needs an encoding whose character boundaries survive losing
+    the head of the stream: UTF-8, UTF-16, UTF-32, and single-byte
+    encodings qualify. A text run pairing <code>BoundedCapture</code> with a
+    multi-byte East Asian codec such as Shift-JIS, GBK, or Big5 is refused
+    with <code>ValueError</code> before the spawn; capture such a stream as
+    bytes, or use another policy. A bound shapes only what the result keeps:
+    it never shortens what a pipeline stage hands to the next, or the copy an
+    echo sink receives.
+  </p>
+  <p>
+    {{ api.ref('FileBackedCapture') }} keeps a stream on the heap until it
+    passes <code>spill_threshold_bytes</code>, one mebibyte by default, then
+    moves it to a file and appends there, so the parent's memory stops
+    growing with the child's output. A stream that never reaches the
+    threshold is reported exactly as a full capture would be:
+  </p>
+{% call ui.code_panel('file_backed_capture.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import sys
+import tempfile
+
+from cuprum import FileBackedCapture, Program, ProgramCatalogue, RunOutputOptions, sh
+
+catalogue = ProgramCatalogue.from_programs(sys.executable, name="file-backed")
+command = sh.make(Program(sys.executable), catalogue=catalogue)(
+    "-c", "import sys; sys.stdout.write('z' * 4096)"
+)
+with tempfile.TemporaryDirectory() as directory:
+    options = RunOutputOptions(
+        capture_stdout=FileBackedCapture(spill_threshold_bytes=64, directory=directory),
+        capture_stderr=False,
+    )
+    result = command.run_sync(output=options)
+    (record,) = result.captures
+    assert record.storage == "file"
+    # Text mode reports the spill as a file rather than reading it back, so
+    # the result carries no text for a stream the parent did not retain.
+    assert result.stdout is None
+    assert record.path is not None
+    # The run removes its own file before returning; the record is a statement
+    # that the spill happened, not a promise the file is still there.
+    assert not record.path.exists()
+{% endfilter %}
+{% endcall %}
+  <ul>
+    <li><strong>The run owns the file.</strong> It removes the spill before returning, on success, a non-zero exit, a timeout, and cancellation alike. Pass <code>keep_file=True</code> to keep it for <code>record.read_text()</code>; <code>record.owned</code> then reads <code>False</code> and removing it is the caller's job.</li>
+    <li><strong>Storage failures are absorbed.</strong> A spill file that cannot be created, appended to, or read back does not fail the command: the result sets <code>storage_failed</code> on the record, and a file that could not be created leaves the whole stream in memory.</li>
+    <li><strong>A stalled filesystem stalls the run.</strong> Spill writes are shielded, so a hung network mount delays settlement even past a timeout. Put <code>directory</code> on a local, responsive filesystem.</li>
+  </ul>
+  <p>
+    Every captured stream adds one {{ api.ref('CapturedStream') }} to
+    <code>result.captures</code>, stdout first, and an uncaptured stream adds
+    none. Its <code>total_bytes</code> is what the child wrote and
+    <code>dropped_bytes</code> what a bound discarded, with
+    <code>truncated</code> derived from the two so they cannot disagree;
+    <code>storage</code> says <code>"memory"</code> or <code>"file"</code>,
+    and <code>path</code> names the spill. A pipeline's
+    <code>captures</code> describe its final stage, and each stage's own
+    records sit on <code>stages[i].captures</code>. The same facts reach
+    {{ api.ref('observe_capture') }} hooks as {{ api.ref('CaptureEvent') }}
+    values, which carry counts and categories but never the output or the
+    spill path.
   </p>
 </section>
 {% endblock %}

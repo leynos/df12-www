@@ -164,8 +164,10 @@ failure exit=3
     Stage 1 was the first non-final stage to exit non-zero while others were
     still running, so Cuprum terminated both of them. On POSIX a negative
     exit code names the signal that ended the process: <code>-15</code> is
-    <code>SIGTERM</code>. Without fail-fast the producer would have written
-    until something else stopped it.
+    <code>SIGTERM</code>. The final stage can occasionally win that race:
+    having seen end of input when stage 1 exited, it may exit <code>0</code>
+    before the signal arrives. Without fail-fast the producer would have
+    written until something else stopped it.
   </p>
   <p>
     <code>failure_index</code> names the stage that failed first, and

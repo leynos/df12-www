@@ -529,7 +529,9 @@
 }
 
 .cu-home .cu-renegade__quote cite {
-  display: block;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
   margin-top: 0.8rem;
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
@@ -537,6 +539,16 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+/* The quote is a paper card inside a dark band, so the band's re-pointed
+   accent would be too light here; copper text holds 3:1 and more on paper,
+   where the brand orange does not. */
+.cu-home .cu-renegade__quote cite svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-copper-text);
 }
 
 /* ---------- Closing action -------------------------------------------- */

@@ -108,7 +108,7 @@
                             </li>
                             <li class="flex items-start">
                                 <span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span>
-                                Ninja-generation failures
+                                Ninja-generation failures, and the progress labels for inline recipes
                             </li>
                         </ul>
                     </div>
@@ -178,7 +178,7 @@ greeting = Hello, { $name }!</code></pre>
                             <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Voice is invariant:</strong> clear, calm, capable, and respectful. Messages state facts, never blame, joke, or use marketing language.</span></li>
                             <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Tone follows content type:</strong> neutral help text, direct validation errors, factual &ldquo;Failed to &hellip;&rdquo; runner errors, imperative hints, and compact parallel status labels.</span></li>
                             <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Register:</strong> the professional plain register of developer tools in the target locale; one address form per catalogue, never mixed; gender-neutral constructions where the language allows.</span></li>
-                            <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Mechanics:</strong> placeables move with the target syntax but keep their exact names; locale punctuation applies outside frozen literals; one condition per sentence.</span></li>
+                            <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Mechanics:</strong> placeables move with the target syntax but keep their exact names; the grammar around a placeable never assumes the pronunciation or grammatical properties of the value substituted into it, and follows the glossary's locale guidance for agreement and particles; locale punctuation applies outside frozen literals; one condition per sentence.</span></li>
                         </ul>
                         <span class="inline-flex items-center mt-4 text-xs font-bold text-primary">Read the style guide <span class="iconify ml-1" data-icon="carbon:arrow-right" aria-hidden="true"></span></span>
                     </a>
@@ -188,8 +188,8 @@ greeting = Hello, { $name }!</code></pre>
                         </h3>
                         <ul class="space-y-2 text-xs text-charcoal-mid">
                             <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>One record per term:</strong> <code>title</code>, <code>preferred</code>, <code>allowed</code>, and <code>forbidden</code> columns, with the <code>en-US</code> catalogue as the authority.</span></li>
-                            <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Invariant names:</strong> Netsuke, <code>netsuke-build</code>, Netsukefile, Ninja, Fluent, Jinja, YAML, and DOT are never translated, transliterated, or respelt.</span></li>
-                            <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Distinct concepts stay distinct:</strong> manifest, target, action, rule, dependency, and order-only dependency each have a preferred form and a list of near-synonyms to avoid.</span></li>
+                            <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Invariant names:</strong> Netsuke, <code>netsuke-build</code>, Netsukefile, Ninja, Fluent, Jinja, YAML, Graphviz, DOT, Rust, and CLDR are never translated, transliterated, or respelt.</span></li>
+                            <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Distinct concepts stay distinct:</strong> manifest, target, action, rule, dependency, order-only dependency, build edge, and pool each have a preferred form, and most list near-synonyms to avoid. A build edge connects outputs to their inputs and is not an action, a target, or a rule, so it takes a fourth distinct word.</span></li>
                             <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Per-locale sections:</strong> every shipped locale has its own terminology table and register notes, so reviewers apply the same vocabulary consistently.</span></li>
                         </ul>
                         <span class="inline-flex items-center mt-4 text-xs font-bold text-primary">Read the glossary <span class="iconify ml-1" data-icon="carbon:arrow-right" aria-hidden="true"></span></span>
@@ -213,7 +213,7 @@ greeting = Hello, { $name }!</code></pre>
                 </h2>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
                     Keys use hierarchical dot-notation, organized by domain: <code>domain.subdomain.specific_message</code>.
-                    The corresponding Rust constants live in <code>src/localization/keys.rs</code> in UPPER_SNAKE_CASE
+                    The corresponding Rust constants live in <code>src/localization/keys.rs</code>, with the <code>netsuke check</code>, clap-error, manifest (including schema-version), and recipe-shell keys in <code>check_keys.rs</code>, <code>clap_error_keys.rs</code>, <code>manifest_keys.rs</code>, and <code>shell_keys.rs</code> beside it, all in UPPER_SNAKE_CASE
                     (<code>CLI_FLAG_FILE_HELP</code> maps to <code>cli.flag.file.help</code>).
                 </p>
 
@@ -357,34 +357,36 @@ $ mkdir -p locales/is
 $ cp locales/en-US/messages.ftl locales/is/messages.ftl
 
 # 3. Translate values, keep keys, follow the glossary. For example:
-#   cli.about = Netsuke þýðir YAML + Jinja-lýsingar
-#               í Ninja-áætlanir.
+#   cli.about = Netsuke þýðir YAML + Jinja lýsingarskrár
+#               í Ninja-byggingaráætlanir.
 {% endfilter %}
                 </div>
 
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
                         <h3 class="font-bold text-base-content mb-3 text-sm">Step 4: register the locale</h3>
-                        <p class="text-xs text-charcoal-mid mb-3"><code>src/locale_catalogues.rs</code> is the authoritative registry. Its <code>define_locales!</code> macro both declares the tag and embeds the catalogue, so a tag without a file on disk fails to compile:</p>
+                        <p class="text-xs text-charcoal-mid mb-3"><code>src/locale/catalogues.rs</code> is the authoritative registry. Its <code>define_locales!</code> macro both declares the tag and embeds the catalogue, so a tag without a file on disk fails to compile:</p>
                         <div tabindex="0" class="bg-base-content rounded-lg p-4 overflow-x-auto">
-                            <pre class="font-mono text-xs text-stone-light"><code>define_locales! {
-    // …
-    "is" => "../locales/is/messages.ftl",
-}</code></pre>
+                            <pre class="font-mono text-xs text-stone-light"><code>define_locales![
+    "ar", "cs", // … in tag order
+    "id", "is", "it", // …
+    "zh-Hans", "zh-Hant",
+];</code></pre>
                         </div>
                         <p class="text-xs text-charcoal-mid mt-3">Two lists deliberately duplicate the registry and must be updated too: the <code>locales</code> array under <code>[package.metadata.ortho_config]</code> in <code>Cargo.toml</code> (the build audit fails if the two drift) and <code>EXPECTED_SHIPPED_TAGS</code> in <code>tests/locale_registry_tests.rs</code>, an independent oracle. When the language already ships a catalogue, extend its <code>LANGUAGE_FALLBACKS</code> rule so every region and script still resolves to exactly one variant.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
                         <h3 class="font-bold text-base-content mb-3 text-sm">Steps 5&ndash;6: build and test</h3>
-                        <div class="bg-base-content rounded-lg p-4 overflow-x-auto mb-3">
+                        <div tabindex="0" class="bg-base-content rounded-lg p-4 overflow-x-auto mb-3">
                             {% filter highlight('netsuke-console') %}
 $ cargo build
+$ make test
 $ cargo run -- --locale is --help
 {% endfilter %}
                         </div>
                         <p class="text-xs text-charcoal-mid">
                             The compile-time audit verifies every key and every <code>{ $variable }</code> is present; missing or orphaned keys, variable mismatches, and metadata drift fail the build with a detailed error.
-                            The second command should print help text in Icelandic.
+                            <code>make test</code> also checks the tag against <code>EXPECTED_SHIPPED_TAGS</code>, and the last command should print help text in Icelandic.
                         </p>
                     </div>
                 </div>

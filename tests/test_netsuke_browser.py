@@ -306,7 +306,7 @@ def test_a_scrolling_code_region_shows_a_keyboard_focus_ring(
 def test_an_inline_chip_does_not_grow_its_line(
     drive: cabc.Callable[..., str], served: str, width: int, height: int
 ) -> None:
-    """A "beta4" marker keeps the same leading as the text it sits beside.
+    """A "new" marker keeps the same leading as the text it sits beside.
 
     `.hm-chip--inline` exists so that a chip dropped into running text —
     the roadmap's "new in this release" marker, in the intro paragraph and
@@ -587,7 +587,7 @@ def _release_redactions() -> tuple[tuple[str, str], ...]:
     the rendered pages draw from, so a redaction never drifts from what is
     actually stamped into the output. ``netsuke_version`` is redacted as its
     bare value; a template that writes it with a literal ``v`` prefix (for
-    example ``v0.1.0-beta4``) still loses the version, because the bare
+    example ``v0.1.0``) still loses the version, because the bare
     value is a substring of the prefixed one.
 
     Returns

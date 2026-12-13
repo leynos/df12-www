@@ -1314,9 +1314,9 @@ sites:
       # sub-site. Bump these together once per release: the version, the
       # date its release notes carry, and the nightly toolchain that
       # rust-toolchain.toml pins for source builds.
-      netsuke_version: "0.1.0-beta4"
-      netsuke_release_date: "26 September 2026"
-      netsuke_rust_nightly: "nightly-2026-08-23"
+      netsuke_version: "0.1.0"
+      netsuke_release_date: "14 December 2026"
+      netsuke_rust_nightly: "nightly-2026-11-10"
     theme:
       site_name: Netsuke
       hero_eyebrow: Netsuke Documentation

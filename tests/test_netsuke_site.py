@@ -3,11 +3,11 @@
 The Netsuke content pages route through ``config/pages.yaml`` and render from
 ``templates/netsuke/``. These tests load the real configuration, render the
 sub-site's content pages into a temporary directory, and assert the properties
-that the v0.1.0-beta3 and beta4 refreshes introduced and that nothing else checks: the
-forthcoming-capability routes exist, every page carries the configured release
-version rather than a stale literal, no Jinja artefact leaks into the output,
-and the forthcoming pages light up the Roadmap navigation item through the
-``nav_href`` override.
+that the v0.1.0-beta3, beta4, and v0.1.0 refreshes introduced and that nothing
+else checks: the forthcoming-capability routes exist, every page carries the
+configured release version rather than a stale literal, no Jinja artefact leaks
+into the output, and the forthcoming pages light up the Roadmap navigation item
+through the ``nav_href`` override.
 
 Usage
 -----
@@ -169,11 +169,11 @@ class TestForthcomingRoutes:
 class TestReleaseAlignment:
     """Every page reflects the configured release and renders cleanly."""
 
-    def test_configured_version_is_the_beta4_release(
+    def test_configured_version_is_the_v0_1_0_release(
         self, netsuke: SubSiteConfig
     ) -> None:
         """The single source of truth names the current release."""
-        assert netsuke.template_vars["netsuke_version"] == "0.1.0-beta4"
+        assert netsuke.template_vars["netsuke_version"] == "0.1.0"
 
     def test_no_page_leaks_jinja_artefacts(
         self, rendered: dict[str, BeautifulSoup]
@@ -203,6 +203,7 @@ class TestReleaseAlignment:
             pills = " ".join(el.get_text(" ") for el in kickers)
             assert "beta2" not in pills, slug
             assert "beta3" not in pills, slug
+            assert "beta4" not in pills, slug
 
     def test_kicker_labels_are_not_double_escaped(
         self, rendered: dict[str, BeautifulSoup]

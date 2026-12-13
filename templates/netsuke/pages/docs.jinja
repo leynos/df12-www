@@ -130,6 +130,12 @@ rules:
     command: "gcc -c {{ ins }} -o {{ outs }}"
 
 targets:
+  - name: "main.o"
+    rule: "compile"
+    sources: "main.c"
+  - name: "print.o"
+    rule: "compile"
+    sources: "print.c"
   - name: "hello_world"
     command: "gcc {{ ins }} -o {{ outs }}"
     sources: ["main.o", "print.o"]

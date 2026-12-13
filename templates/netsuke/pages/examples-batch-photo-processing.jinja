@@ -18,8 +18,8 @@
                         <div class="font-mono text-sm text-charcoal-mid bg-base-100 p-6 rounded-lg border border-base-300">
                             <div class="flex items-center mb-2"><span class="iconify text-primary mr-2" data-icon="carbon:folder" aria-hidden="true"></span><span class="font-bold">photo-workflow/</span></div>
                             <div class="hm-file-tree-item"><span class="iconify text-primary" data-icon="carbon:folder" aria-hidden="true"></span><span>raw_photos/</span></div>
-                            <div class="hm-file-tree-item"><span class="iconify text-base-300" data-icon="carbon:image" aria-hidden="true"></span><span>IMG_1001.CR2</span></div>
-                            <div class="hm-file-tree-item"><span class="iconify text-base-300" data-icon="carbon:image" aria-hidden="true"></span><span>IMG_1002.CR2</span></div>
+                            <div class="hm-file-tree-item"><span class="iconify text-base-300" data-icon="carbon:image" aria-hidden="true"></span><span>portrait.CR2</span></div>
+                            <div class="hm-file-tree-item"><span class="iconify text-base-300" data-icon="carbon:image" aria-hidden="true"></span><span>landscape.CR2</span></div>
                             <div class="hm-file-tree-item"><span class="iconify text-primary" data-icon="carbon:folder" aria-hidden="true"></span><span>processed/</span></div>
                             <div class="hm-file-tree-item"><span class="iconify text-accent" data-icon="carbon:cube" aria-hidden="true"></span><span class="font-bold text-base-content">Netsukefile</span></div>
                         </div>
@@ -52,7 +52,7 @@
                     <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center"><span class="iconify text-accent mr-3 text-lg" data-icon="carbon:terminal" aria-hidden="true"></span> Running the Build</h2>
                     {% call chrome.example_terminal() %}{% filter highlight('netsuke-console') %}
 $ netsuke build processed/gallery.html
-[1/4] mkdir -p processed
+[1/4] Building processed
 [2/4] Converting RAW photo
 [3/4] Converting RAW photo
 [4/4] make-gallery processed > processed/gallery.html

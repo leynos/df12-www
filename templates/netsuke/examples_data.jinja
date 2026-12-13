@@ -12,6 +12,9 @@
 
 {% set snippet_hello_world %}{% raw %}netsuke_version: "1.0.0"
 
+# A minimal "Hello World" example demonstrating Netsuke basics.
+# This manifest transforms input.txt to output.txt by converting to uppercase.
+
 vars:
   greeting: "Hello from Netsuke"
 
@@ -21,7 +24,7 @@ targets:
     sources: input.txt
 
   - name: greeting.txt
-    command: "printf '%s\n' '{{ greeting }}!' > greeting.txt"
+    command: "printf '%s\\n' '{{ greeting }}!' > greeting.txt"
 
 defaults:
   - output.txt

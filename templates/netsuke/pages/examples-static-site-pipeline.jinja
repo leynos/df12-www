@@ -24,15 +24,15 @@
                             </div>
                             <ul class="hm-file-tree">
                                 <li class="hm-file-tree-item"><span class="iconify text-primary" data-icon="carbon:folder" aria-hidden="true"></span><span>pages/</span></li>
-                                <li class="hm-file-tree-item"><span class="iconify text-base-300" data-icon="carbon:document" aria-hidden="true"></span><span>index.md</span></li>
                                 <li class="hm-file-tree-item"><span class="iconify text-base-300" data-icon="carbon:document" aria-hidden="true"></span><span>about.md</span></li>
+                                <li class="hm-file-tree-item"><span class="iconify text-base-300" data-icon="carbon:document" aria-hidden="true"></span><span>contact.md</span></li>
                                 <li class="hm-file-tree-item"><span class="iconify text-primary" data-icon="carbon:folder" aria-hidden="true"></span><span>site/</span></li>
                                 <li class="hm-file-tree-item"><span class="iconify text-accent" data-icon="carbon:cube" aria-hidden="true"></span><span class="font-bold text-base-content">Netsukefile</span></li>
                             </ul>
                         </div>
                         <div class="flex flex-col justify-center space-y-4">
                             <p class="text-charcoal-mid">
-                                The manifest reads Markdown from <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">pages/</code>, writes HTML into <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">site/</code>, then synthesises an index page from the same sources.
+                                The manifest reads Markdown from <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">pages/</code>, writes HTML into <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">site/</code>, then synthesizes an index page from the same sources.
                             </p>
                             <div class="text-sm border-l-2 border-primary pl-4 py-1">
                                 <p class="text-primary font-medium mb-1">Why it matters</p>
@@ -71,7 +71,7 @@
                             <div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">3</div>
                             <div class="ml-4">
                                 <h4 class="font-bold text-base-content text-sm mb-1">Defaults name the deployable artefact</h4>
-                                <p class="text-sm text-charcoal-mid">Running `netsuke` with no target builds `site/index.html`, not an abstract package target.</p>
+                                <p class="text-sm text-charcoal-mid">Running `netsuke` with no target builds `site/index.html` and the two page files, not an abstract package target.</p>
                             </div>
                         </div>
                     </div>
@@ -83,7 +83,7 @@
                     </h2>
                     {% call chrome.example_terminal() %}{% filter highlight('netsuke-console') %}
 $ netsuke build
-[1/4] mkdir -p site
+[1/4] Building site
 [2/4] pandoc pages/about.md -o site/about.html
 [3/4] pandoc pages/contact.md -o site/contact.html
 [4/4] pandoc --standalone pages/about.md pages/contact.md -o site/index.html

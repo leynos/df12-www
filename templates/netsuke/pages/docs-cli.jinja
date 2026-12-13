@@ -8,7 +8,7 @@
     <!-- Main Content Area with Sidebar -->
     <div class="site-container pt-16 grow flex">
 
-        {{ docsnav.sidebar('cli', sub_links=[{'href': '#cli', 'label': 'Commands'}, {'href': '#policy-flags', 'label': 'Policy and budget flags'}, {'href': '#output-streams', 'label': 'Output streams'}, {'href': '#accessible-output', 'label': 'Accessible output'}, {'href': '#localization', 'label': 'Localization'}]) }}
+        {{ docsnav.sidebar('cli', sub_links=[{'href': '#cli', 'label': 'Commands'}, {'href': '#global-flags', 'label': 'Global flags'}, {'href': '#policy-flags', 'label': 'Policy and budget flags'}, {'href': '#output-streams', 'label': 'Output streams'}, {'href': '#json-output', 'label': 'JSON output'}, {'href': '#colour-progress', 'label': 'Colour and progress'}, {'href': '#accessible-output', 'label': 'Accessible output'}, {'href': '#failures', 'label': 'Failures and exit codes'}, {'href': '#deterministic-emission', 'label': 'Deterministic emission'}, {'href': '#completions', 'label': 'Completions and help'}, {'href': '#localization', 'label': 'Localization'}]) }}
 
         <!-- Main Content -->
         <main id="main-content" class="hm-docs-content flex-1 min-w-0 py-12 px-4 sm:px-6 lg:px-12">
@@ -17,13 +17,16 @@
             {{ chrome.breadcrumb([{'href': '/netsuke/docs/', 'label': 'Docs'}, {'label': 'CLI Commands'}]) }}
 
             {% call chrome.page_header('Reference', 'CLI Commands') %}
-                Build targets, inspect the plan, and control output. Every command's status goes to stderr and its artefacts to stdout, so pipelines capture exactly what they need.
+                Build targets, inspect the plan, and control output in Netsuke v{{ netsuke_version }}. Status and diagnostics go to stderr and artefacts to stdout, so pipelines capture exactly what they need.
             {% endcall %}
 
             <section id="cli" class="mb-20">
                 <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
                     <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:terminal" aria-hidden="true"></span> CLI Commands
                 </h2>
+                <p class="text-charcoal-mid mb-8 max-w-3xl">
+                    The command shape is <code>netsuke [OPTIONS] [COMMAND]</code>. Global options come before the subcommand: <code>netsuke --color always build</code> is valid, <code>netsuke build --color always</code> is not. Run <code>netsuke --help</code> or <code>netsuke &lt;command&gt; --help</code> for the complete surface of the build in hand.
+                </p>
 
                 <div class="grid lg:grid-cols-2 gap-12">
                     <!-- Left: Command List -->
@@ -34,80 +37,36 @@
                                     <h3 class="font-mono text-lg font-bold text-base-content">build</h3>
                                     <span class="px-2 py-0.5 rounded text-xs font-mono bg-success/10 text-success-text">Primary</span>
                                 </div>
-                                <p class="text-charcoal-mid text-sm mb-4">Builds the specified targets and their dependencies. This is the default subcommand when none is given. Global flags such as those below are written before the subcommand. Since v0.1.0-beta4 Netsuke passes Ninja a literal <code>--</code> before the selected targets, whether named on the command line or taken from <code>default_targets</code>, so a target called <code>-f</code> or <code>-C</code> stays a target rather than becoming a Ninja option.</p>
+                                <p class="text-charcoal-mid text-sm mb-4">Generates Ninja and builds the named targets and their dependencies. With no targets it builds the configured defaults (<code>--default-target</code> or <code>default_targets</code>), then the manifest's defaults. Running <code>netsuke</code> with no subcommand is the same as <code>netsuke build</code>; a bare target such as <code>netsuke hello</code> is not accepted. Netsuke passes the selected targets to Ninja after a literal <code>--</code>, so a target called <code>-f</code> or <code>-C</code> stays a target rather than becoming a Ninja option.</p>
 
                                 <div class="space-y-2 mb-4">
                                     <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--jobs, -j</span>
-                                        <span class="text-charcoal-light">Number of parallel jobs (1&ndash;64)</span>
+                                        <span class="text-primary w-32 shrink-0">[TARGETS]...</span>
+                                        <span class="text-charcoal-light">Targets to build; omitted, the defaults apply</span>
                                     </div>
                                     <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--verbose, -v</span>
-                                        <span class="text-charcoal-light">Verbose diagnostics and timing summaries</span>
-                                    </div>
-                                    <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--file, -f</span>
-                                        <span class="text-charcoal-light">Read a manifest from a custom path (default <code>Netsukefile</code>)</span>
-                                    </div>
-                                    <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--directory, -C</span>
-                                        <span class="text-charcoal-light">Run as if started in this directory</span>
-                                    </div>
-                                    <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--progress</span>
-                                        <span class="text-charcoal-light">Progress policy: <code>auto</code> | <code>always</code> | <code>never</code></span>
-                                    </div>
-                                    <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--accessibility</span>
-                                        <span class="text-charcoal-light">Accessible output policy: <code>auto</code> | <code>on</code> | <code>off</code></span>
-                                    </div>
-                                    <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--locale</span>
-                                        <span class="text-charcoal-light">Locale for messages, e.g. <code>en-US</code> or <code>es-ES</code></span>
-                                    </div>
-                                    <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--json</span>
-                                        <span class="text-charcoal-light">Emit one machine-readable JSON result document</span>
-                                    </div>
-                                    <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--no-input</span>
-                                        <span class="text-charcoal-light">State that the run must never prompt (Netsuke has no interactive mode)</span>
-                                    </div>
-                                    <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--config</span>
-                                        <span class="text-charcoal-light">Use an explicit configuration file instead of automatic discovery</span>
-                                    </div>
-                                    <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--color, --emoji</span>
-                                        <span class="text-charcoal-light">Policy: <code>auto</code> | <code>always</code> | <code>never</code> (colour rendering is not yet implemented)</span>
-                                    </div>
-                                    <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-32 shrink-0">--fetch-*, --env-*, --manifest-*</span>
-                                        <span class="text-charcoal-light">Network, environment, and evaluation limits; see <a href="#policy-flags" class="hm-link">policy and budget flags</a></span>
+                                        <span class="text-primary w-32 shrink-0">-j, -C, -f, &hellip;</span>
+                                        <span class="text-charcoal-light">Global flags, written before <code>build</code>; see <a href="#global-flags" class="hm-link">global flags</a></span>
                                     </div>
                                 </div>
                             </div>
                             <div class="bg-base-100 px-6 py-3 border-t border-base-300 text-xs font-mono text-charcoal-mid">
-                                netsuke build app
+                                netsuke -j 8 build app
                             </div>
                         </div>
 
-                        <div class="bg-white rounded-xl border border-base-300 shadow-xs overflow-hidden group hover:border-primary transition-colors">
+                        <div id="generate-command" class="bg-white rounded-xl border border-base-300 shadow-xs overflow-hidden group hover:border-primary transition-colors">
                             <div class="p-6">
                                 <div class="flex items-center justify-between mb-2">
                                     <h3 class="font-mono text-lg font-bold text-base-content">generate</h3>
                                     <span class="px-2 py-0.5 rounded text-xs font-mono bg-primary/10 text-primary">Inspect</span>
                                 </div>
-                                <p class="text-charcoal-mid text-sm mb-4">Generates the Ninja manifest without invoking Ninja. The manifest streams to stdout by default; pass <code>--output</code> to write it to a file instead.</p>
+                                <p class="text-charcoal-mid text-sm mb-4">Writes Ninja without running it. With no <code>--output</code>, the generated manifest is the only thing written to stdout; with <code>--output FILE</code> it goes to that file and stdout stays empty. Under <code>--json</code> the manifest travels in the result document's <code>result.content</code> instead. A manifest with a serial dependency list also gets its sidecars under <code>.netsuke/dyndep</code> in the Ninja working directory, so the emitted file is executable as it stands. On Windows with <code>NETSUKE_WINDOWS_SHELL=bash</code>, <code>generate</code> writes the absolute path of <code>bash.exe</code>, and fails without writing a plan when none is available.</p>
 
                                 <div class="space-y-2 mb-4">
                                     <div class="flex items-start text-xs font-mono">
                                         <span class="text-primary w-24 shrink-0">--output</span>
                                         <span class="text-charcoal-light">Write the generated Ninja manifest to FILE instead of stdout</span>
-                                    </div>
-                                    <div class="flex items-start text-xs font-mono">
-                                        <span class="text-primary w-24 shrink-0">--file, -f</span>
-                                        <span class="text-charcoal-light">Read manifest from a custom path (global flag, before the subcommand)</span>
                                     </div>
                                 </div>
                             </div>
@@ -122,7 +81,18 @@
                                     <h3 class="font-mono text-lg font-bold text-base-content">graph</h3>
                                     <span class="px-2 py-0.5 rounded text-xs font-mono bg-primary/10 text-primary">Analysis</span>
                                 </div>
-                                <p class="text-charcoal-mid text-sm mb-4">Renders the build dependency graph in-process and outputs DOT to stdout, suitable for Graphviz. Pass <code>--html</code> for a self-contained HTML page, and <code>--output FILE</code> to write the artefact to a file (<code>-</code> for stdout).</p>
+                                <p class="text-charcoal-mid text-sm mb-4">Renders the build graph in-process, without Ninja, and writes DOT to stdout for Graphviz. <code>graph</code> uses the full manifest loader, including normal template rendering, so it is not a side-effect-free query; for that, use <code>netsuke --json help targets --edges</code>.</p>
+
+                                <div class="space-y-2 mb-4">
+                                    <div class="flex items-start text-xs font-mono">
+                                        <span class="text-primary w-24 shrink-0">--html</span>
+                                        <span class="text-charcoal-light">A self-contained HTML page: server-rendered SVG, a text outline, and a <code>&lt;noscript&gt;</code> DOT copy</span>
+                                    </div>
+                                    <div class="flex items-start text-xs font-mono">
+                                        <span class="text-primary w-24 shrink-0">--output</span>
+                                        <span class="text-charcoal-light">Write the artefact to FILE; <code>-</code> names stdout</span>
+                                    </div>
+                                </div>
                             </div>
                             <div class="bg-base-100 px-6 py-3 border-t border-base-300 text-xs font-mono text-charcoal-mid">
                                 netsuke graph &gt; build.dot &nbsp;&middot;&nbsp; netsuke graph --html --output graph.html
@@ -135,10 +105,18 @@
                                     <h3 class="font-mono text-lg font-bold text-base-content">help targets</h3>
                                     <span class="px-2 py-0.5 rounded text-xs font-mono bg-primary/10 text-primary">Discovery</span>
                                 </div>
-                                <p class="text-charcoal-mid text-sm mb-4">Prints the target and action catalogue for the selected manifest &mdash; actions first, then targets &mdash; with a <code>[★ default]</code> marker on manifest defaults and each entry's <code>description</code> metadata. The manifest is loaded and validated through the same stages as a build, but no recipes run and no outputs are created; rendering uses a restricted, side-effect-free Jinja surface that rejects <code>env()</code>, <code>glob()</code>, and other host-observing helpers, and skips <code>command</code> and <code>script</code> bodies entirely, so build-only helpers in recipes never make discovery fail. An entry whose <code>when</code> expression needs a disabled helper is kept and marked <code>[◇ conditional]</code> (<code>[? conditional]</code> in ASCII output; a boolean <code>conditional</code> field in JSON) rather than resolved. Honours <code>--file</code>, <code>-C</code>, and the usual colour, accessibility, locale, and <code>--json</code> conventions, and works without Ninja installed.</p>
+                                <p class="text-charcoal-mid text-sm mb-4">Prints the target and action catalogue for the selected manifest &mdash; actions first, then targets &mdash; with each entry's <code>description</code> and a <code>[★ default]</code> marker on manifest defaults (<code>[* default]</code> when emoji are not allowed). The manifest is loaded and validated through the same stages as a build, but no recipes run and no outputs are created. Rendering uses a restricted, side-effect-free Jinja surface that rejects <code>env()</code>, <code>glob()</code>, <code>which</code>, <code>fetch</code>, <code>now()</code>, and the other host-observing helpers, and skips <code>command</code> and <code>script</code> bodies entirely, so build-only helpers in recipes never make discovery fail. An entry whose <code>when</code> expression needs a disabled helper is kept and marked <code>[◇ conditional]</code> (<code>[? conditional]</code> without emoji; a boolean <code>conditional</code> field in JSON) rather than resolved. The command honours <code>--file</code>, <code>-C</code>, the resource budgets, and the usual locale and <code>--json</code> conventions, and works without Ninja installed. The text layout may change between releases; scripts should read the <code>--json</code> document, whose <code>result.command</code> is <code>help-targets</code>.</p>
+
+                                <div class="space-y-2 mb-4">
+                                    <div class="flex items-start text-xs font-mono">
+                                        <span class="text-primary w-24 shrink-0">--edges</span>
+                                        <span class="text-charcoal-light min-w-0 wrap-anywhere">Since v0.1.0. Add a schema-v1 <code>graph</code> object with defaults, rules, authored edges, and raw recipes. Requires root <code>--json</code>; without it the command fails with <code>netsuke::runner::help_targets_edges_require_json</code>. See <a href="#json-edges" class="hm-link">the export</a></span>
+                                    </div>
+                                </div>
+                                <p class="text-charcoal-mid text-xs">Plain <code>netsuke help</code> matches <code>--help</code>, and <code>netsuke help build</code>, <code>clean</code>, <code>graph</code>, or <code>generate</code> prints that command's help. Those topics print text even under <code>--json</code>; only <code>help targets</code> has a JSON form.</p>
                             </div>
                             <div class="bg-base-100 px-6 py-3 border-t border-base-300 text-xs font-mono text-charcoal-mid">
-                                netsuke help targets
+                                netsuke help targets &nbsp;&middot;&nbsp; netsuke --json help targets --edges
                             </div>
                         </div>
 
@@ -148,19 +126,51 @@
                                     <h3 class="font-mono text-lg font-bold text-base-content">clean</h3>
                                     <span class="px-2 py-0.5 rounded text-xs font-mono bg-accent/10 text-accent">Maintenance</span>
                                 </div>
-                                <p class="text-charcoal-mid text-sm mb-4">Removes the file outputs Ninja tracks by running <code>ninja -t clean</code> against a temporary Ninja file. Phony targets and actions do not represent files and are not removed.</p>
+                                <p class="text-charcoal-mid text-sm mb-4">Removes the file outputs Ninja tracks by running <code>ninja -t clean</code> against a temporary Ninja file. Actions and phony targets do not represent files and are not removed, even when a file or directory of the same name exists.</p>
                             </div>
                             <div class="bg-base-100 px-6 py-3 border-t border-base-300 text-xs font-mono text-charcoal-mid">
                                 netsuke clean
                             </div>
                         </div>
 
+                        <div id="check-command" class="bg-white rounded-xl border border-base-300 shadow-xs overflow-hidden group hover:border-primary transition-colors">
+                            <div class="p-6">
+                                <div class="flex items-center justify-between mb-2">
+                                    <h3 class="font-mono text-lg font-bold text-base-content">check</h3>
+                                    <span class="px-2 py-0.5 rounded text-xs font-mono bg-warning/10 text-warning-text">lint feature only</span>
+                                </div>
+                                <p class="text-charcoal-mid text-sm mb-4">Lints the selected manifest for constructs that parse and lower cleanly but are likely wrong, unsafe, non-portable, or hostile to caching. It is present only in builds compiled with the off-by-default <code>lint</code> Cargo feature: the v0.1.0 release archives, <code>cargo binstall</code>, and the Windows MSI do not include it, and a build without it reports <code>check</code> as an unknown subcommand. Build it with <code>cargo install netsuke-build --features lint</code>. It is planned to become standard in v0.2.0. See the <a href="/netsuke/forthcoming/linter/" class="hm-link">linter preview</a> for the rules, suppression comments, and JSON output.</p>
+
+                                <div class="space-y-2 mb-4">
+                                    <div class="flex items-start text-xs font-mono">
+                                        <span class="text-primary w-32 shrink-0">--fail-on</span>
+                                        <span class="text-charcoal-light">Severity that fails the command: <code>error</code> (default), <code>warning</code>, <code>advice</code>, or <code>never</code></span>
+                                    </div>
+                                    <div class="flex items-start text-xs font-mono">
+                                        <span class="text-primary w-32 shrink-0">--rule</span>
+                                        <span class="text-charcoal-light"><code>NAME=SEVERITY</code> for a rule or category; <code>off</code>, <code>advice</code>, <code>warning</code>, or <code>error</code>. Repeatable, applied in order</span>
+                                    </div>
+                                    <div class="flex items-start text-xs font-mono">
+                                        <span class="text-primary w-32 shrink-0">--limit</span>
+                                        <span class="text-charcoal-light">Findings to report (default 200; <code>0</code> reports all). The exit code still counts every finding</span>
+                                    </div>
+                                    <div class="flex items-start text-xs font-mono">
+                                        <span class="text-primary w-32 shrink-0">--explain [RULE]</span>
+                                        <span class="text-charcoal-light">List the rules, or print one in full, instead of analysing a manifest</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-base-100 px-6 py-3 border-t border-base-300 text-xs font-mono text-charcoal-mid">
+                                netsuke check --rule clarity=off --fail-on warning
+                            </div>
+                        </div>
+
                         <div id="windows-recipes" class="bg-warning/5 border border-warning/30 rounded-xl p-5 flex items-start">
-                            <span class="iconify text-warning mt-1 mr-3 shrink-0" data-icon="carbon:logo-windows" aria-hidden="true"></span>
-                            <div>
+                            <span class="iconify text-warning mt-1 mr-3 shrink-0" data-icon="carbon:window-base" aria-hidden="true"></span>
+                            <div class="min-w-0 wrap-anywhere">
                                 <h4 class="font-bold text-base-content text-sm mb-1">Windows recipes run in PowerShell</h4>
                                 <p class="text-xs text-charcoal-mid">
-                                    On Windows, <code>build</code> and <code>clean</code> hand every <code>command</code>, command list, and <code>script</code> to Windows PowerShell (<code>powershell.exe</code>), whichever shell launched <code>netsuke</code>. Set <code>NETSUKE_WINDOWS_SHELL=bash</code> to keep POSIX recipes running through Git Bash or MSYS2; Netsuke checks that <code>bash.exe --version</code> works before executing and stops with install instructions otherwise. <code>generate</code> and <code>help targets</code> never execute recipes, so they need neither route. See the <a href="/netsuke/docs/security/#recipe-shells" class="hm-link">recipe shell contract</a>.
+                                    On Windows, <code>build</code> and <code>clean</code> hand every <code>command</code>, command list, and <code>script</code> to Windows PowerShell, whichever shell launched <code>netsuke</code>. Netsuke binds it to the trusted system copy (<code>&lt;System&gt;\WindowsPowerShell\v1.0\powershell.exe</code>), never one found in the working directory or on <code>PATH</code>. Set <code>NETSUKE_WINDOWS_SHELL=bash</code> to keep POSIX recipes running through Git Bash or MSYS2; Netsuke checks that <code>bash.exe --version</code> works before executing and stops with install instructions otherwise. <code>help targets</code> never executes recipes, so it needs neither route. See the <a href="/netsuke/docs/security/#recipe-shells" class="hm-link">recipe shell contract</a>.
                                 </p>
                             </div>
                         </div>
@@ -169,9 +179,7 @@
                     <!-- Right: Terminal Preview -->
                     <div class="space-y-6 sticky top-24 self-start">
                         {% call chrome.faux_window('user@dev:~/netsuke-project') %}{% filter highlight('netsuke-console') %}
-$ netsuke --verbose build app
-Parsed Netsukefile and expanded 3 targets
-Wrote build.ninja
+$ netsuke build app
 [1/3] Compiling utils.c
 [2/3] Compiling main.c
 [3/3] Linking app
@@ -188,11 +196,60 @@ digraph netsuke {
                             <div>
                                 <h4 class="font-bold text-primary text-sm mb-1">Tip: Inspect the Ninja plan</h4>
                                 <p class="text-xs text-charcoal-mid">
-                                    Use <code class="bg-white px-1 py-0.5 rounded border border-primary/10 text-primary font-mono">netsuke generate</code> to stream the generated Ninja file to stdout. Pipe it into <code class="bg-white px-1 py-0.5 rounded border border-primary/10 text-primary font-mono">grep</code> or a pager to understand exactly what Netsuke handed to Ninja.
+                                    Use <code class="bg-white px-1 py-0.5 rounded border border-primary/10 text-primary font-mono">netsuke generate</code> to stream the generated Ninja file to stdout. Pipe it into <code class="bg-white px-1 py-0.5 rounded border border-primary/10 text-primary font-mono">grep</code> or a pager to see exactly what Netsuke hands to Ninja.
                                 </p>
                             </div>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <section id="global-flags" class="mb-20 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:settings-adjust" aria-hidden="true"></span> Global flags
+                </h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    Every global flag comes before the subcommand. Most have a configuration key and a <code>NETSUKE_</code> environment variable; the command line wins over the environment, which wins over configuration files. See <a href="/netsuke/docs/configuration/" class="hm-link">configuration</a> for the layers.
+                </p>
+                <div class="bg-white rounded-lg border border-base-300 shadow-xs overflow-x-auto [contain:inline-size] mb-6" tabindex="0">
+                    <table class="min-w-full hm-rows prop-table">
+                        <thead class="bg-base-100">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Flag</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Effect</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white hm-rows text-xs text-charcoal-mid">
+{%- for flag, effect in [
+    ('-f, --file <FILE>', 'Read the manifest from FILE instead of Netsukefile.'),
+    ('-C, --directory <DIR>', 'Run as if started in DIR. Changes manifest lookup, automatic project-configuration discovery, and relative output paths; does not rebase an explicit --config path or NETSUKE_CONFIG.'),
+    ('--config <FILE>', 'Use this configuration file and skip automatic discovery. A missing or invalid file is an error, with no fallback. NETSUKE_CONFIG is the environment form; the flag wins.'),
+    ('-j, --jobs <N>', 'Parallel Ninja jobs, 1 to 64.'),
+    ('-v, --verbose', 'Diagnostic tracing, per-stage timing after a successful command, and a final metrics snapshot on stderr. Suppressed in JSON mode.'),
+    ('--locale <LOCALE>', 'Language for help, diagnostics, and progress, as a BCP 47 tag. See Localization below.'),
+    ('--no-input', 'Always in effect: Netsuke never prompts, and no_input = false is rejected. Pass it to make automation self-documenting.'),
+    ('--json', 'Emit exactly one versioned JSON document: a result on stdout, or a diagnostic on stderr. See JSON output below.'),
+    ('--color <POLICY>', 'auto, always, or never. ANSI styling of Netsuke’s own messages, diagnostics, and help.'),
+    ('--emoji <POLICY>', 'auto, always, or never. Unicode status symbols or ASCII-safe prefixes.'),
+    ('--progress <POLICY>', 'auto, always, or never. Stage and task progress reporting.'),
+    ('--accessibility <POLICY>', 'auto, on, or off. Static, labelled status lines instead of live redraws.'),
+    ('--default-target <TARGET>', 'A target to build when build names none. Repeatable; overrides the manifest defaults.'),
+    ('--fetch-*, --env-*, --manifest-*', 'Network, environment, and evaluation limits. See Policy and budget flags below.'),
+] %}
+                            <tr>
+                                <td class="px-4 py-3 font-mono whitespace-nowrap text-primary">{{ flag }}</td>
+                                <td class="px-4 py-3">{{ effect }}</td>
+                            </tr>
+{%- endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                    <div class="flex flex-wrap items-center gap-3 mb-2">
+                        <h3 class="font-bold text-base-content text-sm">Policy and Boolean spellings</h3>
+                        <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0</span>
+                    </div>
+                    <p class="text-xs text-charcoal-mid">Policy names are matched without regard to ASCII case on the command line, in configuration files, and in the environment, so <code>--color ALWAYS</code>, <code>color = "AlWaYs"</code>, and <code>NETSUKE_COLOR=always</code> agree. Surrounding spaces are not part of a spelling: an unquoted environment value is trimmed, but <code>color = " always "</code> in a file is rejected. <code>NETSUKE_VERBOSE</code>, <code>NETSUKE_JSON</code>, <code>NETSUKE_FETCH_DEFAULT_DENY</code>, <code>NETSUKE_TRUST_PROJECT_FETCH_POLICY</code>, and <code>NETSUKE_NO_INPUT</code> accept exactly <code>true</code>, <code>false</code>, <code>1</code>, or <code>0</code>; anything else is a configuration error. A rejected flag value is reported as, for example, <code>Validation failed for --color &lt;POLICY&gt;: loud</code>.</p>
                 </div>
             </section>
 
@@ -201,7 +258,7 @@ digraph netsuke {
                     <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:rule" aria-hidden="true"></span> Policy and budget flags
                 </h2>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    These global flags are operator policy: they sit above anything a project <code>.netsuke.toml</code> asks for. Each has a configuration key and a <code>NETSUKE_</code> variable; see <a href="/netsuke/docs/configuration/#policy-exceptions" class="hm-link">configuration</a> for how the layers combine and the <a href="/netsuke/docs/security/" class="hm-link">security model</a> for what each one protects.
+                    These global flags are operator policy: they sit above anything a project <code>.netsuke.toml</code> asks for. A project file may narrow a budget or add a block entry, but cannot widen a grant. Each flag has a configuration key and a <code>NETSUKE_</code> variable; see <a href="/netsuke/docs/configuration/#policy-exceptions" class="hm-link">configuration</a> for how the layers combine and the <a href="/netsuke/docs/security/" class="hm-link">security model</a> for what each one protects. Budget values must be positive; an invalid one is a configuration error.
                 </p>
                 <div class="bg-white rounded-lg border border-base-300 shadow-xs overflow-x-auto [contain:inline-size] mb-6" tabindex="0">
                     <table class="min-w-full hm-rows prop-table">
@@ -217,16 +274,17 @@ digraph netsuke {
     ('--fetch-allow-host <HOST>', 'Allow a host when default-deny is on. Wildcards such as *.example.com. Repeatable.'),
     ('--fetch-block-host <HOST>', 'Always block a host, even when allowed elsewhere. Repeatable.'),
     ('--fetch-default-deny', 'Deny every host not explicitly allowed.'),
-    ('--trust-project-fetch-policy', 'Since v0.1.0-beta4. Let project configuration widen fetch grants.'),
-    ('--env-allow-var <VAR>', 'Since v0.1.0-beta4. Permit env() to read this exact name; any entry makes the list restrictive. Repeatable.'),
-    ('--env-block-var <VAR>', 'Since v0.1.0-beta4. Always refuse env() this exact name. Repeatable.'),
-    ('--manifest-evaluation-fuel <FUEL>', 'Since v0.1.0-beta4. MiniJinja instructions per evaluation (default 1,000,000).'),
-    ('--manifest-fuel <FUEL>', 'Since v0.1.0-beta4. MiniJinja instructions per manifest (default 100,000,000).'),
-    ('--manifest-rendered-value-bytes <BYTES>', 'Since v0.1.0-beta4. Bytes per rendered value (default 1,048,576).'),
-    ('--manifest-rendered-manifest-bytes <BYTES>', 'Since v0.1.0-beta4. Bytes across all rendered values (default 16,777,216).'),
-    ('--manifest-source-bytes <BYTES>', 'Since v0.1.0-beta4. Template and macro-import source bytes (default 4,194,304).'),
-    ('--manifest-foreach-cardinality <COUNT>', 'Since v0.1.0-beta4. Values from one foreach iterator (default 10,000).'),
-    ('--manifest-expanded-entries <COUNT>', 'Since v0.1.0-beta4. Targets and actions after expansion (default 50,000).'),
+    ('--trust-project-fetch-policy', 'Let project configuration widen fetch grants.'),
+    ('--env-allow-var <VAR>', 'Permit env() to read this exact name; any entry makes the list restrictive. Repeatable.'),
+    ('--env-block-var <VAR>', 'Always refuse env() this exact name. Repeatable.'),
+    ('--manifest-evaluation-fuel <FUEL>', 'MiniJinja instructions per evaluation (default 1,000,000).'),
+    ('--manifest-fuel <FUEL>', 'MiniJinja instructions per manifest (default 100,000,000).'),
+    ('--manifest-rendered-value-bytes <BYTES>', 'Bytes per rendered value (default 1,048,576).'),
+    ('--manifest-rendered-manifest-bytes <BYTES>', 'Bytes across all rendered values, and since v0.1.0 across expanded {{ ins }} and {{ outs }} path lists too (default 16,777,216).'),
+    ('--manifest-source-bytes <BYTES>', 'Template and macro-import source bytes (default 4,194,304).'),
+    ('--manifest-foreach-cardinality <COUNT>', 'Values from one foreach iterator (default 10,000).'),
+    ('--manifest-expanded-entries <COUNT>', 'Targets and actions after expansion (default 50,000).'),
+    ('--manifest-expanded-bytes <BYTES>', 'Since v0.1.0. Modelled bytes retained by foreach expansion, shared across the manifest (default 268,435,456).'),
 ] %}
                             <tr>
                                 <td class="px-4 py-3 font-mono whitespace-nowrap text-primary">{{ flag }}</td>
@@ -243,6 +301,7 @@ $ netsuke --fetch-default-deny \
     --manifest-expanded-entries 5000 \
     build
 {% endfilter %}{% endcall %}
+                <p class="text-xs text-charcoal-mid max-w-3xl">A breached budget reports <code>Manifest resource budget exhausted</code> with its stage and numeric limit, never template text or rendered values, and carries the JSON code <code>netsuke::runner::manifest_budget_exceeded</code>. <code>help targets</code> enforces the same ceilings as a build.</p>
             </section>
 
             <section id="output-streams" class="mb-20 pt-10 border-t border-stone-light">
@@ -251,8 +310,9 @@ $ netsuke --fetch-default-deny \
                 </h2>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
                     Netsuke separates its output into two streams so that scripts and pipelines can capture exactly what they need.
-                    <strong>stderr</strong> carries all status messages, progress indicators, stage summaries, warnings, and diagnostics.
-                    <strong>stdout</strong> carries subprocess output &mdash; for example, the DOT graph produced by <code>netsuke graph</code> or the Ninja file streamed by <code>netsuke generate</code>.
+                    <strong>stderr</strong> carries status, progress, timing, warnings, and diagnostics.
+                    <strong>stdout</strong> carries generated artefacts and subprocess stdout &mdash; for example, the DOT graph produced by <code>netsuke graph</code> or the Ninja file streamed by <code>netsuke generate</code>.
+                    In human mode Netsuke forwards Ninja's output as the build runs. Under <code>--json</code> it drains that output instead, so that each stream carries only its JSON document.
                 </p>
 
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
@@ -265,19 +325,22 @@ $ netsuke --fetch-default-deny \
                             <li>Stage progress indicators</li>
                             <li>Build task progress (<code>[1/3] Compiling&hellip;</code>)</li>
                             <li>Warnings and error messages</li>
-                            <li>Verbose timing summaries</li>
+                            <li>Verbose timing summaries and tracing</li>
                             <li>Accessible mode stage labels</li>
+                            <li>The JSON diagnostic document, when a <code>--json</code> run fails</li>
                         </ul>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
                         <div class="flex items-center mb-3">
                             <span class="px-2 py-0.5 rounded text-xs font-mono bg-success/10 text-success-text mr-3">stdout</span>
-                            <h3 class="font-bold text-base-content text-sm">Subprocess output</h3>
+                            <h3 class="font-bold text-base-content text-sm">Artefacts &amp; subprocess output</h3>
                         </div>
                         <ul class="space-y-1.5 text-xs text-charcoal-mid">
-                            <li>DOT graph from <code>netsuke graph</code></li>
+                            <li>DOT or HTML graph from <code>netsuke graph</code></li>
                             <li>Ninja file from <code>netsuke generate</code></li>
-                            <li>Any output captured from build commands</li>
+                            <li>Help and version text</li>
+                            <li>Stdout forwarded from Ninja and the recipes it runs</li>
+                            <li>The JSON result document, when a <code>--json</code> run succeeds</li>
                         </ul>
                     </div>
                 </div>
@@ -301,20 +364,188 @@ $ netsuke generate | grep 'rule '
                     <div>
                         <h4 class="font-bold text-primary text-sm mb-1">CI and automation</h4>
                         <p class="text-xs text-charcoal-mid">
-                            When stderr is not a TTY (e.g. in CI pipelines), task progress automatically falls back to
-                            plain-text updates, keeping logs readable without interactive spinners. Use
+                            Live redraws need a terminal on stderr and a <code>TERM</code> that can redraw; otherwise progress is static text. When stdout is redirected, as it is in most CI pipelines, task progress falls back to plain-text updates. Use
                             <code class="bg-white px-1 py-0.5 rounded border border-primary/10 text-primary font-mono">--progress never</code>
-                            to suppress progress entirely in environments where clean log output matters most.
+                            to suppress progress entirely where clean log output matters most.
                         </p>
                     </div>
                 </div>
 
-                <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs mt-6">
-                    <div class="flex flex-wrap items-center gap-3 mb-2">
-                        <h3 class="font-bold text-base-content text-sm">How task progress is read</h3>
-                        <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0-beta4</span>
+                <div class="grid md:grid-cols-2 gap-6 mt-6">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                        <h3 class="font-bold text-base-content text-sm mb-2">How task progress is read</h3>
+                        <p class="text-xs text-charcoal-mid">Progress comes from Ninja status lines of the form <code>[current/total] description</code>. Netsuke holds at most 512 bytes of a candidate line; a longer line is still forwarded unchanged, but progress parsing skips it up to its newline and resumes on the next. A custom <code>NINJA_STATUS</code> that keeps the <code>[current/total]</code> shape still drives progress; other shapes simply produce no task update. <code>--progress never</code> skips parsing altogether, and forwarding is unchanged.</p>
                     </div>
-                    <p class="text-xs text-charcoal-mid">Progress comes from Ninja status lines of the form <code>[current/total] description</code>. Netsuke holds at most 512 bytes of a candidate line; a longer line is still forwarded unchanged, but progress parsing skips it up to its newline and resumes on the next. A custom <code>NINJA_STATUS</code> that keeps the <code>[current/total]</code> shape still drives progress; other shapes simply produce no task update. <code>--progress never</code> skips parsing altogether.</p>
+                    <div id="forwarding-warning" class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                        <div class="flex flex-wrap items-center gap-3 mb-2">
+                            <h3 class="font-bold text-base-content text-sm">When forwarding fails</h3>
+                            <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0</span>
+                        </div>
+                        <p class="text-xs text-charcoal-mid">A failure to forward child output is counted in <code>netsuke_ninja_forward_failures_total</code> and reported as a warning on stderr. It never changes the build result: <code>netsuke build | head</code> closing the pipe early is a successful build with a truncated stream. When stderr itself rejected the write, as under <code>netsuke build 2&gt;&amp;-</code>, Netsuke writes a line beginning <code>netsuke: warning: failed to forward child stderr</code> to <strong>stdout</strong> instead, so a script parsing stdout must tolerate it. JSON mode never reaches that fallback.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="json-output" class="mb-20 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:json" aria-hidden="true"></span> JSON output
+                </h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    With <code>--json</code>, every invocation emits exactly one versioned document. Success writes a result document to stdout; failure writes a diagnostic document to stderr and leaves stdout empty. Text that would otherwise go to stdout, such as the Ninja manifest from <code>generate</code>, is carried inside the result. Diagnostics therefore stay on stderr in both modes. JSON mode also turns off configuration tracing, <code>--verbose</code> output, and the metrics snapshot, so a successful run writes nothing to stderr.
+                </p>
+                <p class="text-charcoal-mid mb-8 max-w-3xl">
+                    JSON follows the normal precedence: <code>--json</code>, then <code>NETSUKE_JSON</code>, then <code>json = true</code> in a configuration file. <code>NETSUKE_JSON</code> must be exactly <code>true</code>, <code>false</code>, <code>1</code>, or <code>0</code>; a configuration file keeps strict Boolean typing, so <code>json = 1</code> is rejected there.
+                </p>
+
+                {% call chrome.faux_window('stderr: netsuke --json --file missing.yml build', outer_class='mb-8') %}{% filter highlight('json') %}
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "netsuke",
+    "version": "{{ netsuke_version }}"
+  },
+  "diagnostics": [
+    {
+      "message": "Manifest 'missing.yml' not found in the current directory.",
+      "code": "netsuke::runner::manifest_not_found",
+      "severity": "error",
+      "help": "Ensure the manifest exists or pass `--file` with the correct path.",
+      "url": null,
+      "causes": [],
+      "source": null,
+      "primary_span": null,
+      "labels": [],
+      "related": []
+    }
+  ]
+}
+{% endfilter %}{% endcall %}
+
+                <div class="bg-white rounded-lg border border-base-300 shadow-xs overflow-x-auto [contain:inline-size] mb-8" tabindex="0">
+                    <table class="min-w-full hm-rows prop-table">
+                        <thead class="bg-base-100">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Field</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Meaning</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white hm-rows text-xs text-charcoal-mid">
+{%- for field, meaning in [
+    ('schema_version', 'Envelope version. Version 1 is pre-stable in v0.1.0: check it before reading anything else.'),
+    ('generator', 'Netsuke name and version.'),
+    ('result', 'Present only on success. Exactly one of result and diagnostics appears.'),
+    ('result.command', 'The command that completed: build, clean, generate, graph, help-targets, or, in lint builds, check and check-explain.'),
+    ('result.content', 'The text artefact the command would otherwise write to stdout, such as generate’s Ninja manifest; null when there is none or it went to a file. help-targets, check, and check-explain carry their own fields instead.'),
+    ('diagnostics', 'Present only on failure: ordered diagnostic objects.'),
+    ('message, code, severity, help, url', 'The primary details. Branch on code rather than on the localized message.'),
+    ('causes', 'The ordered cause chain.'),
+    ('source, primary_span, labels', 'Optional source locations.'),
+    ('related', 'Nested diagnostics of the same shape.'),
+] %}
+                            <tr>
+                                <td class="px-4 py-3 font-mono whitespace-nowrap text-primary">{{ field }}</td>
+                                <td class="px-4 py-3">{{ meaning }}</td>
+                            </tr>
+{%- endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="json-edges">
+                    <div class="flex flex-wrap items-center gap-3 mb-4">
+                        <h3 class="font-bold text-base-content text-sm uppercase tracking-wide">Export dependency edges and raw recipes</h3>
+                        <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0</span>
+                    </div>
+                    <p class="text-sm text-charcoal-mid mb-4 max-w-3xl">
+                        <code>netsuke --json help targets --edges</code> adds a <code>graph</code> object beside the catalogue: <code>defaults</code> in authored order, <code>rules</code> in declaration order, and declaration-level <code>nodes</code>, actions before targets. Each node carries its expanded <code>names</code>, <code>description</code> (<code>null</code> when absent), <code>conditional</code>, <code>phony</code>, <code>always</code>, <code>dependency_order</code>, authored <code>edges</code> (<code>sources</code>, <code>deps</code>, <code>order_only_deps</code>), and a tagged <code>recipe</code>. Recipe kinds are closed in schema v1: <code>command</code> (with <code>form</code>, raw <code>commands</code>, and <code>isolation</code>), <code>script</code>, <code>rule</code>, and <code>dependency_only</code>. Recipe bodies are exported raw: never rendered, executed, or evaluated.
+                    </p>
+                    {% call chrome.faux_window('netsuke --json help targets --edges', outer_class='mb-4') %}{% filter highlight('json') %}
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "netsuke",
+    "version": "{{ netsuke_version }}"
+  },
+  "result": {
+    "command": "help-targets",
+    "actions": [],
+    "targets": [
+      {
+        "name": "hello.txt",
+        "description": "Build hello.txt",
+        "default": true,
+        "conditional": false
+      }
+    ],
+    "graph": {
+      "defaults": ["hello.txt"],
+      "rules": [],
+      "nodes": [
+        {
+          "kind": "target",
+          "names": [{"name": "hello.txt", "default": true}],
+          "description": "Build hello.txt",
+          "conditional": false,
+          "phony": false,
+          "always": false,
+          "dependency_order": "parallel",
+          "edges": {
+            "sources": [],
+            "deps": [],
+            "order_only_deps": []
+          },
+          "recipe": {
+            "kind": "command",
+            "form": "string",
+            "commands": ["touch hello.txt"],
+            "isolation": "shared"
+          }
+        }
+      ]
+    }
+  }
+}
+{% endfilter %}{% endcall %}
+                    <p class="text-xs text-charcoal-mid max-w-3xl">The export inherits the query's validation: unresolved conditional nodes stay in the catalogue but are left out of graph validation, and a name, edge, description, rule selector, or <code>foreach</code> that needs a query-disabled helper fails the export.</p>
+                </div>
+            </section>
+
+            <section id="colour-progress" class="mb-20 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:color-palette" aria-hidden="true"></span> Colour and progress
+                </h2>
+                <p class="text-charcoal-mid mb-8 max-w-3xl">
+                    Netsuke resolves colour, emoji, progress, accessibility, and JSON into one display plan before it writes any output. <code>--color</code> styles Netsuke's own tracing messages and diagnostics on stderr and the help and version text on stdout. It never recolours generated artefacts or output forwarded from Ninja and its recipes.
+                </p>
+
+                <div class="grid md:grid-cols-3 gap-4 mb-8">
+                    <div class="bg-white p-4 rounded-lg border border-base-300">
+                        <code class="text-sm font-mono text-primary">--color auto</code>
+                        <p class="text-xs text-charcoal-mid mt-1">Styles a stream only when it is a terminal, <code>TERM</code> is not <code>dumb</code>, and <code>NO_COLOR</code> is unset or empty.</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg border border-base-300">
+                        <code class="text-sm font-mono text-primary">--color always</code>
+                        <p class="text-xs text-charcoal-mid mt-1">Styles Netsuke's own output even into a pipe, overriding <code>NO_COLOR</code> and <code>TERM=dumb</code>.</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg border border-base-300">
+                        <code class="text-sm font-mono text-primary">--color never</code>
+                        <p class="text-xs text-charcoal-mid mt-1">No ANSI styling. Acts like <code>NO_COLOR</code> when <code>--accessibility auto</code> chooses the output mode.</p>
+                    </div>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                        <h3 class="font-bold text-base-content text-sm mb-2">Help, usage errors, and help targets</h3>
+                        <p class="text-xs text-charcoal-mid">
+                            <code>--help</code>, <code>--version</code>, <code>help</code>, and <code>help &lt;command&gt;</code> take their colour from the last <code>--color</code> on the command line, then <code>NETSUKE_COLOR</code>, then <code>auto</code>; configuration files are never read for them. <code>--json</code> suppresses colour in <code>help</code> topics but not in <code>--help</code>, which the argument parser renders before Netsuke starts. <code>help targets</code> renders a plain catalogue under every policy. Usage errors and the human-readable configuration-load message stay plain too, because the configuration that would choose a policy has not been read.
+                        </p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                        <h3 class="font-bold text-base-content text-sm mb-2">Progress policy</h3>
+                        <p class="text-xs text-charcoal-mid">
+                            <code>--progress auto</code> and <code>--progress always</code> both request stage reporting. <code>always</code> does not force animation into a pipe or a dumb terminal, and does not override accessible mode: live redraws need standard output mode, a terminal on stderr, and a redraw-capable <code>TERM</code>. <code>--progress never</code> turns progress off. Verbose mode adds per-stage timing after a successful command; a failed command prints no timing summary.
+                        </p>
+                    </div>
                 </div>
             </section>
 
@@ -332,28 +563,32 @@ $ netsuke generate | grep 'rule '
                 <div class="grid md:grid-cols-2 gap-8 mb-8">
                     <div>
                         <h3 class="font-bold text-base-content mb-4 text-sm uppercase tracking-wide">Auto-detection</h3>
-                        <p class="text-sm text-charcoal-mid mb-4">Accessible mode is automatically enabled when either of these environment variables is set:</p>
+                        <p class="text-sm text-charcoal-mid mb-4">Under <code>--accessibility auto</code>, any of these selects accessible mode:</p>
                         <div class="space-y-3">
                             <div class="bg-white p-4 rounded-lg border border-base-300">
                                 <code class="text-sm font-mono text-warning-text">TERM=dumb</code>
-                                <p class="text-xs text-charcoal-mid mt-1">Terminal does not support cursor movement or ANSI sequences.</p>
+                                <p class="text-xs text-charcoal-mid mt-1">The terminal cannot render live redraws. This holds even under <code>--color always</code>.</p>
                             </div>
                             <div class="bg-white p-4 rounded-lg border border-base-300">
-                                <code class="text-sm font-mono text-warning-text">NO_COLOR</code> <span class="text-xs text-charcoal-light">(any value)</span>
-                                <p class="text-xs text-charcoal-mid mt-1">Standard signal to disable colour output across all tools.</p>
+                                <code class="text-sm font-mono text-warning-text">NO_COLOR</code> <span class="text-xs text-charcoal-light">(non-empty value)</span>
+                                <p class="text-xs text-charcoal-mid mt-1">The standard signal to disable colour. Since v0.1.0 an empty value no longer counts, and <code>--color always</code> or <code>NETSUKE_COLOR=always</code> overrides it.</p>
+                            </div>
+                            <div class="bg-white p-4 rounded-lg border border-base-300">
+                                <code class="text-sm font-mono text-warning-text">--color never</code>
+                                <p class="text-xs text-charcoal-mid mt-1">An explicit request for no colour counts as a <code>NO_COLOR</code> signal.</p>
                             </div>
                         </div>
                     </div>
                     <div>
                         <h3 class="font-bold text-base-content mb-4 text-sm uppercase tracking-wide">Manual control</h3>
-                        <p class="text-sm text-charcoal-mid mb-4">Force accessible mode on or off regardless of auto-detection. Any explicit setting disables auto-detection; if more than one is present, CLI flags override environment variables, which override config.</p>
+                        <p class="text-sm text-charcoal-mid mb-4"><code>on</code> and <code>off</code> name the output mode directly and take precedence over every inferred choice; <code>--accessibility off</code> forces standard output even on a dumb terminal, though live redraws stay disabled there. If more than one is present, CLI flags override environment variables, which override config.</p>
                         <div class="space-y-2 text-xs font-mono">
                             <div class="flex items-start bg-white p-3 rounded border border-base-300">
                                 <span class="text-primary mr-2 shrink-0">CLI:</span>
                                 <span class="text-base-content">--accessibility on | off | auto</span>
                             </div>
                             <div class="flex items-start bg-white p-3 rounded border border-base-300">
-                                <span class="text-success mr-2 shrink-0">Env:</span>
+                                <span class="text-success-text mr-2 shrink-0">Env:</span>
                                 <span class="text-base-content">NETSUKE_ACCESSIBILITY=on</span>
                             </div>
                             <div class="flex items-start bg-white p-3 rounded border border-base-300">
@@ -383,8 +618,8 @@ Success: Build complete.
 
                 <h3 class="font-bold text-base-content mb-4 text-sm uppercase tracking-wide">Emoji suppression</h3>
                 <p class="text-sm text-charcoal-mid mb-4 max-w-2xl">
-                    Emoji glyphs in output can be suppressed separately from accessible mode.
-                    This is useful for terminals where emoji render as boxes, or for users who prefer plain ASCII.
+                    Emoji are set separately from accessible mode. <code>always</code> uses Unicode status symbols, <code>never</code> uses ASCII-safe prefixes, and <code>auto</code> uses Unicode in standard output and ASCII in accessible output.
+                    Turning emoji off is useful for terminals where they render as boxes, or for anyone who prefers plain ASCII.
                 </p>
                 <div class="grid md:grid-cols-3 gap-4">
                     <div class="bg-white p-4 rounded-lg border border-base-300 text-xs font-mono">
@@ -400,6 +635,157 @@ Success: Build complete.
                         <code class="text-primary">emoji = "never"</code>
                     </div>
                 </div>
+            </section>
+
+            <section id="failures" class="mb-20 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:warning-alt" aria-hidden="true"></span> Failures and exit codes
+                </h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    Netsuke reports a failure at the earliest stage that can identify it: YAML errors with their line and column, schema errors naming the unknown or malformed field, Jinja errors with the template position, and graph errors &mdash; missing rules, duplicate outputs, and dependency cycles &mdash; before Ninja starts. Human output adds a remediation hint where one exists; JSON mode carries the same information as fields. Neither names the temporary build file Netsuke generated for Ninja.
+                </p>
+
+                <div class="grid md:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                        <h3 class="font-bold text-base-content text-sm mb-2">Manifest failures</h3>
+                        <p class="text-xs text-charcoal-mid">Human mode prints one diagnostic, chosen in the same order JSON mode uses. A YAML parse failure draws a snippet that quotes and marks the offending line, and replaces the <code>Failed to load manifest at &hellip;</code> context line. A schema rejection, such as an unsupported <code>netsuke_version</code>, keeps the context line because it has no snippet to draw. A runner failure, such as a missing manifest, prints its own code, summary, and help as the whole report.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                        <div class="flex flex-wrap items-center gap-3 mb-2">
+                            <h3 class="font-bold text-base-content text-sm">Graph and recipe failures</h3>
+                            <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0</span>
+                        </div>
+                        <p class="text-xs text-charcoal-mid">Graph, interpolation, and Ninja-synthesis failures print the cause chain beneath the context line, each message once, so default output names the same fault as the JSON <code>causes</code> array. <code>--verbose</code> adds tracing and timing, not deeper causes. An interpolation rejection names the refused syntax, such as <code>unmatched backtick</code>, in the selected locale, and never quotes the recipe, which may hold a value read from the environment.</p>
+                    </div>
+                </div>
+
+                {% call chrome.faux_window('stderr, a missing rule', outer_class='mb-8') %}{% filter highlight('netsuke-console') %}
+X Error: Failed to build graph from the manifest.
+x Rule 'missing' referenced by target 'hello.o' was not found.
+{% endfilter %}{% endcall %}
+
+                <div id="ninja-failures">
+                    <div class="flex flex-wrap items-center gap-3 mb-4">
+                        <h3 class="font-bold text-base-content text-sm uppercase tracking-wide">Ninja failures</h3>
+                        <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0</span>
+                    </div>
+                    <p class="text-sm text-charcoal-mid mb-4 max-w-3xl">
+                        Netsuke tells a Ninja it could not start from a build Ninja ran and failed. Both diagnostics carry a stable <code>code</code> in JSON mode, so automation should branch on the code rather than match the localized summary.
+                    </p>
+                    <div class="bg-white rounded-lg border border-base-300 shadow-xs overflow-x-auto [contain:inline-size] mb-8" tabindex="0">
+                        <table class="min-w-full hm-rows prop-table">
+                            <thead class="bg-base-100">
+                                <tr>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Code</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Summary</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Cause and help</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white hm-rows text-xs text-charcoal-mid">
+{%- for code, summary, detail in [
+    ('netsuke::runner::ninja_spawn_failed', 'Could not start the Ninja program `ninja`.', 'The cause is the operating-system error, such as No such file or directory (os error 2). The help offers both remedies: install Ninja so the program is on PATH and executable, or set NETSUKE_NINJA to a Ninja executable.'),
+    ('netsuke::runner::ninja_failed', 'Ninja reported a build failure (exit status 1).', 'The summary reports the status Ninja returned. The cause keeps Ninja’s own text, with command-list attribution when Netsuke recovered it. A failed clean reads: Ninja tool `clean` reported a failure (exit status 1).'),
+] %}
+                                <tr>
+                                    <td class="px-4 py-3 font-mono whitespace-nowrap text-primary">{{ code }}</td>
+                                    <td class="px-4 py-3 font-mono">{{ summary }}</td>
+                                    <td class="px-4 py-3">{{ detail }}</td>
+                                </tr>
+{%- endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="exit-codes">
+                    <h3 class="font-bold text-base-content mb-4 text-sm uppercase tracking-wide">Exit codes</h3>
+                    <div class="bg-white rounded-lg border border-base-300 shadow-xs overflow-x-auto [contain:inline-size] mb-4" tabindex="0">
+                        <table class="min-w-full hm-rows prop-table">
+                            <thead class="bg-base-100">
+                                <tr>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Code</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">When</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white hm-rows text-xs text-charcoal-mid">
+{%- for code, when in [
+    ('0', 'The command succeeded, including --help, --version, and a build whose output pipe closed early.'),
+    ('1', 'Netsuke reported a failure: configuration, manifest, graph, a Ninja that could not start or a failed build, or, in lint builds, findings at the --fail-on threshold. A command-line error under --json also exits 1, after its diagnostic document.'),
+    ('2', 'A command-line usage error in human mode, such as an unknown option or a rejected value, reported by the argument parser.'),
+] %}
+                                <tr>
+                                    <td class="px-4 py-3 font-mono whitespace-nowrap text-primary">{{ code }}</td>
+                                    <td class="px-4 py-3">{{ when }}</td>
+                                </tr>
+{%- endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="text-xs text-charcoal-mid max-w-3xl">Ninja's own exit status is reported in the diagnostic, not passed through as Netsuke's. These codes describe v{{ netsuke_version }}; stabilizing them is on the roadmap for the next release, so automation that needs more detail should read the JSON <code>code</code>.</p>
+                </div>
+            </section>
+
+            <section id="deterministic-emission" class="mb-20 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:renew" aria-hidden="true"></span> Deterministic emission
+                </h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    For a fixed rendered graph, environment, platform, recipe-shell selection, and Netsuke version, <code>netsuke generate</code> emits a byte-identical bundle on every run. The bundle is the main build file plus every dyndep sidecar it names, so comparing only <code>build.ninja</code> is not a complete check. The guarantee is deliberately narrow:
+                </p>
+                <ul class="space-y-2 text-sm text-charcoal-mid max-w-3xl mb-6">
+                    <li class="flex items-start"><span class="iconify text-accent mt-1 mr-2 text-xs shrink-0" data-icon="carbon:close" aria-hidden="true"></span><span><strong>Not across versions.</strong> An upgrade may change the bytes for an unchanged manifest.</span></li>
+                    <li class="flex items-start"><span class="iconify text-accent mt-1 mr-2 text-xs shrink-0" data-icon="carbon:close" aria-hidden="true"></span><span><strong>Not across platforms or shells.</strong> PowerShell and POSIX recipes use different renderers, and <code>NETSUKE_WINDOWS_SHELL</code> selects between them.</span></li>
+                    <li class="flex items-start"><span class="iconify text-accent mt-1 mr-2 text-xs shrink-0" data-icon="carbon:close" aria-hidden="true"></span><span><strong>Not across locales.</strong> Progress labels are translated, so <code>NETSUKE_LOCALE</code>, <code>LANG</code>, and <code>LC_ALL</code> change each edge's <code>description</code>. Rule names, paths, commands, and order do not move.</span></li>
+                    <li class="flex items-start"><span class="iconify text-accent mt-1 mr-2 text-xs shrink-0" data-icon="carbon:close" aria-hidden="true"></span><span><strong>Only for a fixed graph.</strong> A manifest that reads host state, or calls <code>now()</code>, can render a different graph on each run. Reordering one target's path list can also change the bytes.</span></li>
+                </ul>
+                <p class="text-xs text-charcoal-mid max-w-3xl">A hand-edited generated file is replaced when it is regenerated; treat <code>build.ninja</code> and its sidecars as build artefacts.</p>
+            </section>
+
+            <section id="completions" class="mb-20 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:document" aria-hidden="true"></span> Completions and help
+                </h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    The v{{ netsuke_version }} installer packages ship shell completions and offline help. The Debian, RPM, and macOS packages install the <code>netsuke.1</code> manual page and Bash, Zsh, and Fish completions; the Windows MSI installs a PowerShell help module and completer. Manual pages and PowerShell help are generated in <code>en-US</code> only; translated text comes from the running binary. <code>cargo binstall</code> and <code>cargo install</code> place only the executable. See <a href="/netsuke/install/" class="hm-link">installation</a> for the packages.
+                </p>
+
+                <div class="bg-white rounded-lg border border-base-300 shadow-xs overflow-x-auto [contain:inline-size] mb-6" tabindex="0">
+                    <table class="min-w-full hm-rows prop-table">
+                        <thead class="bg-base-100">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Shell</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Debian</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">RPM (macOS: under /usr/local/share)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white hm-rows text-xs text-charcoal-mid">
+{%- for shell, deb, rpm in [
+    ('Bash', '/usr/share/bash-completion/completions/netsuke', '/usr/share/bash-completion/completions/netsuke'),
+    ('Zsh', '/usr/share/zsh/vendor-completions/_netsuke', '/usr/share/zsh/site-functions/_netsuke'),
+    ('Fish', '/usr/share/fish/vendor_completions.d/netsuke.fish', '/usr/share/fish/vendor_completions.d/netsuke.fish'),
+] %}
+                            <tr>
+                                <td class="px-4 py-3 font-bold text-base-content">{{ shell }}</td>
+                                <td class="px-4 py-3 font-mono whitespace-nowrap">{{ deb }}</td>
+                                <td class="px-4 py-3 font-mono whitespace-nowrap">{{ rpm }}</td>
+                            </tr>
+{%- endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-sm text-charcoal-mid mb-8 max-w-3xl">
+                    Start a new shell with its completion system enabled. The distribution's own Bash (with <code>bash-completion</code>), Zsh, and Fish search these directories; a shell installed elsewhere, such as a Homebrew shell on macOS, may not, so source the script from its start-up file. For <code>cargo binstall</code>, or for Elvish, which no package covers, download the matching <code>.tar.gz</code> release archive, verify its <code>.sha256</code> sidecar, and load the script from its <code>completions/</code> directory: <code>bash/netsuke</code>, <code>zsh/_netsuke</code> (on <code>fpath</code> before <code>compinit</code>), <code>fish/netsuke.fish</code>, <code>powershell/_netsuke.ps1</code>, or <code>elvish/netsuke.elv</code>.
+                </p>
+
+                <h3 class="font-bold text-base-content mb-4 text-sm uppercase tracking-wide">PowerShell help and completion</h3>
+                <p class="text-sm text-charcoal-mid mb-4 max-w-3xl">
+                    In PowerShell 7, import the module the MSI installs once per session, or add these lines to your profile. <code>ORTHOHELP_BIN_DIR</code> tells the module's <code>netsuke</code> wrapper where the MSI put <code>netsuke.exe</code>. The import registers completion and loads the help; read it with <code>Get-Help Netsuke -Full</code>.
+                </p>
+                {% call chrome.faux_window('PowerShell profile') %}{% filter highlight('powershell') %}
+$programFiles = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+$env:ORTHOHELP_BIN_DIR = Join-Path $programFiles 'netsuke'
+Import-Module (Join-Path $env:ORTHOHELP_BIN_DIR 'Netsuke\Netsuke.psd1') -Force
+{% endfilter %}{% endcall %}
             </section>
 
             <section id="localization" class="mb-20 pt-10 border-t border-stone-light">
@@ -461,7 +847,7 @@ Success: Build complete.
                             </li>
                             <li class="flex items-start">
                                 <span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span>
-                                Template and intermediate representation (IR) validation errors
+                                Template and intermediate representation (IR) validation errors, including recipe interpolation causes
                             </li>
                         </ul>
                     </div>
@@ -507,6 +893,14 @@ error-file-not-found = Error: File "{ $path }" was not found.
                                 <ul class="space-y-3 text-sm text-charcoal-mid">
                                     <li class="flex items-start">
                                         <span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span>
+                                        <span><strong>Unsupported schema version:</strong> v{{ netsuke_version }} admits only <code>netsuke_version: "1.0.0"</code>, and refuses a missing, malformed, or other version before evaluating any template.</span>
+                                    </li>
+                                    <li class="flex items-start">
+                                        <span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span>
+                                        <span><strong>Ninja not found:</strong> <code>netsuke::runner::ninja_spawn_failed</code> names the program Netsuke tried. Install Ninja on <code>PATH</code>, or set <code>NETSUKE_NINJA</code> to its path.</span>
+                                    </li>
+                                    <li class="flex items-start">
+                                        <span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span>
                                         <span><strong>Rule mismatch:</strong> A target defined more than one of <code>rule</code>, <code>command</code>, or <code>script</code>. Keep the recipe singular.</span>
                                     </li>
                                     <li class="flex items-start">
@@ -519,7 +913,15 @@ error-file-not-found = Error: File "{ $path }" was not found.
                                     </li>
                                     <li class="flex items-start">
                                         <span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span>
-                                        <span><strong>Surprising configuration:</strong> Run with <code>--verbose</code> to see whether <code>--config</code>, <code>NETSUKE_CONFIG</code>, or automatic discovery selected the configuration, and a bounded metrics snapshot after the command completes.</span>
+                                        <span><strong>Unknown subcommand <code>check</code>:</strong> The release binaries omit the linter. Build with <code>cargo install netsuke-build --features lint</code>.</span>
+                                    </li>
+                                    <li class="flex items-start">
+                                        <span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span>
+                                        <span><strong><code>--edges</code> rejected:</strong> It needs root-level <code>--json</code>: <code>netsuke --json help targets --edges</code>.</span>
+                                    </li>
+                                    <li class="flex items-start">
+                                        <span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span>
+                                        <span><strong>Surprising configuration:</strong> Run with <code>--verbose</code> to see whether <code>--config</code>, <code>NETSUKE_CONFIG</code>, or automatic discovery selected the configuration, and a bounded metrics snapshot after the command completes. Automatic discovery checks every user location before any system one.</span>
                                     </li>
                                 </ul>
                             </div>

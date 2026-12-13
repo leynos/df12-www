@@ -41,7 +41,7 @@
                     </div>
                     <div class="grid gap-4 mt-6">
                         <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300"><div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">1</div><div class="ml-4"><h4 class="font-bold text-base-content text-sm mb-1">Variables are templated directly</h4><p class="text-sm text-charcoal-mid">The `greeting` variable is expanded inside the command string with standard Jinja syntax.</p></div></div>
-                        <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300"><div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">2</div><div class="ml-4"><h4 class="font-bold text-base-content text-sm mb-1">Targets can be fully inline</h4><p class="text-sm text-charcoal-mid">There is no rule block here because the commands are short and specific enough to sit on each target.</p></div></div>
+                        <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300"><div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">2</div><div class="ml-4"><h4 class="font-bold text-base-content text-sm mb-1">Targets can be fully inline</h4><p class="text-sm text-charcoal-mid">There is no rule block here because the commands are short and specific enough to sit on each target. Ninja's progress line names an inline recipe by its first declared output, so the build reports <code>Building output.txt</code> rather than echoing the shell command.</p></div></div>
                         <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300"><div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">3</div><div class="ml-4"><h4 class="font-bold text-base-content text-sm mb-1">Defaults describe the zero-argument build</h4><p class="text-sm text-charcoal-mid">Running `netsuke` builds both output files without requiring a named target on the command line.</p></div></div>
                     </div>
                 </section>
@@ -50,8 +50,8 @@
                     <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center"><span class="iconify text-accent mr-3 text-lg" data-icon="carbon:terminal" aria-hidden="true"></span> Running the Build</h2>
                     {% call chrome.example_terminal() %}{% filter highlight('netsuke-console') %}
 $ netsuke
-[1/2] cat input.txt | tr 'a-z' 'A-Z' > output.txt
-[2/2] printf '%s\n' 'Hello from Netsuke!' > greeting.txt
+[1/2] Building output.txt
+[2/2] Building greeting.txt
 $ cat greeting.txt
 Hello from Netsuke!
 {% endfilter %}{% endcall %}

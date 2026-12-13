@@ -74,7 +74,8 @@
                 <div class="bg-base-content rounded-xl overflow-hidden mb-8">
                     <div class="bg-charcoal-mid/20 px-4 py-2 border-b border-white/10 text-xs font-mono text-stone-light">examples/visual_design.yml</div>
                     {% filter highlight('netsuke') %}{% raw %}
-# Schema version comes first, always quoted.
+# The manifest schema version comes first, quoted.
+# It names the schema (exactly "1.0.0"), not the Netsuke release.
 netsuke_version: "1.0.0"
 
 # Declare the file set and tool choices once.
@@ -182,12 +183,13 @@ defaults:
 
                 <div class="mt-6 bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:information" aria-hidden="true"></span>
-                    <div>
+                    <div class="min-w-0 wrap-anywhere">
                         <h4 class="font-bold text-primary text-sm mb-1">Small touches that pay off</h4>
                         <p class="text-xs text-charcoal-mid">
-                            Give rules a <code>description</code> — it becomes the progress line during the build.
+                            Give named rules a <code>description</code> — it becomes the progress line during the build; an inline recipe is labelled from its first output instead.
                             Name <code>defaults</code> after concrete deliverables (<code>site/index.html</code>, <code>build/book.pdf</code>) so running bare <code>netsuke</code> produces something a reader can open.
-                            Quote <code>netsuke_version</code> so YAML treats it as a string.
+                            Declare <code>netsuke_version: "1.0.0"</code> as a quoted string: v{{ netsuke_version }} admits exactly that schema release and refuses a missing, unquoted, or different declaration before any template runs.
+                            Pass paths with <code>{% raw %}{{ ins }}{% endraw %}</code> and <code>{% raw %}{{ outs }}{% endraw %}</code>; <code>$in</code> and <code>$out</code> are ordinary shell variables, and a marker directly after an unpaired backslash or inside a Bash <code>$'&hellip;'</code> string is rejected.
                         </p>
                     </div>
                 </div>
@@ -231,6 +233,17 @@ defaults:
                         </ul>
                     </div>
                 </div>
+
+                <div class="mt-6 bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
+                    <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:information" aria-hidden="true"></span>
+                    <div class="min-w-0 wrap-anywhere">
+                        <h4 class="font-bold text-primary text-sm mb-1">Every shipped example is tested</h4>
+                        <p class="text-xs text-charcoal-mid">
+                            <code>tests/documentation_examples_tests.rs</code> generates Ninja from each manifest under <code>examples/</code> with the current binary, and on Unix <code>tests/documentation_examples_e2e_tests.rs</code> runs <code>photo_edit.yml</code> and <code>writing.yml</code> with real Ninja and stub tools and checks their outputs. A new example belongs in that case list.
+                            Fenced examples in the README, the users' guide, the standard-library guide, and the v0.1.0 migration guide follow a stricter convention: each carries a stable <code>&lt;!-- tested-example: id --&gt;</code> marker immediately before its opening fence and an entry in <code>EXPECTED_EXAMPLE_IDS</code>, and the loader rejects an unmarked fence or a duplicate identifier. <code>make test-documentation-contracts</code> runs those checks.
+                        </p>
+                    </div>
+                </div>
             </section>
 
             <!-- Showcase pages -->
@@ -254,7 +267,7 @@ defaults:
                     </div>
                     <div class="rounded-lg border border-base-300 bg-white p-4">
                         <p class="font-bold text-base-content mb-1">3. Terminal preview</p>
-                        <p class="text-charcoal-mid text-xs">A realistic <code>netsuke build</code> transcript — Ninja-style <code>[1/4]</code> progress lines showing the actual commands.</p>
+                        <p class="text-charcoal-mid text-xs">A realistic <code>netsuke build</code> transcript — Ninja-style <code>[1/4]</code> progress lines, which show a named rule's <code>description</code>, the command of a rule without one, or <code>Building &lt;output&gt;</code> for an inline recipe.</p>
                     </div>
                     <div class="rounded-lg border border-base-300 bg-base-100 p-4">
                         <p class="font-bold text-base-content mb-1">4. Build flow</p>
@@ -277,7 +290,7 @@ defaults:
             <!-- Submitting -->
             <section id="submitting" class="mb-20 pt-10 border-t border-stone-light">
                 <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
-                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:git-pull-request" aria-hidden="true"></span> Submitting
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:pull-request" aria-hidden="true"></span> Submitting
                 </h2>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
                     Examples land through the normal <a href="/netsuke/guides/contributing/" class="hm-link">contribution workflow</a>: open an issue to pitch the idea, then a pull request against the repository.
@@ -292,7 +305,7 @@ defaults:
                         <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> External tools are named in a comment or the pull request</li>
                         <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> The manifest demonstrates one concept, stated in one sentence</li>
                         <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><code>defaults</code> name concrete deliverables</span></li>
-                        <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Repository quality gates pass (<code>make check-fmt lint test</code>)</span></li>
+                        <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Repository quality gates pass (<code>make check-fmt lint typecheck doc-coverage test</code>)</span></li>
                     </ul>
                 </div>
             </section>

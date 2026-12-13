@@ -50,7 +50,7 @@
                             <span class="iconify" data-icon="carbon:translate" aria-hidden="true"></span>
                         </div>
                         <h3 class="font-bold text-base-content mb-2">Translations</h3>
-                        <p class="text-sm text-charcoal-mid">Netsuke's CLI messages and error text are fully localisable. Help make Netsuke accessible to users in your language.</p>
+                        <p class="text-sm text-charcoal-mid">Netsuke's CLI messages and error text are fully localizable. Help make Netsuke accessible to users in your language.</p>
                     </div>
                 </div>
 
@@ -72,7 +72,7 @@
                     <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:development" aria-hidden="true"></span> Development Workflow
                 </h2>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
-                    Netsuke is written in Rust and builds on a pinned nightly (<code>{{ netsuke_rust_nightly }}</code>, for the Polonius borrow checker), which <code>rustup</code> installs from the checkout's <code>rust-toolchain.toml</code>. <code>ninja</code> must be on <code>PATH</code>. On Linux the checkout also links with the pinned <code>mold</code>: <code>make install-build-tools</code> installs it into <code>~/.local/bin</code>, and <code>make check-build-tools</code> confirms it is present and at the pinned version. Every gate target runs that check first, so a missing linker is reported as such rather than as a link error. The make targets add <code>~/.local/bin</code> to <code>PATH</code> for themselves; a bare <code>cargo</code> command needs it added by hand.
+                    Netsuke is written in Rust and builds on a pinned nightly (<code>{{ netsuke_rust_nightly }}</code>, for the Polonius borrow checker), which <code>rustup</code> installs from the checkout's <code>rust-toolchain.toml</code>. <code>ninja</code> must be on <code>PATH</code>. On Linux the checkout also links with the pinned <code>mold</code>: <code>make install-build-tools</code> installs it into <code>~/.local/bin</code> along with the pinned toolchain, and <code>make check-build-tools</code> confirms both are present and at the pinned versions. <code>make build</code> and the Rust test, lint, and typecheck gates run that check first, so a missing linker is reported as such rather than as a link error. The make targets add <code>~/.local/bin</code> to <code>PATH</code> for themselves; a bare <code>cargo</code> command needs it added by hand.
                 </p>
 
                 <div class="bg-base-content rounded-xl overflow-hidden mb-8">
@@ -89,11 +89,11 @@ $ export PATH="$HOME/.local/bin:$PATH"
 # Build in release mode
 $ cargo build --release
 
-# Run the test suite
-$ cargo test
+# Include the netsuke check linter (off by default in v{{ netsuke_version }})
+$ cargo build --features lint
 
-# Run all quality gates (preferred)
-$ make check-fmt lint test
+# Run the quality gates (preferred)
+$ make check-fmt lint typecheck doc-coverage test
 {% endfilter %}
                 </div>
 
@@ -129,7 +129,7 @@ $ make check-fmt lint test
                             </li>
                             <li class="flex items-start">
                                 <span class="iconify text-primary mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark-outline" aria-hidden="true"></span>
-                                Fluent message keys are verified at startup — missing keys cause a panic in development builds.
+                                Fluent catalogues are audited at build time — a key missing from any of the shipped catalogues, an orphaned key, or a message whose variables differ from the English source fails the build.
                             </li>
                         </ul>
                     </div>
@@ -142,7 +142,7 @@ $ make check-fmt lint test
                     <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:certificate-check" aria-hidden="true"></span> Quality Gates
                 </h2>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
-                    Every commit must pass all quality gates before being merged. Run <code>make check-fmt lint test</code> locally before opening a pull request.
+                    Every commit must pass all quality gates before being merged. Run <code>make check-fmt</code>, <code>make lint</code>, <code>make typecheck</code>, <code>make doc-coverage</code>, and <code>make test</code> locally before opening a pull request. The gates build with <code>--all-features</code>, so they cover the <code>lint</code> feature; when a change touches feature-gated code, also run <code>make lint-default-features</code> and <code>make test-default-features</code>, which build the default feature set that release binaries ship. A change to Markdown also runs <code>make fmt</code>, <code>make markdownlint</code>, and <code>make nixie</code>.
                 </p>
 
                 <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -152,7 +152,7 @@ $ make check-fmt lint test
                         </div>
                         <h3 class="font-bold text-base-content text-sm mb-1">Format</h3>
                         <code class="text-xs text-charcoal-mid font-mono">make check-fmt</code>
-                        <p class="text-xs text-charcoal-light mt-2">Enforces <code>rustfmt</code> style. Run <code>cargo fmt</code> to fix.</p>
+                        <p class="text-xs text-charcoal-light mt-2">Checks <code>rustfmt</code>, Ruff formatting, and Markdown tables. Run <code>make fmt</code> to fix.</p>
                     </div>
                     <div class="bg-white p-5 rounded-xl border border-base-300 text-center">
                         <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary mx-auto mb-3">
@@ -160,7 +160,7 @@ $ make check-fmt lint test
                         </div>
                         <h3 class="font-bold text-base-content text-sm mb-1">Lint</h3>
                         <code class="text-xs text-charcoal-mid font-mono">make lint</code>
-                        <p class="text-xs text-charcoal-light mt-2">Runs <code>clippy</code> with project-level lints. Zero warnings allowed.</p>
+                        <p class="text-xs text-charcoal-light mt-2">Runs rustdoc, Clippy, Whitaker, the Python linters, and the GitHub Actions lint with warnings denied.</p>
                     </div>
                     <div class="bg-white p-5 rounded-xl border border-base-300 text-center">
                         <div class="w-10 h-10 rounded-full bg-warning/10 flex items-center justify-center text-warning mx-auto mb-3">
@@ -168,15 +168,15 @@ $ make check-fmt lint test
                         </div>
                         <h3 class="font-bold text-base-content text-sm mb-1">Tests</h3>
                         <code class="text-xs text-charcoal-mid font-mono">make test</code>
-                        <p class="text-xs text-charcoal-light mt-2">Runs all unit and integration tests. All must pass.</p>
+                        <p class="text-xs text-charcoal-light mt-2">Runs every Rust test through <code>cargo-nextest</code>, then the doctests, with warnings treated as errors.</p>
                     </div>
                     <div class="bg-white p-5 rounded-xl border border-base-300 text-center">
                         <div class="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center text-accent mx-auto mb-3">
-                            <span class="iconify" data-icon="carbon:git-pull-request" aria-hidden="true"></span>
+                            <span class="iconify" data-icon="carbon:pull-request" aria-hidden="true"></span>
                         </div>
-                        <h3 class="font-bold text-base-content text-sm mb-1">Whitespace</h3>
-                        <code class="text-xs text-charcoal-mid font-mono">git diff --check</code>
-                        <p class="text-xs text-charcoal-light mt-2">No trailing whitespace or stray blank lines at end of file.</p>
+                        <h3 class="font-bold text-base-content text-sm mb-1">Typecheck</h3>
+                        <code class="text-xs text-charcoal-mid font-mono">make typecheck</code>
+                        <p class="text-xs text-charcoal-light mt-2">Checks every target with all features, and the Python sources with <code>ty</code>.</p>
                     </div>
                 </div>
 
@@ -221,7 +221,7 @@ $ make check-fmt lint test
                         <ol class="space-y-3">
                             <li class="flex items-start text-sm">
                                 <span class="w-6 h-6 rounded-full bg-primary text-white text-xs flex items-center justify-center mr-3 mt-0.5 shrink-0 font-bold">1</span>
-                                <span class="text-charcoal-mid">Copy <code class="font-mono">locales/en-US/messages.ftl</code> to a new directory named after your locale tag (e.g. <code class="font-mono">locales/is/messages.ftl</code>), then register the tag in <code class="font-mono">src/locale_catalogues.rs</code>, <code class="font-mono">Cargo.toml</code>, and the registry test.</span>
+                                <span class="text-charcoal-mid">Copy <code class="font-mono">locales/en-US/messages.ftl</code> to a new directory named after your locale tag (e.g. <code class="font-mono">locales/is/messages.ftl</code>), then register the tag in <code class="font-mono">define_locales!</code> in <code class="font-mono">src/locale/catalogues.rs</code>, the <code class="font-mono">Cargo.toml</code> locale metadata, and <code class="font-mono">EXPECTED_SHIPPED_TAGS</code> in <code class="font-mono">tests/locale_registry_tests.rs</code>.</span>
                             </li>
                             <li class="flex items-start text-sm">
                                 <span class="w-6 h-6 rounded-full bg-primary text-white text-xs flex items-center justify-center mr-3 mt-0.5 shrink-0 font-bold">2</span>
@@ -229,7 +229,7 @@ $ make check-fmt lint test
                             </li>
                             <li class="flex items-start text-sm">
                                 <span class="w-6 h-6 rounded-full bg-primary text-white text-xs flex items-center justify-center mr-3 mt-0.5 shrink-0 font-bold">3</span>
-                                <span class="text-charcoal-mid">Test with <code class="font-mono">NETSUKE_LOCALE=is netsuke --help</code> to verify your strings appear correctly, and run <code class="font-mono">make test</code>.</span>
+                                <span class="text-charcoal-mid">Build with <code class="font-mono">cargo build</code>, which runs the localization audit, then check the strings with <code class="font-mono">cargo run -- --locale is --help</code> and run <code class="font-mono">make test</code>.</span>
                             </li>
                             <li class="flex items-start text-sm">
                                 <span class="w-6 h-6 rounded-full bg-primary text-white text-xs flex items-center justify-center mr-3 mt-0.5 shrink-0 font-bold">4</span>
@@ -241,21 +241,21 @@ $ make check-fmt lint test
 
                 <h3 class="font-bold text-base-content mb-4 text-sm uppercase tracking-wide">Fluent format essentials</h3>
                 <p class="text-sm text-charcoal-mid mb-4 max-w-2xl">
-                    Fluent handles pluralisation and variable substitution natively. Here is an extract from <code>en-US/messages.ftl</code> to orient you:
+                    Fluent handles pluralization and variable substitution natively. Here is an extract from <code>en-US/messages.ftl</code> to orient you:
                 </p>
                 <div class="bg-base-content rounded-xl overflow-hidden mb-6">
                     <div class="bg-charcoal-mid/20 px-4 py-2 border-b border-white/10 text-xs font-mono text-stone-light">en-US/messages.ftl (excerpt)</div>
                     <pre tabindex="0" class="p-5 font-mono text-sm text-stone-light overflow-x-auto"><code><span class="text-charcoal-light"># Simple message</span>
-cli-help-description = A modern build system for intuitive, fast builds.
+cli.about = Netsuke compiles YAML + Jinja manifests into Ninja build plans.
 
-<span class="text-charcoal-light"># Message with a variable</span>
-error-file-not-found = Error: File "{ $path }" was not found.
-    .hint = Check that the path exists and is readable.
+<span class="text-charcoal-light"># Messages with variables, and the matching help text</span>
+runner.manifest.not_found = Manifest '{ $manifest_name }' not found in { $directory }.
+runner.manifest.not_found.help = Ensure the manifest exists or pass `--file` with the correct path.
 
-<span class="text-charcoal-light"># Message with pluralisation</span>
-progress-target-count = Building { $count -&gt;
-    [one] { $count } target...
-   *[other] { $count } targets...
+<span class="text-charcoal-light"># Message with pluralization</span>
+example.files_processed = { $count -&gt;
+    [one] Processed { $count } file.
+   *[other] Processed { $count } files.
 }</code></pre>
                 </div>
 
@@ -267,7 +267,7 @@ progress-target-count = Building { $count -&gt;
                             <li>Translate the <em>values</em> on the right of <code>=</code></li>
                             <li>Keep all <code>{ $variable }</code> placeholders</li>
                             <li>Adapt plural forms to your language's rules</li>
-                            <li>Translate <code>.hint</code> and <code>.label</code> attributes</li>
+                            <li>Translate the section comments so the next translator has the same context</li>
                             <li>Use one address form consistently, per the style guide</li>
                             <li>Follow the glossary's per-locale terminology table</li>
                         </ul>
@@ -280,7 +280,7 @@ progress-target-count = Building { $count -&gt;
                             <li>Remove or rename <code>{ $variable }</code> placeholders</li>
                             <li>Translate product names, identifiers, or literal values such as <code>auto</code> and <code>never</code></li>
                             <li>Add humour, idiom, or remediation absent from the source</li>
-                            <li>Use machine translation without human review</li>
+                            <li>Leave values in English — a test rejects a catalogue that copies the source</li>
                         </ul>
                     </div>
                 </div>
@@ -306,20 +306,20 @@ progress-target-count = Building { $count -&gt;
                     <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:commit" aria-hidden="true"></span> Commit Style
                 </h2>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
-                    Netsuke follows conventional commit style. Commit messages should be concise, use the imperative mood in the subject line, and reference the relevant issue where applicable.
+                    Netsuke's commit messages say what changed and why. The subject line is a concise summary in the imperative mood, with no type prefix; the body explains the change in more detail.
                 </p>
 
                 <div class="bg-base-content rounded-xl overflow-hidden mb-8">
                     <div class="bg-charcoal-mid/20 px-4 py-2 border-b border-white/10 text-xs font-mono text-stone-light">Good commit message examples</div>
-                    <pre tabindex="0" class="p-5 font-mono text-sm text-stone-light overflow-x-auto"><code><span class="text-success-text">fix</span>: handle empty PATH in which() resolver
+                    <pre tabindex="0" class="p-5 font-mono text-sm text-stone-light overflow-x-auto"><code>Bound structural hashing in uniq and group_by
 
-<span class="text-success-text">feat</span>: add --fetch-default-deny network policy flag
+Test every example in the v0.1.0 migration guide
 
-<span class="text-success-text">docs</span>: document accessible output mode on CLI page
+Move the backslash-marker change to the v0.1.0 guide
 
-<span class="text-success-text">test</span>: add integration test for locale fallback to en-US
+Ship completions and PowerShell help
 
-<span class="text-success-text">chore</span>: update es-ES translation for progress messages</code></pre>
+Regenerate the typos dictionary</code></pre>
                 </div>
 
                 <div class="grid md:grid-cols-3 gap-4">
@@ -328,22 +328,22 @@ progress-target-count = Building { $count -&gt;
                         <ul class="space-y-1 text-charcoal-mid">
                             <li>Imperative mood (<em>add</em>, <em>fix</em>, not <em>added</em>)</li>
                             <li>No trailing period</li>
-                            <li>50 characters or fewer</li>
+                            <li>Ideally 50 characters or fewer</li>
                         </ul>
                     </div>
                     <div class="bg-white p-4 rounded-lg border border-base-300 text-xs">
-                        <div class="font-bold text-base-content mb-2">Body (optional)</div>
+                        <div class="font-bold text-base-content mb-2">Body</div>
                         <ul class="space-y-1 text-charcoal-mid">
                             <li>Blank line between subject and body</li>
                             <li>Wrap at 72 characters</li>
-                            <li>Explain <em>why</em>, not just <em>what</em></li>
+                            <li>Explain <em>what</em> changed and <em>why</em>: rationale, goals, and scope</li>
                         </ul>
                     </div>
                     <div class="bg-white p-4 rounded-lg border border-base-300 text-xs">
-                        <div class="font-bold text-base-content mb-2">Trailers</div>
+                        <div class="font-bold text-base-content mb-2">Formatting</div>
                         <ul class="space-y-1 text-charcoal-mid">
-                            <li><code>Fixes #123</code> closes the issue</li>
-                            <li><code>Co-authored-by:</code> for paired work</li>
+                            <li>Markdown for bullet points or code in the body</li>
+                            <li>Only changes that pass every gate are committed</li>
                         </ul>
                     </div>
                 </div>

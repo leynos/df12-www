@@ -41,15 +41,15 @@
                             </div>
                             <div class="hm-file-tree-item">
                                 <span  class="iconify text-base-300" data-icon="carbon:code-reference" aria-hidden="true"></span>
-                                <span>main.c</span>
+                                <span>src/main.c</span>
                             </div>
                             <div class="hm-file-tree-item">
                                 <span  class="iconify text-base-300" data-icon="carbon:code-reference" aria-hidden="true"></span>
-                                <span>utils.c</span>
+                                <span>src/utils.c</span>
                             </div>
                             <div class="hm-file-tree-item">
                                 <span  class="iconify text-base-300" data-icon="carbon:code-reference" aria-hidden="true"></span>
-                                <span>utils.h</span>
+                                <span>src/utils.h</span>
                             </div>
                             <div class="hm-file-tree-item">
                                 <span  class="iconify text-accent" data-icon="carbon:cube" aria-hidden="true"></span>
@@ -94,7 +94,7 @@
                             <div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">1</div>
                             <div class="ml-4">
                                 <h4 class="font-bold text-base-content text-sm mb-1">Schema version</h4>
-                                <p class="text-sm text-charcoal-mid">Every manifest starts with <code class="font-mono text-xs">netsuke_version</code>. The reviewed docs treat it as the contract for the file format.</p>
+                                <p class="text-sm text-charcoal-mid">Every manifest starts with <code class="font-mono text-xs">netsuke_version</code>. It names the manifest schema, not the Netsuke release: v{{ netsuke_version }} admits exactly <code class="font-mono text-xs">"1.0.0"</code> and refuses any other declaration before templating runs.</p>
                             </div>
                         </div>
                         <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300">

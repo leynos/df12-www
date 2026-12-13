@@ -7,11 +7,22 @@
     <script defer src="https://cdn.plot.ly/plotly-3.1.1.min.js" integrity="sha384-eyWfwv4NWkH7sLjk6s+Al2SBmZhX8gcLellpr+PLrfiNaHoTlAQTG9zDi4Z0liz8" crossorigin="anonymous"></script>
 {% endblock %}
 {% block content %}
+{#
+  A labelled, keyboard-reachable sample in the recipe-scanning cards. `tone`
+  is `rejected` or `accepted`; the label says which in words, so the hue is
+  never the only signal.
+#}
+{% macro scan_sample(label, tone) -%}
+<div class="min-w-0">
+    <p class="text-xs font-bold mb-1 flex items-center {{ 'text-warning-text' if tone == 'rejected' else 'text-success-text' }}"><span class="iconify mr-1 {{ 'text-warning' if tone == 'rejected' else 'text-success' }}" data-icon="{{ 'carbon:close-outline' if tone == 'rejected' else 'carbon:checkmark-outline' }}" aria-hidden="true"></span>{{ label }}</p>
+    <div class="bg-base-content rounded-lg p-3 overflow-x-auto [contain:inline-size]" tabindex="0">{{ caller() }}</div>
+</div>
+{%- endmacro %}
 
     <!-- Main Content Area with Sidebar -->
     <div class="site-container pt-16 grow flex">
 
-        {{ docsnav.sidebar('security', sub_links=[{'href': '#network-policy', 'label': 'Network policy'}, {'href': '#env-access', 'label': 'Environment access'}, {'href': '#resource-budgets', 'label': 'Resource budgets'}, {'href': '#file-reads', 'label': 'File reads'}, {'href': '#recipe-shells', 'label': 'Recipe shells'}, {'href': '#shell-dollars', 'label': 'Markers and shell dollars'}, {'href': '#security', 'label': 'Security model'}]) }}
+        {{ docsnav.sidebar('security', sub_links=[{'href': '#network-policy', 'label': 'Network policy'}, {'href': '#env-access', 'label': 'Environment access'}, {'href': '#resource-budgets', 'label': 'Resource budgets'}, {'href': '#file-reads', 'label': 'File reads'}, {'href': '#recipe-shells', 'label': 'Recipe shells'}, {'href': '#shell-dollars', 'label': 'Markers and shell dollars'}, {'href': '#recipe-scanning', 'label': 'Recipe scanning'}, {'href': '#security', 'label': 'Security model'}, {'href': '#moving-from-a-beta', 'label': 'Moving from a beta'}]) }}
 
         <!-- Main Content -->
         <main id="main-content" class="hm-docs-content flex-1 min-w-0 py-12 px-4 sm:px-6 lg:px-12">
@@ -20,7 +31,7 @@
             {{ chrome.breadcrumb([{'href': '/netsuke/docs/', 'label': 'Docs'}, {'label': 'Security Model'}]) }}
 
             {% call chrome.page_header('Reference', 'Security Model') %}
-                Validated structure, quoted path substitutions, a documented recipe-shell contract, an auditable network policy for <code>fetch()</code>, an access policy for <code>env()</code>, and hard budgets on manifest evaluation and file reads. A <code>Netsukefile</code> deserves the same care as a <code>Makefile</code>: Netsuke reduces common quoting and exhaustion mistakes, but it is not a sandbox.
+                Validated structure, quoted path substitutions, a recipe scanner that refuses any marker site it cannot prove safe, interpreters bound by absolute path on Windows, an auditable network policy for <code>fetch()</code>, an access policy for <code>env()</code>, and hard budgets on manifest evaluation and file reads. A <code>Netsukefile</code> deserves the same care as a <code>Makefile</code>: Netsuke reduces common quoting and exhaustion mistakes, but it is not a sandbox.
             {% endcall %}
 
             <section id="network-policy" class="mb-20">
@@ -30,7 +41,7 @@
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
                     The <code>fetch()</code> standard-library function downloads content from URLs at template evaluation time.
                     Because this happens before a build runs, Netsuke provides configurable network-policy controls
-                    so that teams can audit and restrict what remote resources a manifest is allowed to contact.
+                    so that teams can audit and restrict what remote resources a manifest is allowed to contact. HTTPS is allowed by default.
                 </p>
 
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
@@ -57,32 +68,24 @@
                 </div>
 
                 <div class="bg-white p-5 rounded-xl border border-base-300 shadow-xs mb-8">
-                    <div class="flex flex-wrap items-center gap-3 mb-2">
-                        <code class="text-accent-text font-bold font-mono text-sm">--trust-project-fetch-policy</code>
-                        <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0-beta4</span>
-                    </div>
-                    <p class="text-xs text-charcoal-mid">Allow project configuration to widen fetch-policy grants. The same opt-in is <code>trust_project_fetch_policy = true</code> in system or user configuration, or <code>NETSUKE_TRUST_PROJECT_FETCH_POLICY=true</code>. It is read only from operator-controlled layers, so no project file can authorize itself.</p>
+                    <code class="text-accent-text font-bold font-mono text-sm">--trust-project-fetch-policy</code>
+                    <p class="text-xs text-charcoal-mid mt-2">Allow project configuration to widen fetch-policy grants. The same opt-in is <code>trust_project_fetch_policy = true</code> in system or user configuration, or <code>NETSUKE_TRUST_PROJECT_FETCH_POLICY=true</code> (<code>1</code> is accepted too). It is read only from operator-controlled layers, so no project file can authorize itself.</p>
                 </div>
 
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <div class="flex flex-wrap items-center gap-3 mb-3">
-                            <h3 class="font-bold text-base-content text-sm">Project configuration only narrows</h3>
-                            <span class="text-xs font-mono text-warning-text bg-warning/10 px-2 py-1 rounded">Breaking in v0.1.0-beta4</span>
-                        </div>
-                        <p class="text-xs text-charcoal-mid mb-2">Fetch policy does not follow ordinary configuration precedence. System and user configuration, <code>NETSUKE_</code> variables, and CLI flags are <em>operator</em> policy; the primary project <code>.netsuke.toml</code> is an untrusted project request.</p>
+                        <h3 class="font-bold text-base-content text-sm mb-3">Project configuration only narrows</h3>
+                        <p class="text-xs text-charcoal-mid mb-2">Fetch policy does not follow ordinary configuration precedence. System and user configuration, <code>NETSUKE_</code> variables, and CLI flags are <em>operator</em> policy; every file in the project chain &mdash; <code>.netsuke.toml</code> and each file it reaches through <code>extends</code> &mdash; is an untrusted project request.</p>
                         <ul class="space-y-1.5 text-xs text-charcoal-mid list-disc pl-4">
                             <li>A project <code>fetch_default_deny = true</code> turns default-deny on; <code>false</code> cannot turn an operator's default-deny off.</li>
                             <li>Project <code>fetch_block_host</code> entries accumulate with every other layer, and a block always beats an allow.</li>
-                            <li>Project <code>fetch_allow_scheme</code> and <code>fetch_allow_host</code> entries are ignored unless the operator has opted in. With the opt-in they are appended to the operator's own.</li>
-                            <li>Files loaded through <code>extends</code> are not quarantined and keep ordinary file-layer precedence.</li>
+                            <li>Project <code>fetch_allow_scheme</code> and <code>fetch_allow_host</code> entries are ignored unless the operator has opted in. With the opt-in they are appended to the operator's own, in dependency-first order.</li>
+                            <li>A <code>trust_project_fetch_policy</code> setting anywhere in the project chain is ignored.</li>
+                            <li>A project <code>fetch_block_host</code> must be an array of valid host patterns. A <code>null</code>, a scalar, an object, <code>nan</code> or <code>inf</code>, or an invalid entry stops loading, so a project file can no longer clear the operator's blocks. An empty array adds nothing and removes nothing.</li>
                         </ul>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <div class="flex flex-wrap items-center gap-3 mb-3">
-                            <h3 class="font-bold text-base-content text-sm">Every redirect is rechecked</h3>
-                            <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0-beta4</span>
-                        </div>
+                        <h3 class="font-bold text-base-content text-sm mb-3">Every redirect is rechecked</h3>
                         <p class="text-xs text-charcoal-mid mb-2"><code>fetch()</code> applies the policy to the URL it was given and to every redirect destination before opening a connection. An HTTPS-to-HTTP redirect succeeds only when <code>http</code> is explicitly allowed and the destination host passes too.</p>
                         <ul class="space-y-1.5 text-xs text-charcoal-mid list-disc pl-4">
                             <li><code>301</code>, <code>302</code>, <code>303</code>, <code>307</code>, and <code>308</code> are followed with GET semantics; relative <code>Location</code> values resolve against the current URL.</li>
@@ -91,6 +94,15 @@
                             <li>With <code>cache=true</code> the entry is keyed on the original URL; a miss rechecks every hop before storing the body, and a hit makes no request.</li>
                         </ul>
                     </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs mb-8 min-w-0">
+                    <div class="flex flex-wrap items-center gap-3 mb-3">
+                        <h3 class="font-bold text-base-content text-sm">User configuration now replaces system configuration</h3>
+                        <span class="text-xs font-mono text-warning-text bg-warning/10 px-2 py-1 rounded">Breaking in v0.1.0</span>
+                    </div>
+                    <p class="text-xs text-charcoal-mid mb-2">Automatic discovery checks every user location before any system location, and the two are not merged: the winning user file and its <code>extends</code> parents replace the system file. On Unix, <code>$HOME/.netsuke.toml</code> or <code>$HOME/.config/netsuke/config.toml</code> now outranks <code>/etc/xdg</code>, so a <code>fetch_default_deny</code>, <code>env_block_var</code>, or <code>env_allow_var</code> restriction kept only in a system file stops applying as soon as a user file exists. Copy it into the user file, or into another operator layer such as a <code>NETSUKE_</code> variable or a CLI flag.</p>
+                    <p class="text-xs text-charcoal-mid">When the user candidate is the project file itself &mdash; <code>netsuke</code> run from <code>$HOME</code> &mdash; it is not adopted as user configuration, so the system file's restrictions keep applying and the file stays quarantined as project policy. A user file that exists but cannot be loaded stops discovery rather than falling back to the system file. The full order is on the <a href="/netsuke/docs/configuration/" class="hm-link">Configuration</a> page.</p>
                 </div>
 
                 <div class="bg-base-content rounded-xl overflow-hidden">
@@ -106,14 +118,11 @@ $ netsuke \
             </section>
 
             <section id="env-access" class="mb-20 pt-10 border-t border-stone-light">
-                <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-                    <h2 class="font-serif text-2xl font-bold text-base-content flex items-center">
-                        <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:locked" aria-hidden="true"></span> Manifest environment access
-                    </h2>
-                    <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0-beta4</span>
-                </div>
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:locked" aria-hidden="true"></span> Manifest environment access
+                </h2>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
-                    <code>env()</code> reads process environment variables while a manifest renders. Two lists of exact variable names decide which it may read. With neither list configured, <code>env()</code> stays default-allow, so existing manifests behave as before.
+                    <code>env()</code> reads process environment variables while a manifest renders. Two lists of exact variable names decide which it may read. With neither list configured, <code>env()</code> stays default-allow.
                 </p>
 
                 <div class="grid md:grid-cols-3 gap-6 mb-8">
@@ -152,7 +161,9 @@ $ netsuke --env-allow-var CI \
                         <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>One effective <code>env_allow_var</code> entry makes the allowlist restrictive: only listed names resolve.</span></li>
                         <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>An <code>env_block_var</code> list on its own blocks only its listed names. A block always overrides an allow.</span></li>
                         <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Every entry is one exact name. There are no globs or patterns.</span></li>
-                        <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span><code>env_allow_var</code> entries in the primary project <code>.netsuke.toml</code> are removed before the policy is composed, so a checkout cannot grant itself access or switch on default-deny. Project <code>env_block_var</code> entries still count, because they can only restrict. Files loaded through <code>extends</code> keep ordinary precedence.</span></li>
+                        <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span><code>env_allow_var</code> entries from the project <code>.netsuke.toml</code> and every file it reaches through <code>extends</code> are removed before the policy is composed, so a checkout cannot grant itself access or switch on default-deny. Project <code>env_block_var</code> entries still count, because they can only restrict. An explicit <code>--config</code> chain that does not contain the project file keeps operator authority.</span></li>
+                        <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>A project <code>env_block_var</code> must be an array of strings. A <code>null</code>, a scalar, an object, <code>nan</code> or <code>inf</code>, or a non-string entry stops loading with an error naming the field.</span></li>
+                        <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Which operator file supplies the lists follows the discovery order <a href="#network-policy" class="hm-link">described above</a>: a list kept only in a system file is lost once a user file exists.</span></li>
                         <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>A refused lookup fails with &ldquo;Access to an environment variable is blocked.&rdquo; The <code>netsuke_manifest_env_lookups_total</code> counter records each lookup by <code>outcome</code> (<code>success</code>, <code>blocked</code>, <code>not_present</code>, <code>not_unicode</code>) and never the name.</span></li>
                     </ul>
                 </div>
@@ -162,12 +173,9 @@ $ netsuke --env-allow-var CI \
             </section>
 
             <section id="resource-budgets" class="mb-20 pt-10 border-t border-stone-light">
-                <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-                    <h2 class="font-serif text-2xl font-bold text-base-content flex items-center">
-                        <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:meter" aria-hidden="true"></span> Resource budgets
-                    </h2>
-                    <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0-beta4</span>
-                </div>
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:meter" aria-hidden="true"></span> Resource budgets
+                </h2>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
                     Netsuke bounds every manifest evaluation before it runs a build command or answers <code>help targets</code>. Each limit is a configuration key with a matching <code>NETSUKE_</code> variable (the key in upper case) and a <code>--manifest-*</code> flag.
                 </p>
@@ -186,10 +194,11 @@ $ netsuke --env-allow-var CI \
     ('manifest_evaluation_fuel', '1,000,000', 'MiniJinja instructions for one evaluation'),
     ('manifest_fuel', '100,000,000', 'MiniJinja instructions for the whole manifest'),
     ('manifest_rendered_value_bytes', '1 MiB', 'Bytes emitted by one rendered value'),
-    ('manifest_rendered_manifest_bytes', '16 MiB', 'Bytes emitted across all rendered values'),
+    ('manifest_rendered_manifest_bytes', '16 MiB', 'Bytes emitted across all rendered values, plus the path lists that path markers expand to during graph construction'),
     ('manifest_source_bytes', '4 MiB', 'Template and macro-import source consumed'),
     ('manifest_foreach_cardinality', '10,000', 'Values consumed from one foreach iterator'),
     ('manifest_expanded_entries', '50,000', 'Targets and actions emitted by expansion'),
+    ('manifest_expanded_bytes', '256 MiB', 'Modelled bytes of the entries foreach retains, shared by every foreach in the manifest'),
 ] %}
                             <tr>
                                 <td class="px-4 py-3 font-mono"><code class="text-primary">{{ key }}</code><br><code>--{{ key | replace('_', '-') }}</code><br><code>NETSUKE_{{ key | upper }}</code></td>
@@ -208,12 +217,25 @@ $ netsuke --env-allow-var CI \
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
                         <h3 class="font-bold text-base-content mb-3 text-sm">What a breach looks like</h3>
-                        <p class="text-xs text-charcoal-mid">The failure reads <code>Manifest resource budget exhausted</code> with the stage and the numeric limit &mdash; never template text, context values, or rendered secrets. In JSON output its code is <code>netsuke::runner::manifest_budget_exceeded</code>.</p>
+                        <p class="text-xs text-charcoal-mid">The failure reads <code>Manifest resource budget exhausted</code> with the stage and the numeric limit &mdash; never template text, context values, or rendered secrets. In JSON output its code is <code>netsuke::runner::manifest_budget_exceeded</code>. <code>help targets</code> enforces the same ceilings as a build.</p>
                     </div>
                 </div>
+
+                <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs mb-6 min-w-0">
+                    <h3 class="font-bold text-base-content mb-2 text-sm">Fixed ceilings on collection filters</h3>
+                    <p class="text-xs text-charcoal-mid mb-3">A compact value whose descendants are shared can describe an exponential amount of work, so the filters that walk a whole structure carry fixed ceilings that no configuration changes. Each breach fails with a localized error naming the filter.</p>
+                    <ul class="space-y-1.5 text-xs text-charcoal-mid list-disc pl-4">
+                        <li><code>flatten</code>: 1,000,000 item visits and 100,000 retained leaves shared across one manifest load, and nesting no deeper than 128 levels.</li>
+                        <li><code>uniq</code> and <code>group_by</code>: per call, 100,000 value occurrences, depth 128, and 8 MiB of string and byte payload across the candidate keys. A refused <code>group_by</code> lookup returns no match.</li>
+                        <li><code>compact</code>: 100,000 members examined per call and 1,000,000 per manifest load.</li>
+                        <li><code>shell_join</code>: 1 MiB of encoded command line per join, failing with <code>netsuke::jinja::shell::join_limit</code>.</li>
+                    </ul>
+                    <p class="text-xs text-charcoal-mid mt-3">The <a href="/netsuke/docs/standard-library/" class="hm-link">Standard Library</a> page gives the full limits and what each one counts.</p>
+                </div>
+
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3 shrink-0" data-icon="carbon:information" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">Budgets reduce exhaustion exposure; they do not remove it. MiniJinja materializes a macro result before its size can be checked, so a macro can allocate past the per-value ceiling before the limit is reported. <a href="https://github.com/leynos/netsuke/blob/main/docs/adr-018-bound-manifest-template-evaluation.md" class="hm-link">ADR-018</a> records the gap. Separately, MiniJinja 2.24.0 refuses a single repeated string above 100 MB with <code>repeated string is too large</code>.</p>
+                    <p class="text-xs text-charcoal-mid">Budgets reduce exhaustion exposure; they do not remove it. MiniJinja materializes a macro result before its size can be checked, so a macro can allocate past the per-value ceiling before the limit is reported, and the filter ceilings do not bound an eager upstream operation that built a sequence before the filter was reached. <a href="https://github.com/leynos/netsuke/blob/main/docs/adrs/adr-0050-bound-manifest-template-evaluation.md" class="hm-link">ADR-0050</a> records those gaps. Separately, MiniJinja 2.24.0 refuses a single repeated string above 100 MB with <code>repeated string is too large</code>.</p>
                 </div>
             </section>
 
@@ -222,19 +244,23 @@ $ netsuke --env-allow-var CI \
                     <h2 class="font-serif text-2xl font-bold text-base-content flex items-center">
                         <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:document-protected" aria-hidden="true"></span> Bounded file reads
                     </h2>
-                    <span class="text-xs font-mono text-warning-text bg-warning/10 px-2 py-1 rounded">Breaking in v0.1.0-beta4</span>
+                    <span class="text-xs font-mono text-warning-text bg-warning/10 px-2 py-1 rounded">Breaking in v0.1.0</span>
                 </div>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
-                    The <code>contents</code>, <code>linecount</code>, <code>hash</code>, and <code>digest</code> filters share one read policy, so a checkout entry cannot exhaust Netsuke's memory or wedge a render.
+                    The <code>contents</code>, <code>linecount</code>, <code>hash</code>, and <code>digest</code> filters share one read policy, so a checkout entry cannot read outside the workspace, exhaust Netsuke's memory, or wedge a render.
                 </p>
-                <div class="grid md:grid-cols-3 gap-6 mb-6">
+                <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">8 MiB per read</h3>
-                        <p class="text-xs text-charcoal-mid">The default budget matches the <code>fetch()</code> response limit. A call may pass <code>max_bytes</code> to lower it; a larger value is clamped to the ceiling. An oversized file fails with a diagnostic naming the path and the limit, never the contents. There is no configuration key or flag for the ceiling in v0.1.0-beta4; programs embedding Netsuke set it with <code>StdlibConfig::with_file_max_read_bytes</code>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-sm">Confined to the workspace</h3>
+                        <p class="text-xs text-charcoal-mid">Every read resolves through the workspace capability, not the process working directory. A relative path is read beneath the workspace root; an absolute path is accepted only when it lies beneath it. A request that climbs above the root with <code>..</code>, or reaches outside through a link in an intermediate component, is refused with a diagnostic naming the path and the boundary, before the file is opened. A directory link on the way is followed only when its target is written as a relative path and stays inside; an absolute target is refused even when it resolves inside, so recreate such a link with a relative target.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">No final symlink</h3>
-                        <p class="text-xs text-charcoal-mid">A symbolic link as the last path component is refused; a symlinked directory earlier in the path is fine. On Windows every reparse point is refused: junctions, mount points, and placeholder tags too. <code>follow_symlinks=true</code> waives only that check. A link whose target is written as an absolute path is still refused, because the workspace capability tests the link target, not where it resolves.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-sm">8 MiB per read</h3>
+                        <p class="text-xs text-charcoal-mid">The default budget matches the <code>fetch()</code> response limit. A call may pass <code>max_bytes</code> to lower it; a larger value is clamped to the ceiling. An oversized file fails with a diagnostic naming the path and the limit, and returns no content, never a truncated prefix. The <code>netsuke</code> command has no configuration key, variable, or flag for the ceiling in v0.1.0; programs embedding Netsuke set it with <code>StdlibConfig::with_file_max_read_bytes</code>.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-2 text-sm">No final symlink, on every host</h3>
+                        <p class="text-xs text-charcoal-mid">A symbolic link as the last path component is refused. Before v0.1.0, macOS and Linux hosts without <code>openat2</code> dereferenced it anyway, because cap-std's component-at-a-time resolver followed its own default policy; Netsuke now sets both that policy and <code>O_NOFOLLOW</code>, so the refusal holds everywhere. On Windows every reparse point is refused: junctions, mount points, and placeholder tags too. <code>follow_symlinks=true</code> waives only the final-component check; the workspace confinement still applies.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
                         <h3 class="font-bold text-base-content mb-2 text-sm">Regular files only</h3>
@@ -264,14 +290,14 @@ vars:
                             <span class="iconify text-charcoal-mid mr-2" data-icon="carbon:linux" aria-hidden="true"></span>
                             <h3 class="font-bold text-base-content text-sm">Unix: <code>/bin/sh -e</code></h3>
                         </div>
-                        <p class="text-xs text-charcoal-mid">Each <code>command</code> list entry runs in its own brace group, joined with <code>&amp;&amp;</code>, and is passed to <code>eval</code> as a shell-quoted payload so a trailing <code>#</code> or <code>&amp;</code> cannot break the chain. Groups run in the current shell, so a <code>cd</code> or variable assignment carries to later entries. An entry may start at most one background job; structured or nested <code>exec</code> forms are rejected during Ninja generation.</p>
+                        <p class="text-xs text-charcoal-mid">Each <code>command</code> list entry runs in its own brace group, joined with <code>&amp;&amp;</code>, and is passed to <code>eval</code> as a shell-quoted payload so a trailing <code>#</code> or <code>&amp;</code> cannot break the chain. By default the groups run in the current shell, so a <code>cd</code> or variable assignment carries to later entries; <code>command_isolation: isolated</code> runs each in a subshell instead. An entry may start at most one background job; structured or nested <code>exec</code> forms are rejected during Ninja generation.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
                         <div class="flex items-center mb-3">
-                            <span class="iconify text-charcoal-mid mr-2" data-icon="carbon:logo-windows" aria-hidden="true"></span>
+                            <span class="iconify text-charcoal-mid mr-2" data-icon="carbon:window-base" aria-hidden="true"></span>
                             <h3 class="font-bold text-base-content text-sm">Windows: PowerShell by default</h3>
                         </div>
-{% raw %}                        <p class="text-xs text-charcoal-mid">Every legacy recipe is handed to Windows PowerShell (<code>powershell.exe</code>, not <code>pwsh</code>) as an encoded, non-interactive, no-profile command. A command list shares one process and is checked with <code>$LASTEXITCODE</code> after every entry. Use PowerShell syntax: <code>$name</code> is a variable and <code>$env:NAME</code> reads the environment. <code>{{ ins }}</code> and <code>{{ outs }}</code> render as single-quoted PowerShell arguments. Recipes over Windows' command-line limit and up to 1 MiB are routed through a self-deleting <code>.ps1</code> response file.</p>
+{% raw %}                        <p class="text-xs text-charcoal-mid">Every legacy recipe is handed to Windows PowerShell (<code>powershell.exe</code>, not <code>pwsh</code>) as an encoded, non-interactive, no-profile command. A shared command list runs in one process and is checked with <code>$LASTEXITCODE</code> after every entry. Use PowerShell syntax: <code>$name</code> is a variable and <code>$env:NAME</code> reads the environment. <code>{{ ins }}</code> and <code>{{ outs }}</code> render as single-quoted PowerShell arguments. Recipes over Windows' command-line limit and up to 1 MiB are routed through a self-deleting <code>.ps1</code> response file.</p>
 {% endraw %}                    </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
                         <div class="flex items-center mb-3">
@@ -281,6 +307,26 @@ vars:
                         <p class="text-xs text-charcoal-mid">Set <code>NETSUKE_WINDOWS_SHELL=bash</code> to keep POSIX interpretation through Git Bash or MSYS2 (<code>bash.exe</code> on <code>PATH</code>). Netsuke verifies <code>bash.exe --version</code> before <code>build</code> or Ninja-tool execution and stops with install instructions otherwise. In CI, install Git explicitly, prepend its <code>bin</code> directory to <code>PATH</code>, and launch Netsuke from a <code>pwsh</code> step rather than relying on a workflow-wide <code>shell: bash</code>.</p>
                     </div>
                 </div>
+
+                <div class="grid md:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <div class="flex flex-wrap items-center gap-3 mb-3">
+                            <h3 class="font-bold text-base-content text-sm">Interpreters bound by absolute path</h3>
+                            <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0</span>
+                        </div>
+                        <p class="text-xs text-charcoal-mid mb-2">PowerShell recipes invoke <code>&lt;System&gt;\WindowsPowerShell\v1.0\powershell.exe</code>, resolved through the Known Folder API, in both the inline and the response-file transports. Netsuke never reads <code>PATH</code>, the current directory, <code>SystemRoot</code>, <code>WINDIR</code>, or <code>PSHOME</code> to find it, so a <code>powershell.exe</code> planted in the workspace or early on <code>PATH</code> can no longer run with the build's authority (CWE-427). Binding the location does not authenticate the file: there is no Authenticode check.</p>
+                        <p class="text-xs text-charcoal-mid">On the Bash route, Netsuke searches <code>PATH</code> left to right and uses that one absolute <code>bash.exe</code> for the probe and every generated command. <code>generate</code> now writes that absolute path into the plan; with no <code>bash.exe</code> to resolve it fails with a missing-runtime diagnostic and writes no plan. The first <code>bash.exe</code> on <code>PATH</code> is trusted, so control <code>PATH</code> for the whole invocation.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <div class="flex flex-wrap items-center gap-3 mb-3">
+                            <h3 class="font-bold text-base-content text-sm">Scripts arrive byte for byte</h3>
+                            <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0</span>
+                        </div>
+                        <p class="text-xs text-charcoal-mid mb-2">On Unix and the Bash route, a <code>script</code> crosses the <code>printf %b</code> transport unchanged, literal backslash sequences included. A backslash sequence supplied through a path marker, <code>env()</code>, or <code>shell_quote</code> can no longer be reconstructed into a quote, an escape, or a redirect. The final interpreter is <code>/bin/sh -e</code> on both routes, so write POSIX script text.</p>
+                        <p class="text-xs text-charcoal-mid">The transport adds no quoting either. Raw <code>env()</code> output outside shell quotes is still script text, so a semicolon in it is shell syntax: encode such a value with <code>shell_quote</code>. A carriage return or NUL cannot cross the transport and is rejected before Ninja is written.</p>
+                    </div>
+                </div>
+
                 <div class="bg-base-content rounded-xl overflow-hidden">
                     <div class="bg-charcoal-mid/20 px-4 py-2 border-b border-white/10 text-xs font-mono text-stone-light">Keeping POSIX recipes on Windows</div>
                     {% filter highlight('powershell') %}
@@ -297,12 +343,12 @@ netsuke build
                     <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:currency-dollar" aria-hidden="true"></span> Markers and shell dollars
                 </h2>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
-{% raw %}                    <code>{{ ins }}</code> and <code>{{ outs }}</code> are the only Netsuke markers for input and output paths, and the only values that are automatically shell-quoted. Everything else a template renders is ordinary command text. Since v0.1.0-beta3, shell dollar expressions are written normally: Netsuke lowers the markers first and only then escapes literal dollars as <code>$$</code> in the generated Ninja file, so the shell receives them unchanged. Since v0.1.0-beta4 that holds in <code>script:</code> recipes too: <code>$in</code>, <code>$out</code>, <code>$ins</code>, and <code>$outs</code> are ordinary shell variables in both <code>command:</code> and <code>script:</code>.
+{% raw %}                    <code>{{ ins }}</code> and <code>{{ outs }}</code> are the only Netsuke markers for input and output paths, and the only values that are automatically shell-quoted. Everything else a template renders is ordinary command text. Shell dollar expressions are written normally: Netsuke lowers the markers first and only then escapes literal dollars as <code>$$</code> in the generated Ninja file, so the shell receives them unchanged. <code>$in</code>, <code>$out</code>, <code>$ins</code>, and <code>$outs</code> are ordinary shell variables in both <code>command:</code> and <code>script:</code>.
 {% endraw %}                </p>
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
-                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
                         <h3 class="font-bold text-base-content mb-3 text-sm">Write this</h3>
-                        <div class="bg-base-content rounded-lg p-4 overflow-x-auto">
+                        <div class="bg-base-content rounded-lg p-4 overflow-x-auto [contain:inline-size]" tabindex="0">
 {% filter highlight('netsuke') %}{% raw %}
 targets:
   - name: build/app
@@ -314,15 +360,129 @@ targets:
                         </div>
                         <p class="text-xs text-charcoal-mid mt-3"><code>$CC</code>, <code>$CFLAGS</code>, and <code>$HOSTNAME</code> reach <code>/bin/sh</code> as literal shell variables. On the PowerShell route, write <code>$env:CC</code> instead; PowerShell does not perform POSIX <code>${VAR:-default}</code> expansion.</p>
                     </div>
-                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Migrating a beta2 or beta3 manifest</h3>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-3 text-sm">Where a marker may sit</h3>
                         <ul class="space-y-2 text-xs text-charcoal-mid">
-                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Replace the historical spelling <code>$$PATH</code> with <code>$PATH</code>. On POSIX and Bash routes <code>$$</code> is the shell's process identifier; in PowerShell it is the last token of the previous command, so the extra dollar now changes the result.</span></li>
-{% raw %}                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Replace any <code>$in</code> or <code>$out</code> path placeholder with <code>{{ ins }}</code> or <code>{{ outs }}</code>. Beta3 still rewrote them in <code>script:</code> recipes; since v0.1.0-beta4 they reach the shell as ordinary variables there too, as <code>$ins</code> and <code>$outs</code> always have.</span></li>
-{% endraw %}                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>On POSIX and Bash routes a marker may appear unquoted, single-quoted, or double-quoted, but not inside a command substitution or backticks. In PowerShell, use markers unquoted; quoted and command-substitution sites are rejected.</span></li>
-                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Build and default-target paths escape a space as <code>$&nbsp;</code>, Ninja's own path escape. They reject <code>|</code> and control characters, which Ninja cannot represent, and also <code>$</code> and colons, which Ninja could escape but Netsuke does not yet accept.</span></li>
-                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>A literal <code>$</code> in a <code>description</code>, <code>depfile</code>, <code>deps</code>, or <code>pool</code> is doubled, so it prints as written: a description of <code>CC $out</code> shows <code>CC $out</code>, not the output path. Newline, carriage return, and NUL are rejected in those fields.</span></li>
+                            <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>On POSIX and Bash routes, a marker may appear unquoted, single-quoted, or double-quoted, and is encoded for that context. It may not sit inside <code>$( … )</code>, backticks, or a Bash ANSI-C string <code>$'…'</code>, nor directly after an unpaired backslash.</span></li>
+                            <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>In PowerShell, use markers unquoted. Markers in strings, here-strings, <code>$()</code>, after a backtick, or after the <code>--%</code> stop-parsing token are rejected, as is a marker touching a single-quote character or another marker.</span></li>
+                            <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>A marker in a heredoc body or a shell comment is inert text and is copied literally; a marker in a heredoc delimiter is interpolated.</span></li>
+                            <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Build and default-target paths escape a space as <code>$&nbsp;</code>, Ninja's own path escape. They reject <code>|</code> and control characters, which Ninja cannot represent, and also <code>$</code> and colons, which Ninja could escape but Netsuke does not yet accept.</span></li>
+                            <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>A literal <code>$</code> in a <code>description</code>, <code>depfile</code>, <code>deps</code>, or <code>pool</code> is doubled, so it prints as written: a description of <code>CC $out</code> shows <code>CC $out</code>, not the output path. Newline, carriage return, and NUL are rejected in those fields.</span></li>
                         </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section id="recipe-scanning" class="mb-20 pt-10 border-t border-stone-light">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                    <h2 class="font-serif text-2xl font-bold text-base-content flex items-center">
+                        <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:scan-alt" aria-hidden="true"></span> Stricter recipe scanning
+                    </h2>
+                    <span class="text-xs font-mono text-warning-text bg-warning/10 px-2 py-1 rounded">Breaking in v0.1.0</span>
+                </div>
+                <p class="text-charcoal-mid mb-4 max-w-3xl">
+                    Before a path is substituted, Netsuke scans the recipe to learn which shell context the marker sits in. v0.1.0 refuses the shapes that earlier betas lowered on a guess, because a wrong guess could encode a path for one context while the shell read it in another (CWE-78). Each rejection happens at lowering, before Ninja runs, with a localized diagnostic that names the failed syntax and never repeats the recipe, whose rendered text may already hold an <code>env()</code> value.
+                </p>
+                <p class="text-xs text-charcoal-mid mb-8 max-w-3xl">
+                    A rejection means the scanner cannot prove which context applies, not that the recipe is unsafe. The fixes below come from the upstream <a href="https://github.com/leynos/netsuke/blob/main/docs/v0-1-0-migration-guide.md" class="hm-link">v0.1.0 migration guide</a>, which explains each rule in full.
+                </p>
+
+                <div class="grid lg:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-2 text-sm">A backslash before a marker</h3>
+                        <p class="text-xs text-charcoal-mid mb-4">In POSIX and Bash <code>command:</code>, <code>script:</code>, and heredoc-delimiter text, a marker after an odd run of backslashes is rejected with <code>escape sequence before a recipe marker</code>. The backslash would escape the path's first character, so a path beginning with <code>"</code> could close a double-quoted string. Write a pair for one literal backslash, use single quotes, or delete a leftover escape.</p>
+                        <div class="space-y-3">
+                            {% call scan_sample('Rejected', 'rejected') %}{% filter highlight('netsuke') %}{% raw %}
+command: printf 'Hello from %s\n' \{{ outs }} > greeting.txt
+{% endraw %}{% endfilter %}{% endcall %}
+                            {% call scan_sample('Accepted', 'accepted') %}{% filter highlight('netsuke') %}{% raw %}
+command: printf 'Hello from %s\n' \\{{ outs }} > greeting.txt
+command: printf 'Hello from %s\n' '{{ outs }}' > greeting.txt
+{% endraw %}{% endfilter %}{% endcall %}
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-2 text-sm">A <code>#</code> straight after a substitution closer</h3>
+                        <p class="text-xs text-charcoal-mid mb-4">When a <code>$(...)</code> or <code>$((...))</code> whose text holds a whole-word <code>case</code> followed by <code>in</code> closes directly before <code>#</code>, the scanner cannot tell a word-data <code>#</code> from a comment, so it fails closed. Quote or escape (<code>\#</code>) a literal hash; put a space before a comment, which also stops its text reaching the command.</p>
+                        <div class="space-y-3">
+                            {% call scan_sample('Rejected', 'rejected') %}{% filter highlight('netsuke') %}
+script: |
+  echo "$(case x in x) :;; esac)# trailing comment"
+{% endfilter %}{% endcall %}
+                            {% call scan_sample('Accepted, same output', 'accepted') %}{% filter highlight('netsuke') %}
+script: |
+  echo "$(case x in x) :;; esac)"'# trailing comment'
+{% endfilter %}{% endcall %}
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-2 text-sm"><code>case</code> inside a command substitution</h3>
+                        <p class="text-xs text-charcoal-mid mb-2">The <code>)</code> that ends a <code>case</code> pattern no longer passes for the substitution's closer. The scanner recognizes a <code>case</code> at the start of a substitution, after a command separator or the opening <code>{</code> of a brace group, behind a <code>time</code> option such as <code>-p</code>, or after a <code>coproc</code> name, and reads Bash's optional <code>(</code> before a pattern list as pattern syntax.</p>
+                        <p class="text-xs text-charcoal-mid">A <code>case</code> it cannot place, such as one behind a variable assignment or a quoted <code>coproc</code> name, is rejected when a later marker depends on the substitution's quote context. The check reads raw text, so argument data such as <code>grep case in file</code> trips it too. Start the <code>case</code> at the beginning of the substitution or of a brace group, place the marker before that substitution, or pass the word through a variable. A marker inside a <code>case</code> arm is still refused, like any marker in a substitution.</p>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-2 text-sm">Backtick substitutions restore their owning region</h3>
+                        <p class="text-xs text-charcoal-mid mb-4">A closing backtick returns to the quote state of the region that opened it, so a marker after it is encoded for that region. Shapes that cannot be lowered safely now fail closed: an unquoted <code>)</code> that would close the <code>$()</code> owning an open backtick, a closing backtick reached while an inner <code>$()</code> is open, and a backslash that would consume a marker's first character inside a backtick body. Move the marker outside the substitution, or nest each backtick inside the region that opened it.</p>
+                        {% call scan_sample('Rejected', 'rejected') %}{% filter highlight('netsuke') %}{% raw %}
+command: printf '%s' $(printf %s `printf x) printf y` {{ ins }}
+command: printf '%s' `printf %s $(printf x` {{ ins }}
+{% endraw %}{% endfilter %}{% endcall %}
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-2 text-sm">Markers in Bash ANSI-C strings</h3>
+                        <p class="text-xs text-charcoal-mid mb-4">Inside <code>$'…'</code> a backslash escapes the next character, so a path holding a backslash before an apostrophe could close the string early and turn the rest of the path into shell syntax. A marker there is rejected as <code>recipe marker inside a protected shell region</code>, on <code>Posix</code> and <code>Bash</code> recipes alike, because Netsuke cannot see which interpreter runs last. An ANSI-C string whose body holds any backslash is refused outright as <code>escape-bearing ANSI-C quote</code>; rewrite it as an ordinary quoted string such as <code>"a'b"</code>.</p>
+                        <div class="space-y-3">
+                            {% call scan_sample('Rejected', 'rejected') %}{% filter highlight('netsuke') %}{% raw %}
+script: |
+  echo $'input: {{ ins }}' > {{ outs }}
+{% endraw %}{% endfilter %}{% endcall %}
+                            {% call scan_sample('Accepted', 'accepted') %}{% filter highlight('netsuke') %}{% raw %}
+script: |
+  echo $'input: '{{ ins }} > {{ outs }}
+{% endraw %}{% endfilter %}{% endcall %}
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-2 text-sm">Heredoc delimiters Netsuke cannot model</h3>
+                        <p class="text-xs text-charcoal-mid mb-4">The delimiter word now follows the shell's own token rule: a non-ASCII space, carriage return, vertical tab, or form feed stays part of it, so the closing line must spell the whole word. A missing delimiter, a leading unquoted <code>#</code>, an unclosed quote, a trailing backslash or continuation, and an unescaped <code>$</code> or backtick outside single quotes are rejected, for example as <code>unsupported heredoc delimiter syntax: unclosed quote</code>. A marker that renders several paths into a delimiter is rejected too. Quote the delimiter when the body must stay literal; use a plain literal word when it must expand.</p>
+                        <div class="space-y-3">
+                            {% call scan_sample('Rejected', 'rejected') %}{% filter highlight('netsuke') %}
+script: |
+  cat <<$DELIM
+{% endfilter %}{% endcall %}
+                            {% call scan_sample('Accepted', 'accepted') %}{% filter highlight('netsuke') %}
+script: |
+  cat <<'$DELIM'
+{% endfilter %}{% endcall %}
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-2 text-sm">Heredoc boundaries Netsuke cannot place</h3>
+                        <p class="text-xs text-charcoal-mid mb-2">A heredoc body starts only at the unquoted newline that ends its declaring line. A newline inside a quoted argument does not start it. A pending body whose newline falls inside <code>$()</code>, backticks, <code>$(( ))</code>, an open <code>${ }</code>, or an already closed substitution is rejected, for example as <code>unsupported heredoc boundary: command substitution newline</code>; a heredoc declared and completed inside one <code>$()</code> still works.</p>
+                        <p class="text-xs text-charcoal-mid">An unquoted delimiter's body joins backslash-newline before the terminator is sought, as the shell does. The end of a script is not a boundary: a body that never reaches its terminator is copied literally, so keep the terminator inside the recipe.</p>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-2 text-sm">Every shared PowerShell list entry must close</h3>
+                        <p class="text-xs text-charcoal-mid mb-4">A shared PowerShell command list runs as one script, so an entry that leaves a string, here-string, block comment, or <code>$()</code> open, or ends in a backtick escape, would let PowerShell parse the next entry's path literal as code. Such an entry is now rejected, naming the entry and the region. Close the region inside its entry; merging entries does not help while the marker stays inside it. Comment openers count only at an unescaped token boundary.</p>
+                        <div class="space-y-3">
+                            {% call scan_sample('Rejected', 'rejected') %}{% filter highlight('netsuke') %}{% raw %}
+command:
+  - Write-Output "prefix
+  - Copy-Item {{ ins }} {{ outs }}
+{% endraw %}{% endfilter %}{% endcall %}
+                            {% call scan_sample('Accepted', 'accepted') %}{% filter highlight('netsuke') %}{% raw %}
+command:
+  - Write-Output "prefix"
+  - Copy-Item {{ ins }} {{ outs }}
+{% endraw %}{% endfilter %}{% endcall %}
+                        </div>
                     </div>
                 </div>
             </section>
@@ -338,7 +498,7 @@ targets:
                 </div>
 
                 <p class="text-charcoal-mid mb-10 max-w-3xl">
-                    Netsuke validates every manifest against a schema before template expansion runs, quotes the path markers it owns, and rejects the characters Ninja cannot represent unambiguously. Diagnostics are typed, so validation failures point to the exact manifest location rather than surfacing as opaque errors.
+                    Netsuke admits a manifest only after checking its declared schema version and structure, quotes the path markers it owns, and rejects the characters Ninja cannot represent unambiguously. Diagnostics are typed, so validation failures point to the exact manifest location rather than surfacing as opaque errors.
                 </p>
 
                 <div class="grid md:grid-cols-3 gap-6 mb-12">
@@ -346,8 +506,8 @@ targets:
                         <div class="w-10 h-10 rounded-full bg-boxwood flex items-center justify-center text-base-content mb-4">
                             <span class="iconify" data-icon="carbon:box" aria-hidden="true"></span>
                         </div>
-                        <h3 class="font-bold text-base-content mb-2">YAML first</h3>
-                        <p class="text-sm text-charcoal-mid">The manifest must be valid YAML before any template expansion happens. Structural mistakes fail early, before commands are generated.</p>
+                        <h3 class="font-bold text-base-content mb-2">YAML and schema first</h3>
+                        <p class="text-sm text-charcoal-mid">The manifest must be valid YAML and declare <code>netsuke_version: "1.0.0"</code>, the one schema v{{ netsuke_version }} reads. A missing, malformed, or unsupported declaration fails before any template is evaluated.</p>
                     </div>
 
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
@@ -363,7 +523,7 @@ targets:
                             <span class="iconify" data-icon="carbon:network-4" aria-hidden="true"></span>
                         </div>
                         <h3 class="font-bold text-base-content mb-2">Typed diagnostics</h3>
-                        <p class="text-sm text-charcoal-mid">CLI errors are designed to carry context, hints, and localized output rather than dropping raw parser failures on the floor.</p>
+                        <p class="text-sm text-charcoal-mid">CLI errors carry context, hints, and localized output. An interpolation rejection names the failed syntax, such as <code>unmatched backtick</code>, in the selected locale and never quotes the recipe.</p>
                     </div>
                 </div>
 
@@ -375,7 +535,8 @@ targets:
                         <div class="ml-4">
                             <h3 class="text-sm font-bold text-base-content">Scoped glob authority</h3>
                             <div class="mt-2 text-sm text-charcoal-mid space-y-2">
-                                <p>Since v0.1.0-beta2, the filesystem capability used for <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">glob()</code> metadata checks is opened at the pattern's longest literal directory prefix &mdash; not at the filesystem root or the working directory &mdash; so glob expansion holds only the authority its pattern can reach. Since v0.1.0-beta3, the Jinja helper also rejects any matched path that is not a portable unquoted shell word, so an untrusted checkout filename cannot become shell syntax when <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">item</code> is interpolated into a recipe.</p>
+                                <p>The filesystem capability used for <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">glob()</code> metadata checks is opened at the pattern's longest literal directory prefix &mdash; not at the filesystem root or the working directory &mdash; so glob expansion holds only the authority its pattern can reach. Relative patterns resolve from the manifest directory, not the directory Netsuke was started in.</p>
+                                <p>The Jinja helper rejects any matched path that is not a portable unquoted shell word, so an untrusted checkout filename cannot become shell syntax when <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">item</code> is interpolated into a recipe. Only ASCII letters, digits, <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">/</code>, <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">:</code>, full stop, underscore, and hyphen pass. Since v0.1.0 a comma fails the whole expansion too, because PowerShell reads a bare comma as an array separator and one filename could become several arguments (CWE-88). <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">shell_quote</code> and <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">shell_join</code> cannot rescue a rejected path; rename the file or narrow the pattern.</p>
                                 <p>A pattern whose literal prefix is missing, or names something other than a directory, expands to no matches. A match reached through a symbolic link that resolves outside the prefix, or dangles, is skipped rather than failing the expansion; a cyclic symbolic link still fails it, and a literal prefix that is itself a symbolic link cannot establish the capability, so the expansion fails. Glob tracing redacts caller-controlled path fields as <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">&lt;redacted&gt;</code>.</p>
                             </div>
                         </div>
@@ -388,12 +549,9 @@ targets:
                             <span class="iconify text-primary mt-1" data-icon="carbon:view-off" aria-hidden="true"></span>
                         </div>
                         <div class="ml-4">
-                            <div class="flex flex-wrap items-center gap-3">
-                                <h3 class="text-sm font-bold text-base-content">Manifest content stays out of logs</h3>
-                                <span class="text-xs font-mono text-success-text bg-success/10 px-2 py-1 rounded">Since v0.1.0-beta4</span>
-                            </div>
+                            <h3 class="text-sm font-bold text-base-content">Manifest content stays out of logs</h3>
                             <div class="mt-2 text-sm text-charcoal-mid space-y-2">
-                                <p>At <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">DEBUG</code> and <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">TRACE</code>, graph-generation tracing no longer emits the manifest AST, target or dependency names, recipe commands, variable values, macro bodies, or paths. What remains is bounded: a span, fixed <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">recipe_shell</code>, <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">outcome</code>, and <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">error_category</code> fields, and count-only metrics. There is no replacement log, because rendered values can carry secrets that <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">env()</code> interpolated. Anyone who scraped <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">--verbose</code> output for manifest detail needs another route.</p>
+                                <p>At <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">DEBUG</code> and <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">TRACE</code>, graph-generation tracing does not emit the manifest AST, target or dependency names, recipe commands, variable values, macro bodies, or paths. What remains is bounded: a span, fixed <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">recipe_shell</code>, <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">outcome</code>, and <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">error_category</code> fields, and count-only metrics. There is no replacement log, because rendered values can carry secrets that <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">env()</code> interpolated.</p>
                             </div>
                         </div>
                     </div>
@@ -405,6 +563,45 @@ targets:
                     <p class="text-xs text-charcoal-mid mb-4">Qualitative comparison based on documented safety features; no numeric mitigation claim is implied.</p>
                     <p id="securityChartSummary" class="text-xs text-charcoal-mid mb-4">Manifest schema validation, quoted path markers with shell-safe glob results, and typed diagnostics give Netsuke stronger qualitative mitigation than ad hoc scripts on each documented boundary. Interactive charting requires JavaScript.</p>
                     <div id="securityChart" class="h-[400px] w-full" role="img" aria-label="Bar chart comparing vulnerability mitigation between Netsuke and ad hoc scripts" aria-describedby="securityChartSummary"></div>
+                </div>
+            </section>
+
+            <section id="moving-from-a-beta" class="mb-16 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:migrate" aria-hidden="true"></span> Moving from a beta
+                </h2>
+                <p class="text-charcoal-mid mb-8 max-w-3xl">
+                    v{{ netsuke_version }} is the first full release; no v0.1.0-beta5 was published. Each beta includes the changes of those before it, so read from the entry for the beta in use to the end. The upstream <a href="https://github.com/leynos/netsuke/blob/main/docs/v0-1-0-migration-guide.md" class="hm-link">v0.1.0 migration guide</a> carries the full checklist and a table of common errors and fixes; the security-relevant changes are summarized here.
+                </p>
+                <div class="grid lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-3 text-sm">From beta4</h3>
+                        <ul class="space-y-2 text-xs text-charcoal-mid">
+                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Declare <code>netsuke_version: "1.0.0"</code>; any other version is refused.</span></li>
+                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Rewrite recipes caught by the <a href="#recipe-scanning" class="hm-link">stricter scanning rules</a>.</span></li>
+                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Rename <code>glob()</code> matches that contain a comma.</span></li>
+                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Move files that <code>contents</code>, <code>linecount</code>, <code>hash</code>, or <code>digest</code> read into the <a href="#file-reads" class="hm-link">workspace</a>.</span></li>
+                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Copy any fetch or <code>env()</code> restriction kept only in a system file into the user file, and write project blocklists as arrays.</span></li>
+                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>On the Windows Bash route, put <code>bash.exe</code> on <code>PATH</code> before <code>netsuke generate</code>; it now fails without one.</span></li>
+                        </ul>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-3 text-sm">From beta3, also</h3>
+                        <ul class="space-y-2 text-xs text-charcoal-mid">
+{% raw %}                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Replace <code>$in</code> and <code>$out</code> path substitution in <code>script:</code> recipes with <code>{{ ins }}</code> and <code>{{ outs }}</code>; they are now shell variables there too.</span></li>
+{% endraw %}                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Grant fetch access from operator configuration; a project file can no longer widen it, and every redirect is rechecked.</span></li>
+                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Expect the <a href="#resource-budgets" class="hm-link">evaluation budgets</a>, the 8 MiB file-read ceiling, and executable discovery that searches only <code>PATH</code>.</span></li>
+                        </ul>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-3 text-sm">From beta1 or beta2, also</h3>
+                        <ul class="space-y-2 text-xs text-charcoal-mid">
+                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Replace the historical spelling <code>$$PATH</code> with <code>$PATH</code>. On POSIX and Bash routes <code>$$</code> is the shell's process identifier; in PowerShell it is the last token the session received.</span></li>
+{% raw %}                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Replace every <code>$in</code> or <code>$out</code> path placeholder with <code>{{ ins }}</code> or <code>{{ outs }}</code>, the only markers.</span></li>
+{% endraw %}                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Port Windows recipes to PowerShell, or set <code>NETSUKE_WINDOWS_SHELL=bash</code>.</span></li>
+                            <li class="flex items-start"><span class="iconify text-warning mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Rename <code>glob()</code> matches holding whitespace or shell punctuation, and use UTF-8 manifest and working-directory paths.</span></li>
+                        </ul>
+                    </div>
                 </div>
             </section>
 

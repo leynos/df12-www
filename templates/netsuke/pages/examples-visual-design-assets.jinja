@@ -19,7 +19,7 @@
                             <div class="flex items-center mb-2"><span class="iconify text-primary mr-2" data-icon="carbon:folder" aria-hidden="true"></span><span class="font-bold">visual-assets/</span></div>
                             <div class="hm-file-tree-item"><span class="iconify text-primary" data-icon="carbon:folder" aria-hidden="true"></span><span>design/svg/</span></div>
                             <div class="hm-file-tree-item"><span class="iconify text-base-300" data-icon="carbon:image" aria-hidden="true"></span><span>hero.svg</span></div>
-                            <div class="hm-file-tree-item"><span class="iconify text-base-300" data-icon="carbon:image" aria-hidden="true"></span><span>icon-grid.svg</span></div>
+                            <div class="hm-file-tree-item"><span class="iconify text-base-300" data-icon="carbon:image" aria-hidden="true"></span><span>logo.svg</span></div>
                             <div class="hm-file-tree-item"><span class="iconify text-primary" data-icon="carbon:folder" aria-hidden="true"></span><span>build/raster/</span></div>
                             <div class="hm-file-tree-item"><span class="iconify text-accent" data-icon="carbon:cube" aria-hidden="true"></span><span class="font-bold text-base-content">Netsukefile</span></div>
                         </div>
@@ -52,7 +52,7 @@
                     <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center"><span class="iconify text-accent mr-3 text-lg" data-icon="carbon:terminal" aria-hidden="true"></span> Running the Build</h2>
                     {% call chrome.example_terminal() %}{% filter highlight('netsuke-console') %}
 $ netsuke build build/raster/hero.png
-[1/2] mkdir -p build/raster
+[1/2] Building build/raster
 [2/2] Rasterising an SVG file
 {% endfilter %}{% endcall %}
                 </section>

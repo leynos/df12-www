@@ -61,6 +61,10 @@ targets:
     rule: "compile"
     sources: "src/main.c"
 
+  - name: "utils.o"
+    rule: "compile"
+    sources: "src/utils.c"
+
   - name: "app"
     command: "gcc {{ ins }} -o {{ outs }}"
     sources: ["main.o", "utils.o"]

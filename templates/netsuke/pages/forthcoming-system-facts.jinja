@@ -186,9 +186,9 @@ host_facts:
 {% filter highlight('netsuke') %}{% raw %}
 actions:
   - name: sign-installer
-    # Fails to load where OS is unset:
-    # env() has no default on main.
-    when: env('OS') == 'Windows_NT'
+    # Reads the ambient OS variable, subject to the
+    # operator's env() access policy.
+    when: env('OS', default='') == 'Windows_NT'
     command: "Set-AuthenticodeSignature ..."
 {% endraw %}{% endfilter %}
                         </div>
@@ -317,7 +317,7 @@ $ netsuke --json facts --gather platform --filter os --filter arch
                         </thead>
                         <tbody class="bg-white hm-rows">
                             <tr><td class="px-6 py-4 text-sm text-charcoal-mid">Is a tool installed, and where?</td><td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-primary">command_available(name)<br>which(name)</td><td class="px-6 py-4 text-sm text-charcoal-mid">Reads an injectable <code>PATH</code> and, on Windows, <code>PATHEXT</code>. The <code>workspace-recursive</code> search mode is opt-in, because it can resolve a checkout-controlled executable.</td></tr>
-                            <tr><td class="px-6 py-4 text-sm text-charcoal-mid">An environment variable</td><td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-primary">env(name)</td><td class="px-6 py-4 text-sm text-charcoal-mid">Required: an absent variable is an error. Read through an injectable <code>EnvReader</code> and checked against <code>env_allow_var</code> and <code>env_block_var</code>. A project file cannot grant itself access.</td></tr>
+                            <tr><td class="px-6 py-4 text-sm text-charcoal-mid">An environment variable</td><td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-primary">env(name)<br>env(name, default='')</td><td class="px-6 py-4 text-sm text-charcoal-mid">An absent variable is an error unless a string <code>default</code> is given, and a default never overrides the access policy. Read through an injectable <code>EnvReader</code> and checked against <code>env_allow_var</code> and <code>env_block_var</code>. A project file cannot widen the allowlist.</td></tr>
                             <tr><td class="px-6 py-4 text-sm text-charcoal-mid">What kind of file a path is</td><td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-primary">is file, is dir, &hellip;</td><td class="px-6 py-4 text-sm text-charcoal-mid">Through a capability-scoped directory handle. A missing path is <code>false</code>.</td></tr>
                             <tr><td class="px-6 py-4 text-sm text-charcoal-mid">The home directory</td><td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-primary">path | expanduser</td><td class="px-6 py-4 text-sm text-charcoal-mid">A platform-specific chain of variables; fails rather than passing <code>~</code> through.</td></tr>
                             <tr><td class="px-6 py-4 text-sm text-charcoal-mid">The time</td><td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-primary">now()</td><td class="px-6 py-4 text-sm text-charcoal-mid">An injected clock, which tests pin to a fixed instant.</td></tr>

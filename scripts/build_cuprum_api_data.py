@@ -52,12 +52,25 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
             "SafeCmdBuilder",
             "ArgValue",
             "CommandResult",
+            "CapturedResult",
             "BytesCommandResult",
             "RunningCommand",
+            "RunningBytesCommand",
+            "ByteStreamReader",
+            "ByteChunk",
+            "StreamClosure",
+            "DetachedLaunch",
             "ExecutionContext",
             "ProcessGroupPolicy",
             "RunOutputOptions",
             "BrokenPipePolicy",
+            "BoundedDelivery",
+            "CapturePolicy",
+            "CapturePolicyKind",
+            "FullCapture",
+            "BoundedCapture",
+            "FileBackedCapture",
+            "CapturedStream",
             "IOOptions",
             "StdinInput",
             "StdinStream",
@@ -67,6 +80,7 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
             "LineEvent",
             "LineHook",
             "LineStreamName",
+            "install_exit_status_guard",
             "builders",
         ),
     },
@@ -175,6 +189,10 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
             "EchoStream",
             "EchoErrorCategory",
             "RelayFallback",
+            "observe_capture",
+            "CaptureEvent",
+            "CaptureEventCategory",
+            "CaptureHookRegistration",
             "cuprum.stream_observation",
         ),
     },
@@ -204,7 +222,8 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
         "lede": (
             "Ready-made observe hooks for logging, metrics, and tracing; metrics "
             "for stream operations, line events, echo, control operations, and "
-            "the Rust pump; the redaction policy that keeps secrets out of "
+            "the Rust pump, with the gauge protocol its held-pairs count "
+            "needs; the redaction policy that keeps secrets out of "
             "what they export; and the output sink that frames a run for "
             "GitHub Actions."
         ),
@@ -217,6 +236,7 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
             "cuprum.adapters.echo_metrics",
             "cuprum.adapters.pump_metrics",
             "cuprum.adapters.control_metrics",
+            "cuprum.adapters.gauge_metrics",
             "cuprum.redaction",
             "cuprum.sinks",
         ),
@@ -226,14 +246,18 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
         "title": "Errors",
         "lede": (
             "The exceptions Cuprum raises when a program is unknown, forbidden, "
-            "or too slow, when a stdin producer fails, or when a signal cannot "
-            "reach a child."
+            "or too slow, when a stdin producer or a stream consumer fails, "
+            "when a synchronous call meets a running event loop, or when a "
+            "signal cannot reach a child."
         ),
         "names": (
             "UnknownProgramError",
             "ForbiddenProgramError",
             "TimeoutExpired",
             "StdinSourceError",
+            "ConsumerCancelledError",
+            "LiveStreamError",
+            "RunningEventLoopError",
             "SignalAfterExitError",
             "UnsupportedSignalError",
         ),
@@ -258,6 +282,7 @@ EXTRA_MODULES = (
     "cuprum.adapters.echo_metrics",
     "cuprum.adapters.pump_metrics",
     "cuprum.adapters.control_metrics",
+    "cuprum.adapters.gauge_metrics",
 )
 
 BANNER = """{#

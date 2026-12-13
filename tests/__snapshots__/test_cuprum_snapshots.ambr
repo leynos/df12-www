@@ -15,6 +15,8 @@
     p.cu-api__bases
       code
       code
+      code
+      code
     p.cu-api__summary
     details.cu-api__members
       summary
@@ -129,6 +131,7 @@
             pre
         p.cu-api__summary
         p
+        p
         div.cu-api__section
           h5.cu-api__section-title
           dl.cu-api__fields
@@ -141,6 +144,7 @@
               dt
                 code.cu-api__field-name
               dd
+                code
                 code
                 code
             div.cu-api__field
@@ -196,6 +200,8 @@
           div.cuprum-syntax
             pre
         p.cu-api__summary
+        p
+          code
         div.cu-api__section
           h5.cu-api__section-title
           dl.cu-api__fields
@@ -231,6 +237,11 @@
         div.cu-api__section
           h5.cu-api__section-title
           dl.cu-api__fields
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+                code
             div.cu-api__field
               dt
                 code.cu-api__field-name
@@ -270,6 +281,7 @@
           code
           code
           code
+          code
         p
           code
           code
@@ -309,6 +321,183 @@
         div.cu-api__section
           h5.cu-api__section-title
           dl.cu-api__fields
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+      div.cu-api__member id='SafeCmd.start_bytes'
+        p.cu-api__member-head
+          span.cu-api__kind
+          code
+        div.cu-api__decl
+          div.cuprum-syntax
+            pre
+        p.cu-api__summary
+        p
+          a href='/cuprum/docs/api/commands/#RunningBytesCommand'
+            code
+          code
+          code
+        p
+          code
+          code
+          code
+          code
+        div.cu-api__section
+          h5.cu-api__section-title
+          dl.cu-api__fields
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+                span.cu-api__field-type
+              dd
+                code
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+                span.cu-api__field-type
+              dd
+                code
+                code
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+                span.cu-api__field-type
+              dd
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+                span.cu-api__field-type
+              dd
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+                span.cu-api__field-type
+              dd
+        div.cu-api__section
+          h5.cu-api__section-title
+          dl.cu-api__fields
+            div.cu-api__field
+              dt
+                span.cu-api__field-type
+              dd
+                code
+                code
+        div.cu-api__section
+          h5.cu-api__section-title
+          dl.cu-api__fields
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+                code
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+                code
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+      div.cu-api__member id='SafeCmd.launch_detached'
+        p.cu-api__member-head
+          span.cu-api__kind
+          code
+        div.cu-api__decl
+          div.cuprum-syntax
+            pre
+        p.cu-api__summary
+        p
+          code
+        p
+          code
+        p
+        p
+        div.cu-api__section
+          h5.cu-api__section-title
+          dl.cu-api__fields
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+                span.cu-api__field-type
+              dd
+                code
+                code
+                code
+                code
+                code
+        div.cu-api__section
+          h5.cu-api__section-title
+          dl.cu-api__fields
+            div.cu-api__field
+              dt
+                span.cu-api__field-type
+              dd
+        div.cu-api__section
+          h5.cu-api__section-title
+          dl.cu-api__fields
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+      div.cu-api__member id='SafeCmd.launch_detached_sync'
+        p.cu-api__member-head
+          span.cu-api__kind
+          code
+        div.cu-api__decl
+          div.cuprum-syntax
+            pre
+        p.cu-api__summary
+        p
+          code
+        div.cu-api__section
+          h5.cu-api__section-title
+          dl.cu-api__fields
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+                span.cu-api__field-type
+              dd
+                code
+        div.cu-api__section
+          h5.cu-api__section-title
+          dl.cu-api__fields
+            div.cu-api__field
+              dt
+                span.cu-api__field-type
+              dd
+        div.cu-api__section
+          h5.cu-api__section-title
+          dl.cu-api__fields
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
             div.cu-api__field
               dt
                 code.cu-api__field-name
@@ -399,6 +588,8 @@
           div.cuprum-syntax
             pre
         p.cu-api__summary
+        p
+          code
         div.cu-api__section
           h5.cu-api__section-title
           dl.cu-api__fields
@@ -437,6 +628,11 @@
         div.cu-api__section
           h5.cu-api__section-title
           dl.cu-api__fields
+            div.cu-api__field
+              dt
+                code.cu-api__field-name
+              dd
+                code
             div.cu-api__field
               dt
                 code.cu-api__field-name

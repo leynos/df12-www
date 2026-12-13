@@ -593,18 +593,15 @@ def _dataclass_fields(node: ast.ClassDef) -> list[tuple[str, str]]:
     """Return a dataclass body's own fields as ``(name, parameter)`` pairs."""
     fields: list[tuple[str, str]] = []
     for item in node.body:
-        if (
-            isinstance(item, ast.AnnAssign)
-            and isinstance(item.target, ast.Name)
-            and "ClassVar" not in ast.unparse(item.annotation)
-        ):
-            default = f" = {ast.unparse(item.value)}" if item.value is not None else ""
-            fields.append(
-                (
-                    item.target.id,
-                    f"{item.target.id}: {ast.unparse(item.annotation)}{default}",
-                )
-            )
+        match item:
+            case ast.AnnAssign(
+                target=ast.Name(id=name), annotation=annotation, value=value
+            ):
+                rendered = ast.unparse(annotation)
+                if "ClassVar" in rendered:
+                    continue
+                default = f" = {ast.unparse(value)}" if value is not None else ""
+                fields.append((name, f"{name}: {rendered}{default}"))
     return fields
 
 

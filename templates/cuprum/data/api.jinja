@@ -2218,7 +2218,7 @@
         "doc": {
           "summary": "How one live stream ended, once it has ended.",
           "body": [
-            "A reader reports <code>None</code> while it is live and exactly one member once its terminal state is published. Normal terminal states drain any queued items before iteration stops; <code>FAILED</code> takes precedence over pending items and is raised as <a href=\"/cuprum/docs/api/errors/#LiveStreamError\"><code>LiveStreamError</code></a> instead."
+            "A reader reports <code>None</code> while it is live and exactly one member once its terminal state is published. <code>EOF</code> and <code>TRUNCATED_BY_SETTLEMENT</code> drain any queued items before iteration stops. <code>READER_CLOSED</code> discards them, as does closing the reader after another terminal state is published, which keeps that state; <code>FAILED</code> takes precedence over pending items and is raised as <a href=\"/cuprum/docs/api/errors/#LiveStreamError\"><code>LiveStreamError</code></a> instead."
           ],
           "sections": [
             {

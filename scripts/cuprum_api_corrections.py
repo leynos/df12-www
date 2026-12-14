@@ -80,6 +80,15 @@ CORRECTIONS = (
         "state, which it keeps. Read what is wanted before closing.",
     ),
     Correction(
+        "StreamClosure",
+        None,
+        "Normal terminal states drain any queued items before iteration stops;",
+        "``EOF`` and ``TRUNCATED_BY_SETTLEMENT`` drain any queued items before "
+        "iteration stops. ``READER_CLOSED`` discards them, as does closing the "
+        "reader after another terminal state is published, which keeps that "
+        "state;",
+    ),
+    Correction(
         "BytesCommandResult",
         None,
         "``None`` means capture was disabled.",

@@ -66,10 +66,13 @@ assert [stage.exit_code for stage in result.stages] == [0, 0]
     window, a close can fail, and a producer can ignore the broken pipe, so a
     pipeline that must end whatever its producer does still needs a
     <code>timeout=</code>, which bounds the stage waits and output
-    collection. It does not bound the final drain of
-    <a href="/cuprum/docs/guides/observe/#hook-backpressure">awaitable observe hooks</a>,
-    which runs outside it, so a hook that never finishes still holds the
-    pipeline open. The drain window belongs to the Python pump; a
+    collection. Two waits sit outside it: a
+    <a href="/cuprum/docs/guides/output/#keep-less">file-backed capture</a>
+    whose spill write is stalled on an unresponsive filesystem holds
+    settlement until the write returns, and the final drain of
+    <a href="/cuprum/docs/guides/observe/#hook-backpressure">awaitable observe hooks</a>
+    runs after it, so a hook that never finishes still holds the pipeline
+    open. The drain window belongs to the Python pump; a
     hop handed to the native
     <a href="/cuprum/internals/rust-extension/">Rust pump</a> has no such
     window, and keeps a producer that never stops writing busy for as long as
@@ -80,7 +83,8 @@ assert [stage.exit_code for stage in result.stages] == [0, 0]
     once every stage has exited, unlike a single command's, and a pipeline
     <code>timeout=</code> bounds the collection of output after the stages
     exit as well as the wait for them, so a descendant holding a pipe cannot
-    keep the run open past its deadline.
+    keep the run open past its deadline. A stalled spill write is the
+    exception, as above.
   </p>
 </section>
 

@@ -589,9 +589,9 @@ def _clean(text: str | None) -> str | None:
     return inspect.cleandoc(text)
 
 
-def _dataclass_fields(node: ast.ClassDef) -> list[tuple[str, str]]:
-    """Return a dataclass body's own fields as ``(name, parameter)`` pairs."""
-    fields: list[tuple[str, str]] = []
+def _dataclass_fields(node: ast.ClassDef) -> list[tuple[str, str | None]]:
+    """Return a class body's field declarations; a ``ClassVar`` maps to ``None``."""
+    fields: list[tuple[str, str | None]] = []
     for item in node.body:
         match item:
             case ast.AnnAssign(
@@ -599,30 +599,39 @@ def _dataclass_fields(node: ast.ClassDef) -> list[tuple[str, str]]:
             ):
                 rendered = ast.unparse(annotation)
                 if "ClassVar" in rendered:
+                    fields.append((name, None))
                     continue
                 default = f" = {ast.unparse(value)}" if value is not None else ""
                 fields.append((name, f"{name}: {rendered}{default}"))
     return fields
 
 
-def _class_signature(node: ast.ClassDef, module: str, resolver: _Resolver) -> str:
-    """Render a class's constructor from ``__init__`` or its dataclass fields.
+def _field_table(
+    node: ast.ClassDef, module: str, resolver: _Resolver
+) -> dict[str, str | None] | None:
+    """Return the field table ``dataclasses._process_class`` builds, or ``None``."""
+    ancestry = _linearize(node, module, resolver)[1:]
+    if "dataclass" not in _decorators(node):
+        for owner, ancestor in ancestry:
+            if "dataclass" in _decorators(ancestor):
+                return _field_table(ancestor, owner, resolver)
+        return None
+    table: dict[str, str | None] = {}
+    for owner, ancestor in reversed(ancestry):
+        table.update(_field_table(ancestor, owner, resolver) or {})
+    table.update(_dataclass_fields(node))
+    return table
 
-    A dataclass inherits the fields of its dataclass ancestors, so they are
-    gathered as :mod:`dataclasses` does: in reverse method resolution order,
-    with a field the subclass redeclares keeping its ancestor's position and
-    taking the subclass's annotation and default.
-    """
+
+def _class_signature(node: ast.ClassDef, module: str, resolver: _Resolver) -> str:
+    """Render a constructor from ``__init__`` or in ``dataclasses.fields()`` order."""
     for item in node.body:
         if isinstance(item, ast.FunctionDef) and item.name == "__init__":
             return _signature(item, drop_self=True)
-    if "dataclass" not in _decorators(node):
+    table = _field_table(node, module, resolver)
+    if table is None or "dataclass" not in _decorators(node):
         return ""
-    params: dict[str, str] = {}
-    for _owner, ancestor in reversed(_linearize(node, module, resolver)):
-        if ancestor is node or "dataclass" in _decorators(ancestor):
-            params.update(_dataclass_fields(ancestor))
-    return f"({', '.join(params.values())})"
+    return f"({', '.join(param for param in table.values() if param is not None)})"
 
 
 def _module_members(

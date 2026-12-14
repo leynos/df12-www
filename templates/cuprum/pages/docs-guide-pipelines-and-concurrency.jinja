@@ -87,8 +87,11 @@ assert [stage.exit_code for stage in result.stages] == [0, 0]
     once every stage has exited, unlike a single command's, and a pipeline
     <code>timeout=</code> bounds the collection of output after the stages
     exit as well as the wait for them, so a descendant holding a pipe cannot
-    keep the run open past its deadline. A stalled spill write is the
-    exception, as above.
+    keep the run open past its deadline. The exceptions are the ones above:
+    output echoed into a blocking sink keeps the event loop blocked, and the
+    deadline with it, for as long as the descendant writes; a stalled spill
+    write holds settlement; and the observe-hook drain runs after the
+    deadline.
   </p>
 </section>
 

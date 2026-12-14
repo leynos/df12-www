@@ -60,7 +60,7 @@
     {'when': 'Timeout expires', 'then': 'The same teardown, then TimeoutExpired carrying whatever output was captured, a timeout event, and a WARNING on the cuprum.timeout logger. The deadline covers reading output after the child exits, too. With process-group ownership the group is signalled, so a descendant holding a pipe open is reclaimed.'},
     {'when': 'An observe hook raises', 'then': 'The run fails with the hook’s own exception type. A hook that must never affect a run catches its own errors. An awaitable hook is held to 256 unfinished tasks per run, and at that ceiling line reading waits for it.'},
   ],
-  'takeaway': 'A command that was never authorized is never spawned, and a spawned command is always reaped, however the run ends.',
+  'takeaway': 'A command that was never authorized is never spawned, and a managed child is always reaped, however the run ends. A detached worker is the caller’s to reap: it can exit while its launcher is still running.',
   'source': 'Source: cuprum/sh/, cuprum/_command_internals.py, and docs/users-guide.md at ' ~ cuprum_tag,
 } %}
 {% set pipeline = {

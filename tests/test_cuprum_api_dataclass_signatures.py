@@ -15,7 +15,7 @@ import tempfile
 import textwrap
 from pathlib import Path
 
-from hypothesis import given, settings
+from hypothesis import example, given, reject, settings
 from hypothesis import strategies as st
 
 from scripts.cuprum_api_parser import load_api
@@ -167,34 +167,37 @@ def _execute(path: Path) -> type | None:
     return getattr(module, module.__all__[0])
 
 
-def _expected_signature(cls: type, classes: list[_Class]) -> str:
-    """Render ``dataclasses.fields(cls)`` from the declarations that made them.
+def _interpreter_signature(cls: type) -> str:
+    """Render ``dataclasses.fields(cls)`` from the interpreter's own ``Field`` objects.
 
-    Each field is rendered from the nearest dataclass in ``__mro__`` that
-    declares it, which is the declaration :mod:`dataclasses` keeps.
+    Each parameter is spelt from the field's resolved type, its default, and
+    its ``kw_only`` flag, in the notation the generated source uses, so the
+    oracle never reads the drawn declarations.
     """
-    declared = {name: (is_dc, decl) for name, is_dc, _, decl in classes}
-    params = []
     assert dc.is_dataclass(cls)
+    params = []
     for item in dc.fields(cls):
-        owner = next(
-            ancestor.__name__
-            for ancestor in cls.__mro__
-            if declared.get(ancestor.__name__, (False, {}))[0]
-            and item.name in declared[ancestor.__name__][1]
-        )
-        params.append(_render(item.name, declared[owner][1][item.name], owner))
+        assert isinstance(item.type, type)
+        if item.kw_only:
+            assert item.default is dc.MISSING
+            default = "dc.field(kw_only=True)"
+        else:
+            default = repr(item.default)
+        params.append(f"{item.name}: {item.type.__name__} = {default}")
     return f"({', '.join(params)})"
 
 
 @given(_dataclass_hierarchies())
-@settings(max_examples=60, deadline=None)
+# A class variable that hides an inherited field, which sampling can miss.
+@example([("K0", True, [], {"a": "field"}), ("K1", True, ["K0"], {"a": "classvar"})])
+@settings(max_examples=200, deadline=None)
 def test_dataclass_signatures_match_the_interpreter(classes: list[_Class]) -> None:
     """The rendered constructor lists ``dataclasses.fields()`` in order.
 
     The generated module is imported so that :mod:`dataclasses` itself is
-    the oracle; a hierarchy Python refuses, such as one with no consistent
-    method resolution order, is skipped.
+    the oracle for each field's name, position, type, default, and
+    ``kw_only`` flag. A hierarchy Python refuses, such as one with no
+    consistent method resolution order, is discarded rather than passed.
     """
     with tempfile.TemporaryDirectory() as directory:
         package = Path(directory) / "pkg"
@@ -203,6 +206,6 @@ def test_dataclass_signatures_match_the_interpreter(classes: list[_Class]) -> No
         source.write_text(_hierarchy_module(classes), encoding="utf-8")
         cls = _execute(source)
         if cls is None:
-            return
+            reject()
         (entry,) = load_api(Path(directory), "pkg")
-    assert entry.signature == _expected_signature(cls, classes)
+    assert entry.signature == _interpreter_signature(cls)

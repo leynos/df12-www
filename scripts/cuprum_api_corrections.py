@@ -10,7 +10,7 @@ whether the release fixed the passages and removes the corrections it fixed.
 
 Examples
 --------
->>> apply_corrections([], "0.2.0b3")
+>>> apply_corrections([], "0.2.0b3", corrections=())
 []
 """
 
@@ -73,10 +73,11 @@ CORRECTIONS = (
         None,
         "Iteration ends normally for ``EOF``, ``READER_CLOSED``, and "
         "``TRUNCATED_BY_SETTLEMENT``, draining any queued chunks first.",
-        "Iteration ends normally for ``EOF`` and ``TRUNCATED_BY_SETTLEMENT``, "
-        "draining any queued chunks first. ``aclose()`` ends it with "
-        "``READER_CLOSED`` and discards whatever is still queued, so read what "
-        "is wanted before closing.",
+        "Iteration ends normally for ``EOF`` and ``TRUNCATED_BY_SETTLEMENT`` "
+        "once the chunks already queued have been read. ``aclose()`` discards "
+        "whatever is still queued and ends iteration: it publishes "
+        "``READER_CLOSED``, unless the stream had already reached a terminal "
+        "state, which it keeps. Read what is wanted before closing.",
     ),
     Correction(
         "BytesCommandResult",

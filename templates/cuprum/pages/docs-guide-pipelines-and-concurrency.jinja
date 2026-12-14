@@ -66,7 +66,11 @@ assert [stage.exit_code for stage in result.stages] == [0, 0]
     window, a close can fail, and a producer can ignore the broken pipe, so a
     pipeline that must end whatever its producer does still needs a
     <code>timeout=</code>, which bounds the stage waits and output
-    collection. Two waits sit outside it: a
+    collection while the event loop stays responsive. By default each
+    echoed write and flush runs on the loop, so a blocking echo sink delays
+    the timeout until the write returns;
+    <a href="/cuprum/docs/guides/output/#bounded-delivery"><code>delivery=BoundedDelivery(...)</code></a>
+    moves echo off the loop. Two waits sit outside the timeout altogether: a
     <a href="/cuprum/docs/guides/output/#keep-less">file-backed capture</a>
     whose spill write is stalled on an unresponsive filesystem holds
     settlement until the write returns, and the final drain of

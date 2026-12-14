@@ -10,6 +10,7 @@ check what the generator makes of each.
 
 from __future__ import annotations
 
+import functools
 import shutil
 import string
 import subprocess
@@ -699,6 +700,13 @@ def test_check_mode_reports_drift(
     )
     monkeypatch.setattr(
         builder, "load_api", lambda path, _package, _extra=(): load_api(path, "pkg")
+    )
+    # Cuprum's docstring corrections belong to its documented release, not
+    # to this fixture package.
+    monkeypatch.setattr(
+        builder,
+        "apply_corrections",
+        functools.partial(builder.apply_corrections, corrections=()),
     )
     output = tmp_path / "api.jinja"
     pages = _pages_config(tmp_path / "pages.yaml", "1.0")

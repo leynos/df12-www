@@ -918,12 +918,12 @@
                 {
                   "name": "stdout",
                   "type": "",
-                  "description": "Captured standard output, or <code>None</code> when capture was disabled."
+                  "description": "Captured standard output, or <code>None</code> when the stream was not captured or a <a href=\"/cuprum/docs/api/commands/#FileBackedCapture\"><code>FileBackedCapture</code></a> spilled it to a file; the stream's <code>captures</code> record tells the two apart."
                 },
                 {
                   "name": "stderr",
                   "type": "",
-                  "description": "Captured standard error, or <code>None</code> when capture was disabled."
+                  "description": "Captured standard error, or <code>None</code> when the stream was not captured or a <a href=\"/cuprum/docs/api/commands/#FileBackedCapture\"><code>FileBackedCapture</code></a> spilled it to a file; the stream's <code>captures</code> record tells the two apart."
                 },
                 {
                   "name": "started_at",
@@ -1350,7 +1350,7 @@
                 {
                   "name": "stdout",
                   "type": "",
-                  "description": "Captured bytes. <code>b&quot;&quot;</code> means captured and empty; <code>None</code> means capture was disabled."
+                  "description": "Captured bytes. <code>b&quot;&quot;</code> means captured and empty; <code>None</code> means the stream was not captured, or that a spilled <a href=\"/cuprum/docs/api/commands/#FileBackedCapture\"><code>FileBackedCapture</code></a> could not be read back, which the stream's <code>captures</code> record reports as <code>storage_failed</code>."
                 },
                 {
                   "name": "stderr",
@@ -1995,7 +1995,7 @@
         "doc": {
           "summary": "An independent byte reader over one stream of a running command.",
           "body": [
-            "Iterate the reader with <code>async for</code> to receive <a href=\"/cuprum/docs/api/commands/#ByteChunk\"><code>ByteChunk</code></a> values in per-stream order. Iteration ends normally for <code>EOF</code>, <code>READER_CLOSED</code>, and <code>TRUNCATED_BY_SETTLEMENT</code>, draining any queued chunks first. A <code>FAILED</code> stream raises <a href=\"/cuprum/docs/api/errors/#LiveStreamError\"><code>LiveStreamError</code></a> instead, chained to the original cause.",
+            "Iterate the reader with <code>async for</code> to receive <a href=\"/cuprum/docs/api/commands/#ByteChunk\"><code>ByteChunk</code></a> values in per-stream order. Iteration ends normally for <code>EOF</code> and <code>TRUNCATED_BY_SETTLEMENT</code>, draining any queued chunks first. <code>aclose()</code> ends it with <code>READER_CLOSED</code> and discards whatever is still queued, so read what is wanted before closing. A <code>FAILED</code> stream raises <a href=\"/cuprum/docs/api/errors/#LiveStreamError\"><code>LiveStreamError</code></a> instead, chained to the original cause.",
             "<code>wait_eof()</code> observes only this stream's end, which may arrive while the other stream and the child remain live. <code>aclose()</code> closes only this reader; it does not stop the child, the other stream, or the capture.",
             "The reader is not thread-safe and must be used from the event loop that runs the command. One consumer per reader is supported; a second concurrent consumer would split the stream between them."
           ],
@@ -5648,7 +5648,7 @@
                     {
                       "name": "",
                       "type": "str | None",
-                      "description": "The final stage's captured standard output, or <code>None</code> when capture was disabled."
+                      "description": "The final stage's captured standard output, or <code>None</code> when it was not captured or a <a href=\"/cuprum/docs/api/commands/#FileBackedCapture\"><code>FileBackedCapture</code></a> spilled it to a file."
                     }
                   ]
                 }
@@ -5820,7 +5820,7 @@
                     {
                       "name": "",
                       "type": "bytes | None",
-                      "description": "The final stage's captured standard output bytes, or <code>None</code> when capture was disabled."
+                      "description": "The final stage's captured standard output bytes, or <code>None</code> when it was not captured or a spilled <a href=\"/cuprum/docs/api/commands/#FileBackedCapture\"><code>FileBackedCapture</code></a> could not be read back."
                     }
                   ]
                 }

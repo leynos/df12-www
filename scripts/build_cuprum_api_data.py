@@ -31,9 +31,11 @@ from ruamel.yaml.error import YAMLError
 
 if __package__:
     from .atomic_write import atomic_write
+    from .cuprum_api_corrections import apply_corrections
     from .cuprum_api_parser import SECTION_NAMES, ApiEntry, Docstring, Member, load_api
 else:
     from atomic_write import atomic_write
+    from cuprum_api_corrections import apply_corrections
     from cuprum_api_parser import SECTION_NAMES, ApiEntry, Docstring, Member, load_api
 
 #: The reference pages, in reading order: slug, title, lede, and the exported
@@ -891,11 +893,16 @@ def main(argv: list[str] | None = None) -> int:
         before anything is written.
     ReleaseMismatchError
         When the checkout is not the release ``config/pages.yaml`` documents.
+    CorrectionError
+        When the docstring corrections in :mod:`cuprum_api_corrections` were
+        written for another release, or no longer match the source.
     """
     args = parse_args(argv)
     identity = source_identity(args.cuprum_root)
-    check_release(identity, documented_release(args.pages_config))
-    groups = group_entries(load_api(args.cuprum_root, "cuprum", EXTRA_MODULES))
+    release = documented_release(args.pages_config)
+    check_release(identity, release)
+    entries = load_api(args.cuprum_root, "cuprum", EXTRA_MODULES)
+    groups = group_entries(apply_corrections(entries, release))
     rendered = render(groups, identity)
     if args.check:
         current = (

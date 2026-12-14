@@ -1194,6 +1194,22 @@ to a commit that does not contain them. Ignored files, such as a locally built
 extension, do not count. An unreadable or malformed `config/pages.yaml` raises
 `PagesConfigError`.
 
+The site documents the published release, so where a docstring in that release
+misdescribes it, the reference is corrected rather than left wrong until the
+next release. `scripts/cuprum_api_corrections.py` holds each correction as an
+exact passage of one docstring and its replacement, applied to the parsed
+docstrings before rendering, so the committed `api.jinja` is still exactly what
+the generator produces. A passage that is missing or occurs more than once
+raises `CorrectionMismatchError`. The corrections are tied to one release by
+`CORRECTED_RELEASE`. Against any other release the generator raises
+`CorrectionExpiredError`, and `tests/test_cuprum_api_corrections.py` fails as
+soon as `cuprum_pypi` moves, even without a checkout. When the release moves,
+check the passages reported in `UPSTREAM_ISSUE` against it, delete each
+correction it fixes, move `CORRECTED_RELEASE` for any it does not, and delete
+the module, its call in `main()`, and its test once nothing is left to correct.
+The 0.2.0-beta3 corrections are reported upstream as
+[leynos/cuprum#834](https://github.com/leynos/cuprum/issues/834).
+
 The guides under `/cuprum/docs/guides/` are written for the site, each a
 template that sets `guide_slug` and extends `pages/_docs_guide.jinja`, with its
 title and summary in `docs_guides` in `data/docs.jinja`. Their code is not

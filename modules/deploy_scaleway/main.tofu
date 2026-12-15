@@ -1,26 +1,27 @@
 locals {
-  use_github_ssh         = trimspace(var.github_ssh_private_key) != ""
-  github_repo_url        = local.use_github_ssh ? "git@github.com:${var.github_owner}/${var.github_repo}.git" : "https://github.com/${var.github_owner}/${var.github_repo}.git"
-  github_token_basic_b64 = base64encode("x-access-token:${var.github_token}")
+  use_github_ssh    = trimspace(var.github_ssh_private_key) != ""
+  github_repo_url   = local.use_github_ssh ? "git@github.com:${var.github_owner}/${var.github_repo}.git" : "https://github.com/${var.github_owner}/${var.github_repo}.git"
+  github_https_auth = var.github_token == "" ? "" : base64encode("x-access-token:${var.github_token}")
+  github_auth       = local.use_github_ssh ? var.github_ssh_private_key : local.github_https_auth
 }
 
 locals {
   git_clone_cmd_https = <<-EOC
-    if [ -z "${var.github_token}" ]; then
+    if [ -z "$DF12_GITHUB_AUTH" ]; then
       echo "github_token must be provided when github_ssh_private_key is empty" >&2
       exit 1
     fi
     cat >"$DIR/git.cfg" <<EOF
     [http]
-        extraheader = AUTHORIZATION: Basic ${local.github_token_basic_b64}
+        extraheader = AUTHORIZATION: Basic $DF12_GITHUB_AUTH
     EOF
     export GIT_TERMINAL_PROMPT=0
     git -c include.path="$DIR/git.cfg" \
-        clone --depth 1 --branch "${var.github_branch}" "${local.github_repo_url}" "$REPO_DIR" >/dev/null
+        clone --quiet --depth 1 --branch "${var.github_branch}" "${local.github_repo_url}" "$REPO_DIR" >/dev/null
   EOC
 
   git_clone_cmd_ssh = <<-EOC
-    if [ -z "${var.github_ssh_private_key}" ]; then
+    if [ -z "$DF12_GITHUB_AUTH" ]; then
       echo "github_ssh_private_key must be provided when github_token is empty" >&2
       exit 1
     fi
@@ -30,12 +31,10 @@ locals {
       ssh-keyscan github.com >"$DIR/known_hosts" 2>/dev/null
     else
       cat >"$DIR/known_hosts" <<'EOF'
-${var.github_known_hosts}
-EOF
+    ${var.github_known_hosts}
+    EOF
     fi
-    cat >"$DIR/github_key" <<'EOF'
-${var.github_ssh_private_key}
-EOF
+    printf '%s\n' "$DF12_GITHUB_AUTH" >"$DIR/github_key"
     chmod 600 "$DIR/github_key"
     cat >"$DIR/ssh_config" <<EOF
     Host github.com
@@ -46,7 +45,7 @@ EOF
     EOF
     export GIT_TERMINAL_PROMPT=0
     GIT_SSH_COMMAND="ssh -F \"$DIR/ssh_config\"" \
-        git clone --depth 1 --branch "${var.github_branch}" "${local.github_repo_url}" "$REPO_DIR" >/dev/null
+        git clone --quiet --depth 1 --branch "${var.github_branch}" "${local.github_repo_url}" "$REPO_DIR" >/dev/null
   EOC
 
   git_clone_cmd = local.use_github_ssh ? local.git_clone_cmd_ssh : local.git_clone_cmd_https
@@ -60,6 +59,10 @@ data "external" "git_sync" {
     DIR=$(mktemp -d)
     REPO_DIR="$DIR/repo"
     trap 'rm -rf "$DIR"' EXIT
+    DF12_GITHUB_AUTH=$(cat <<'AUTH'
+${local.github_auth}
+AUTH
+    )
     ${local.git_clone_cmd}
     cd "$REPO_DIR"
     echo "{\"commit\":\"$(git rev-parse HEAD)\"}"
@@ -72,23 +75,42 @@ resource "null_resource" "deploy" {
     commit = data.external.git_sync.result.commit
   }
 
+  # OpenTofu redacts every line from the credential-bearing provisioner.
+  # Keep the public status message separate and independent of its inputs.
   provisioner "local-exec" {
+    quiet   = true
+    command = "echo 'Building the site, syncing to Scaleway and purging the Cloudflare cache. Detailed output is hidden to protect credentials.'"
+  }
+
+  provisioner "local-exec" {
+    interpreter = ["bash", "-c"]
     command     = <<EOT
       set -euo pipefail
       command -v aws >/dev/null 2>&1 || { echo "aws CLI not found on PATH" >&2; exit 1; }
       command -v git >/dev/null 2>&1 || { echo "git not found on PATH" >&2; exit 1; }
       command -v curl >/dev/null 2>&1 || { echo "curl not found on PATH" >&2; exit 1; }
       command -v bun >/dev/null 2>&1 || { echo "bun not found on PATH" >&2; exit 1; }
-      echo "Syncing site to Scaleway Object Storage..."
       DIR=$(mktemp -d)
       REPO_DIR="$DIR/repo"
       trap 'rm -rf "$DIR"' EXIT
+      # Keep auth out of the command OpenTofu prints on failure and out of
+      # the environment inherited by the build.
+      export -n DF12_GITHUB_AUTH
       ${local.git_clone_cmd}
+      unset DF12_GITHUB_AUTH
       git -C "$REPO_DIR" checkout -q "${data.external.git_sync.result.commit}"
-      echo "Installing dependencies..."
-      bun install --cwd "$REPO_DIR"
-      echo "Building static assets..."
-      bun run --cwd "$REPO_DIR" build
+      # OpenTofu may replay raw output in failure diagnostics.
+      run_bun() {
+        local stage="$1" status
+        shift
+        bun "$@" >/dev/null 2>&1 || {
+          status=$?
+          echo "$stage failed (exit $status)" >&2
+          return "$status"
+        }
+      }
+      run_bun "Dependency installation" install --cwd "$REPO_DIR"
+      run_bun "Site build" run --cwd "$REPO_DIR" build
       test -d "$REPO_DIR/${var.site_path}" || { echo "Site path '$REPO_DIR/${var.site_path}' not found" >&2; exit 1; }
       test -f "$REPO_DIR/${var.site_path}/index.html" || { echo "Expected index.html at '$REPO_DIR/${var.site_path}/index.html'" >&2; exit 1; }
       test -d "$REPO_DIR/${var.site_path}/assets" || { echo "Expected assets directory at '$REPO_DIR/${var.site_path}/assets'" >&2; exit 1; }
@@ -119,22 +141,19 @@ resource "null_resource" "deploy" {
           local args=("$@")
           cmd+=("$${args[@]}")
         fi
-        cmd+=(--cache-control "$cache_control" --acl public-read)
+        cmd+=(--only-show-errors --cache-control "$cache_control" --acl public-read)
         "$${cmd[@]}"
       }
-      echo "Syncing versioned static assets with long-lived cache headers..."
       sync_to_s3 "public, max-age=31536000, immutable" \
         --exclude ".DS_Store" \
         --exclude "*.html" \
         --exclude "assets/site.css"
-      echo "Syncing HTML documents with short-lived cache headers..."
       sync_to_s3 "public, max-age=0, must-revalidate" \
         --exclude ".DS_Store" \
         --exclude "*" \
         --include "index.html" \
         --include "*.html" \
         --include "assets/site.css"
-      echo "Purging Cloudflare cache..."
       CF_RESP_FILE="$DIR/cf_purge_response.json"
       CF_HEADER_FILE="$DIR/cf_purge_headers.txt"
       curl -sS -o "$CF_RESP_FILE" -D "$CF_HEADER_FILE" \
@@ -177,12 +196,11 @@ if status_code != 200 or not success or errors:
     )
     sys.exit(0)
 PY
-        echo "Cloudflare cache purge succeeded."
       fi
-      echo "Deployment complete."
     EOT
     working_dir = path.module
     environment = {
+      DF12_GITHUB_AUTH      = local.github_auth
       AWS_ACCESS_KEY_ID     = var.scaleway_access_key
       AWS_SECRET_ACCESS_KEY = var.scaleway_secret_key
       AWS_DEFAULT_REGION    = var.bucket_region

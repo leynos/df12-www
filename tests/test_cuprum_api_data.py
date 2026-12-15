@@ -873,10 +873,16 @@ def test_main_renders_a_correction_supplied_to_the_real_apply_corrections(
             entries, release, corrections=[correction]
         ),
     )
-    assert builder.main(_fixture_args(root, output, CORRECTED_RELEASE)) == 0
+    assert builder.main(_fixture_args(root, output, CORRECTED_RELEASE)) == 0, (
+        "a run documented at the corrected release should have generated the data"
+    )
     rendered = output.read_text(encoding="utf-8")
-    assert "What to run instead." in rendered
-    assert "What to run." not in rendered
+    assert "What to run instead." in rendered, (
+        "the supplied correction's replacement text is missing from the output"
+    )
+    assert "What to run." not in rendered, (
+        "the passage the correction replaces is still in the output"
+    )
 
 
 def _write_module(root: PathType, relative: str, source: str) -> None:

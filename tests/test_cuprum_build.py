@@ -235,7 +235,7 @@ def test_the_quote_citation_leads_with_the_cat_face(built_site: Path) -> None:
     ``aria-hidden``; asserting both the order and the hiding here keeps a
     template edit from dropping the face or exposing it to a screen reader.
     """
-    assert built_site.is_dir()
+    assert built_site.is_dir(), "the site was not built, so the home page is absent"
     cite = _soup(PUBLIC_CUPRUM / "index.html").select_one(
         "blockquote.cu-renegade__quote cite"
     )
@@ -243,7 +243,9 @@ def test_the_quote_citation_leads_with_the_cat_face(built_site: Path) -> None:
     icon = cite.select_one("svg")
     assert icon is not None, "the cat face is gone from the byline"
     assert icon.get("aria-hidden") == "true", "a decorative icon must be hidden"
-    assert cite.get_text(strip=True) == "Copper, senior pipeline dispatcher"
+    assert cite.get_text(strip=True) == "Copper, senior pipeline dispatcher", (
+        "the citation text beside the cat face changed"
+    )
     # ``Tag.__eq__`` compares markup, so an identical icon elsewhere would
     # match; the identity check keeps the order assertion about this node.
     icon_at, label_at = (

@@ -44,6 +44,57 @@ assert [stage.exit_code for stage in result.stages] == [0, 0]
   </p>
 </section>
 
+<section aria-labelledby="early-close">
+  <h2 id="early-close">When a stage stops reading early</h2>
+  <p>
+    A later stage can exit before an earlier one has finished writing, as
+    <code>head</code> does. Cuprum then keeps draining the earlier stage's
+    output for a bounded window, so a producer that writes a finite burst
+    usually finishes normally. Since 0.2.0-beta3, when that window expires
+    Cuprum attempts to close its end of the pipe rather than leave it open
+    and unread. A producer still writing then meets a broken pipe and
+    normally exits non-zero, so the pipeline settles promptly instead of
+    waiting on a stage blocked behind a full pipe.
+  </p>
+  <p>
+    That exit counts like any other failure. It can be the pipeline's first,
+    so <code>ok</code> is <code>False</code> with the producer as
+    <code>failure_index</code>, and fail-fast terminates any stage still
+    running, including a downstream one that had stopped reading but not yet
+    exited; every stage's exit status and output stay on
+    <code>stages</code>. The release is best-effort: a burst can outlast the
+    window, a close can fail, and a producer can ignore the broken pipe, so a
+    pipeline that must end whatever its producer does still needs a
+    <code>timeout=</code>, which bounds the stage waits and output
+    collection while the event loop stays responsive. By default each
+    echoed write and flush runs on the loop, so a blocking echo sink delays
+    the timeout until the write returns;
+    <a href="/cuprum/docs/guides/output/#bounded-delivery"><code>delivery=BoundedDelivery(...)</code></a>
+    moves echo off the loop. Two waits sit outside the timeout altogether: a
+    <a href="/cuprum/docs/guides/output/#keep-less">file-backed capture</a>
+    whose spill write is stalled on an unresponsive filesystem holds
+    settlement until the write returns, and the final drain of
+    <a href="/cuprum/docs/guides/observe/#hook-backpressure">awaitable observe hooks</a>
+    runs after it, so a hook that never finishes still holds the pipeline
+    open. The drain window belongs to the Python pump; a
+    hop handed to the native
+    <a href="/cuprum/internals/rust-extension/">Rust pump</a> has no such
+    window, and keeps a producer that never stops writing busy for as long as
+    it writes.
+  </p>
+  <p>
+    A pipeline's <code>on_line</code> callback that raises is reported only
+    once every stage has exited, unlike a single command's, and a pipeline
+    <code>timeout=</code> bounds the collection of output after the stages
+    exit as well as the wait for them, so a descendant holding a pipe cannot
+    keep the run open past its deadline. The exceptions are the ones above:
+    output echoed into a blocking sink keeps the event loop blocked, and the
+    deadline with it, for as long as the descendant writes; a stalled spill
+    write holds settlement; and the observe-hook drain runs after the
+    deadline.
+  </p>
+</section>
+
 <section aria-labelledby="concurrent">
   <h2 id="concurrent">Run commands side by side</h2>
   <p>

@@ -44,7 +44,7 @@
         statuses=['preview'], meta='Optional backend · not required · native wheels for CPython 3.12 and later · describes Cuprum ' ~ cuprum_version,
         art_image=valve_art, stamp='Technical preview') %}
         {{ ui.button('Read backend selection', '#selection', icon='arrow-down') }}
-        {{ ui.button('ADR-001', src ~ 'docs/adr-001-rust-extension.md', variant='outline', icon='external') }}
+        {{ ui.button('ADR-001', src ~ 'docs/adrs/adr-0001-rust-extension.md', variant='outline', icon='external') }}
       {% endcall %}
       {{ ui.routemap(sections, 'Annex R') }}
 
@@ -75,7 +75,8 @@
           Other platforms, and free-threaded builds, install the pure-Python
           wheel, as does the source distribution, whose build never compiles
           the extension; Windows arm64 is planned for a later beta. To build
-          for another platform, use a checkout with Rust 1.85 or later and
+          for another platform, use a checkout with Rust 1.88 or later, the floor
+          since 0.2.0-beta3, and
           <code>maturin develop</code>.
         </p>
         {% endcall %}
@@ -156,6 +157,20 @@ False
           <code>PumpMetricsHook</code> with <code>observe_pump</code>; its
           labels are drawn from that closed set, so the series count is fixed.
         </p>
+        <p>
+          A hop that is handed over now acquires its descriptor pair before it
+          first awaits, so a pipe closed meanwhile cannot release its number to
+          another pipeline and leave the worker reading the wrong pipe; a
+          failed acquisition falls back to the Python pump. Since 0.2.0-beta3
+          the pump channel reports that hold as a <code>handoff_hold</code>
+          event, and the hand-off counter tells <code>drain_failed</code>,
+          <code>drain_cancelled</code>, <code>hold_observer_shutdown</code>,
+          and <code>submission_abandoned</code> apart. Give every
+          <code>PumpMetricsHook</code> that reports to one collector the same
+          <code>HeldPairCounterRegistry</code>, and a collector that
+          implements <code>GaugeMetricsCollector</code> also receives
+          <code>cuprum_rust_pump_held_pairs</code>.
+        </p>
       </div>
       {% endcall %}
 
@@ -177,7 +192,12 @@ False
             the stream boundary, and a <code>RustStreamError</code> enum at
             the PyO3 boundary maps every native failure to the same Python
             exception the pure path would raise, so both backends fail the
-            same way.
+            same way. Since 0.2.0-beta3, property tests drive the compiled
+            consume boundary with generated valid and malformed UTF-8 against
+            the Python consumer and agree byte for byte, with the replay
+            evidence committed, and native UTF-8 decoding uses
+            <code>encoding_rs</code>, so its cost stays linear in malformed
+            input.
           </p>
         </div>
         <div class="cu-prose">
@@ -200,8 +220,8 @@ False
         </div>
       </div>
       <div class="cu-card-grid">
-        {{ ui.card('ADR-001 · Optional Rust extension', 'Why stream operations, why optional, and the fallback strategy.', number='Decision · Proposed', href=src ~ 'docs/adr-001-rust-extension.md') }}
-        {{ ui.card('ADR-002 · Additional Rust components', 'The consume and raw-sink proposals, and the evidence each must produce.', number='Decision', href=src ~ 'docs/adr-002-additional-rust-components.md') }}
+        {{ ui.card('ADR-001 · Optional Rust extension', 'Why stream operations, why optional, and the fallback strategy.', number='Decision · Proposed', href=src ~ 'docs/adrs/adr-0001-rust-extension.md') }}
+        {{ ui.card('ADR-002 · Additional Rust components', 'The consume and raw-sink proposals, and the evidence each must produce.', number='Decision', href=src ~ 'docs/adrs/adr-0002-additional-rust-components.md') }}
         {{ ui.card('Send feedback', 'Tried the native path? Report what you measured, or what declined, on the issue tracker.', number='Issues', href=repository_url ~ '/issues') }}
       </div>
       {% endcall %}

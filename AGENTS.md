@@ -226,7 +226,10 @@ Cuprum checkout (`CUPRUM_SOURCE`, default `../cuprum`) into
 `templates/cuprum/data/api.jinja`, and `make check-cuprum-api-data` fails when
 that file has drifted. Never edit the generated file; when Cuprum exports a new
 name, place it in a group in `scripts/build_cuprum_api_data.py` or the build
-refuses to run. See section 5.5 of the
+refuses to run. Where the documented release's own docstrings are wrong,
+`scripts/cuprum_api_corrections.py` corrects them at build time; it fails the
+build once `cuprum_pypi` moves past the release it was written for, so review
+and remove its corrections when bumping. See section 5.5 of the
 [Developer's Guide](docs/developers-guide.md).
 
 rstest-bdd is sewn rather than printed: felt patches, running stitches,

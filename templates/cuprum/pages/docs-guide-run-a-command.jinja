@@ -10,7 +10,9 @@
     A command starts as a program in a catalogue. {{ api.ref('sh.make') }}
     consults the catalogue and returns a builder; calling the builder makes
     a {{ api.ref('SafeCmd') }}, an exact argument vector for that program;
-    running it returns a {{ api.ref('CommandResult') }}. The default
+    running it returns a {{ api.ref('CommandResult') }}, which for a default
+    run is the narrower {{ api.ref('CapturedResult') }}, whose
+    <code>stdout</code> and <code>stderr</code> are always strings. The default
     catalogue holds common tools such as <code>ECHO</code>, <code>GIT</code>,
     and <code>TAR</code>. For an application's own executable, build a
     catalogue that names it:
@@ -37,6 +39,40 @@ assert result.stderr == ""
     shell, so quoting, globs, and pipes inside a string are passed through
     literally rather than interpreted.
   </p>
+  <p>
+    The synchronous entry points, <code>run_sync()</code> and
+    <code>run_bytes_sync()</code> on a command or a pipeline, create and own
+    a fresh event loop, so they cannot run while another loop is running in
+    the same thread. Called from a coroutine, they raise
+    {{ api.ref('RunningEventLoopError') }} before anything starts, with a
+    message naming the method to await instead. It subclasses
+    <code>RuntimeError</code>, so an existing
+    <code>except RuntimeError</code> still catches it:
+  </p>
+{% call ui.code_panel('sync_in_a_loop.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import asyncio
+import sys
+
+from cuprum import Program, ProgramCatalogue, RunningEventLoopError, sh
+
+catalogue = ProgramCatalogue.from_programs(sys.executable, name="sync-in-loop")
+command = sh.make(Program(sys.executable), catalogue=catalogue)("-c", "print('ok')")
+
+
+async def main() -> None:
+    try:
+        command.run_sync()
+    except RunningEventLoopError as exc:
+        assert "run()" in str(exc)
+    else:
+        raise AssertionError("run_sync() cannot run inside a running loop")
+    assert (await command.run()).stdout == "ok\n"
+
+
+asyncio.run(main())
+{% endfilter %}
+{% endcall %}
 </section>
 
 <section aria-labelledby="fail">
@@ -197,15 +233,31 @@ assert asyncio.run(stop_a_child()) == -15
   <p>
     A spawn that cannot start belongs to <code>start()</code> itself: it
     raises the spawn's own failure and returns no handle, so there is nothing
-    to clean up. <code>wait(timeout=...)</code> bounds one call; its expiry
-    stops the child the way a timed-out <code>run()</code> does, raises
-    {{ api.ref('TimeoutExpired') }} with what the child had written, and
-    records the outcome, so a later <code>wait()</code> or
-    <code>terminate()</code> on the same handle reports the exit code rather
-    than an error. Capture is always on for a handle, so a stopped child
-    still reports its output. The example's <code>-15</code> is the POSIX
-    convention for a child ended by <code>SIGTERM</code>; one that had to be
-    killed reports <code>-9</code>.
+    to clean up. A setup that fails after the spawn, such as a
+    <code>start</code> observe hook that raises, stops and reaps the child,
+    releases its pipes, and removes any capture spill file before the
+    original error reaches the caller. <code>wait(timeout=...)</code> bounds
+    one call; its expiry stops the child the way a timed-out
+    <code>run()</code> does, raises {{ api.ref('TimeoutExpired') }} with what
+    the child had written, and records the outcome, so a later
+    <code>wait()</code> or <code>terminate()</code> on the same handle
+    reports the exit code rather than an error. Capture is always on for a
+    handle, so a stopped child still reports its output, although an explicit
+    <a href="/cuprum/docs/guides/output/#keep-less">capture policy</a> still
+    decides how much of it is kept. The example's <code>-15</code> is the
+    POSIX convention for a child ended by <code>SIGTERM</code>; one that had
+    to be killed reports <code>-9</code>.
+  </p>
+  <p>
+    Neither <code>wait(timeout=...)</code> nor a <code>timeout</code> given to
+    <code>start()</code>, which only sets the default for each wait, bounds a
+    child while the handle is merely held: a caller that never waits has armed
+    no deadline. To cap the child's whole lifetime, run one
+    <code>wait(timeout=...)</code> as a background watchdog against a
+    deadline sampled before <code>start()</code>. The users' guide's
+    <a href="{{ repository_url }}/blob/{{ cuprum_tag }}/docs/users-guide.md#bound-a-held-handles-lifetime">Bound a held handle's lifetime</a>
+    gives a tested recipe, including the precedence between the watchdog's
+    expiry, the work being bounded, and a caller's cancellation.
   </p>
   <p>
     <code>signal()</code> delivers one POSIX signal without settling the run,
@@ -220,6 +272,161 @@ assert asyncio.run(stop_a_child()) == -15
     observed; see
     <a href="/cuprum/docs/guides/observe/#control">Observe production runs</a>.
   </p>
+</section>
+
+<section aria-labelledby="live-bytes">
+  <h2 id="live-bytes">Read a running child's output as bytes</h2>
+  <p>
+    {{ api.ref('SafeCmd.start_bytes') }} is the live counterpart of
+    <code>start()</code>, new in 0.2.0-beta3. It returns an owned
+    {{ api.ref('RunningBytesCommand') }} whose <code>stdout</code> and
+    <code>stderr</code> are independent {{ api.ref('ByteStreamReader') }}
+    objects, each yielding {{ api.ref('ByteChunk') }} values — the stream
+    name, the child's bytes untouched, and a sequence number — while the
+    child is still running:
+  </p>
+{% call ui.code_panel('live_bytes.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import asyncio
+import sys
+
+from cuprum import Program, ProgramCatalogue, StreamClosure, sh
+
+catalogue = ProgramCatalogue.from_programs(sys.executable, name="live-bytes")
+python = sh.make(Program(sys.executable), catalogue=catalogue)
+CHILD = (
+    "import sys\n"
+    "sys.stdout.buffer.write(b'\\xff\\xfe')\n"
+    "sys.stdout.buffer.flush()\n"
+    "sys.stderr.buffer.write(b'note')\n"
+    "sys.stderr.buffer.flush()\n"
+)
+
+
+async def read_live() -> tuple[bytes, bytes]:
+    async with await python("-c", CHILD).start_bytes() as handle:
+        stdout = bytearray()
+        async for chunk in handle.stdout:
+            stdout.extend(chunk.data)
+        assert handle.stdout.at_eof
+        assert handle.stdout.closure is StreamClosure.EOF
+        stderr = bytearray()
+        async for chunk in handle.stderr:
+            stderr.extend(chunk.data)
+        result = await handle.wait()
+        assert result.stdout == bytes(stdout)
+        assert result.stderr == bytes(stderr)
+        return bytes(stdout), bytes(stderr)
+
+
+assert asyncio.run(read_live()) == (b"\xff\xfe", b"note")
+{% endfilter %}
+{% endcall %}
+  <p>
+    Reading one stream to its end before the other, as here, is safe only
+    while the other cannot fill its pipe and block the child; when both may
+    produce more than a pipe buffer, consume them concurrently, for example
+    with <code>asyncio.gather()</code> over two reader loops. Order is
+    guaranteed within a stream, not across streams, and a chunk boundary is
+    where the parent's read ended, not where the child's write did, so a
+    protocol must not infer records from chunks.
+  </p>
+  <p>
+    Delivery is lossless while a reader is live: a consumer that stops
+    reading slows the child rather than losing a byte. Each stream's queue
+    holds at most <code>max_buffered_bytes</code>, 64 KiB by default. Once
+    the run starts to settle, a queue stops waiting for room, and a reader
+    whose remainder had to be discarded ends as
+    <code>TRUNCATED_BY_SETTLEMENT</code> rather than
+    {{ api.ref('StreamClosure') }}<code>.EOF</code>; that remainder still
+    reaches the capture, which is on and byte-exact by default and arrives
+    on the {{ api.ref('BytesCommandResult') }}. <code>aclose()</code> releases
+    one reader without stopping the child, the other stream, or the capture;
+    it discards any chunks that reader still had queued, and later live bytes
+    for that stream go only to the capture. A drain that fails stops a child
+    that is still running and makes iteration raise
+    {{ api.ref('LiveStreamError') }}, chained to its cause. The live bytes and
+    the capture agree only when both hold: each stream is consumed to its end
+    before the result is awaited, so settlement truncates nothing, and the
+    stream's capture is complete, since a
+    {{ api.ref('BoundedCapture') }}<code>(max_bytes=4)</code> keeps four of
+    the ten bytes a reader saw.
+  </p>
+  <p>
+    The handle's <code>wait()</code>, <code>terminate()</code>,
+    <code>kill()</code>, <code>signal()</code>, and <code>async with</code>
+    teardown behave as they do on {{ api.ref('RunningCommand') }}, and a
+    stop releases both queues before the child is signalled, so a child
+    writing a shutdown trailer is not blocked behind a full one. A
+    caller-supplied <code>on_line</code> and a redirected stdout or stderr
+    are refused with <code>ValueError</code> before a child exists. The
+    text {{ api.ref('SafeCmd.lines') }} and <code>run_bytes()</code> contracts
+    are unchanged.
+  </p>
+</section>
+
+<section aria-labelledby="detached">
+  <h2 id="detached">Launch a worker that outlives the script</h2>
+  <p>
+    Every other way of running a command keeps the child in Cuprum's care
+    until it exits. {{ api.ref('SafeCmd.launch_detached') }}, and
+    <code>launch_detached_sync()</code> for synchronous callers, are the
+    deliberate exception, new in 0.2.0-beta3, for a worker that must keep
+    running after the script that started it has finished. The allowlist,
+    executable binding, arguments, environment, and working directory are
+    resolved exactly as for a managed run; then the worker is placed in its
+    own POSIX session and process group with all three standard streams on
+    <code>/dev/null</code>, and the call returns a
+    {{ api.ref('DetachedLaunch') }} receipt:
+  </p>
+{% call ui.code_panel('detached.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import os
+import signal
+import sys
+
+from cuprum import Program, ProgramCatalogue, ScopeConfig, scoped, sh
+
+python = Program(sys.executable)
+catalogue = ProgramCatalogue.from_programs(python, name="detached")
+build = sh.make(python, catalogue=catalogue)
+
+with scoped(ScopeConfig(allowlist=frozenset({python}))):
+    command = build("-c", "import time; time.sleep(60)")
+    if os.name != "posix":
+        try:
+            command.launch_detached_sync()
+        except ValueError as error:
+            assert "POSIX process groups" in str(error)
+        else:
+            raise AssertionError("a detached launch must be refused without POSIX")
+    else:
+        receipt = command.launch_detached_sync()
+        assert receipt.program == python
+        assert receipt.executable == str(python)
+        assert os.getsid(receipt.pid) == receipt.pid
+        os.killpg(receipt.pid, signal.SIGKILL)
+        os.waitpid(receipt.pid, 0)  # The caller reaps the worker it detached.
+{% endfilter %}
+{% endcall %}
+  <p>
+    The receipt carries the worker's <code>pid</code>, the catalogued
+    <code>program</code>, and the <code>executable</code> that ran. It means
+    the worker's <code>exec</code> succeeded, not that the worker is ready
+    or even still running. From the receipt on, stopping and reaping the
+    worker are the caller's job: signal the PID, or its group with
+    <code>os.killpg</code> to reach descendants that stayed in it, and
+    confirm that a stored PID still names the original worker before
+    signalling it, because a reaped PID can be reused. While the launcher
+    lives, a worker that exits stays a zombie until something reaps it.
+  </p>
+  <ul>
+    <li><strong>Nothing is supervised.</strong> A detached launch never captures, streams, or times out, and <code>process_group</code> has no effect on it. No <code>before</code>, <code>after</code>, or <code>observe</code> hook runs and no {{ api.ref('ExecEvent') }} is emitted, so the logging, metrics, and tracing adapters see nothing. An {{ api.ref('ExecutionContext') }} still supplies <code>env</code>, <code>env_mode</code>, and <code>cwd</code>.</li>
+    <li><strong>Either a receipt or no child.</strong> A forbidden program raises {{ api.ref('ForbiddenProgramError') }} and a missing executable the spawn's own error, leaving nothing behind; a cancellation that lands after the worker started but before the receipt is returned stops the worker and re-raises.</li>
+    <li><strong>POSIX only.</strong> A platform without POSIX process groups gets <code>ValueError</code> before any child is created.</li>
+    <li><strong>No other route detaches.</strong> Dropping a {{ api.ref('RunningCommand') }} or leaving its <code>async with</code> block never hands a child over, and no option on <code>run()</code> or <code>start()</code> does either.</li>
+    <li><strong>Outliving the launcher is not outliving the host.</strong> Job cleanup, container shutdown, and external termination still end the worker.</li>
+  </ul>
 </section>
 
 <section aria-labelledby="subprocess">
@@ -273,6 +480,8 @@ Path(workdir).rmdir()
     ('A shell pipe, a | b', '(a_cmd | b_cmd).run_sync()'),
     ('stdout=None (inherit the terminal)', 'output=RunOutputOptions(capture=False, stdout=StdioTarget.inherit(), stderr=StdioTarget.inherit())'),
     ('subprocess.Popen and .terminate()', 'await cmd.start(); see Hold a running child, above'),
+    ('Popen(..., stdout=PIPE) read while it runs', 'await cmd.start_bytes(), then iterate handle.stdout. stderr gets a bounded live reader too, not the parent’s stream, so drain it concurrently or aclose() it when it is not wanted; see Read a running child’s output as bytes'),
+    ('Popen(..., start_new_session=True), left running', 'cmd.launch_detached_sync(): the caller then owns stopping and reaping the worker'),
   ] %}
   <tr role="row">
     <th scope="row" role="rowheader"><code>{{ before }}</code></th>

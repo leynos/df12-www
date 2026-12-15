@@ -589,27 +589,49 @@ def _clean(text: str | None) -> str | None:
     return inspect.cleandoc(text)
 
 
-def _class_signature(node: ast.ClassDef) -> str:
-    """Render a class's constructor from ``__init__`` or its dataclass fields."""
+def _dataclass_fields(node: ast.ClassDef) -> list[tuple[str, str | None]]:
+    """Return a class body's field declarations; a ``ClassVar`` maps to ``None``."""
+    fields: list[tuple[str, str | None]] = []
+    for item in node.body:
+        match item:
+            case ast.AnnAssign(
+                target=ast.Name(id=name), annotation=annotation, value=value
+            ):
+                rendered = ast.unparse(annotation)
+                if "ClassVar" in rendered:
+                    fields.append((name, None))
+                    continue
+                default = f" = {ast.unparse(value)}" if value is not None else ""
+                fields.append((name, f"{name}: {rendered}{default}"))
+    return fields
+
+
+def _field_table(
+    node: ast.ClassDef, module: str, resolver: _Resolver
+) -> dict[str, str | None] | None:
+    """Return the field table ``dataclasses._process_class`` builds, or ``None``."""
+    ancestry = _linearize(node, module, resolver)[1:]
+    if "dataclass" not in _decorators(node):
+        for owner, ancestor in ancestry:
+            if "dataclass" in _decorators(ancestor):
+                return _field_table(ancestor, owner, resolver)
+        return None
+    table: dict[str, str | None] = {}
+    for owner, ancestor in reversed(ancestry):
+        table.update(_field_table(ancestor, owner, resolver) or {})
+    table.update(_dataclass_fields(node))
+    return table
+
+
+def _class_signature(node: ast.ClassDef, module: str, resolver: _Resolver) -> str:
+    """Render a constructor from ``__init__`` or in ``dataclasses.fields()`` order."""
     for item in node.body:
         if isinstance(item, ast.FunctionDef) and item.name == "__init__":
             return _signature(item, drop_self=True)
-    if "dataclass" in _decorators(node):
-        params: list[str] = []
-        for item in node.body:
-            if (
-                isinstance(item, ast.AnnAssign)
-                and isinstance(item.target, ast.Name)
-                and "ClassVar" not in ast.unparse(item.annotation)
-            ):
-                default = (
-                    f" = {ast.unparse(item.value)}" if item.value is not None else ""
-                )
-                params.append(
-                    f"{item.target.id}: {ast.unparse(item.annotation)}{default}"
-                )
-        return f"({', '.join(params)})"
-    return ""
+    table = _field_table(node, module, resolver)
+    if table is None or "dataclass" not in _decorators(node):
+        return ""
+    return f"({', '.join(param for param in table.values() if param is not None)})"
 
 
 def _module_members(
@@ -657,7 +679,7 @@ def _entry(
                 module,
                 path,
                 line,
-                _class_signature(node),
+                _class_signature(node, module, resolver),
                 tuple(ast.unparse(base) for base in node.bases),
                 parse_docstring(ast.get_docstring(node)),
                 (*own, *inherited),

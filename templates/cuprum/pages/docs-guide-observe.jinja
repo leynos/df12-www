@@ -16,14 +16,19 @@
     <li><strong>Lines.</strong> <code>on_line</code> or {{ api.ref('SafeCmd.lines') }}, in <a href="/cuprum/docs/guides/output/">Control output</a>, for progress as it happens.</li>
     <li><strong>A heartbeat.</strong> <code>idle_after</code> says that no monitored output arrived; it says nothing about whether the child is stuck.</li>
     <li><strong>Control operations.</strong> {{ api.ref('observe_control') }} reports what <code>signal()</code>, <code>terminate()</code>, or <code>kill()</code> on a {{ api.ref('RunningCommand') }} did to the child, which the exit code alone cannot say.</li>
-    <li><strong>Echo fallbacks.</strong> {{ api.ref('observe_echo') }} reports a truncated line, or a sink that could not encode or had closed.</li>
+    <li><strong>Echo fallbacks.</strong> {{ api.ref('observe_echo') }} reports a truncated line, a sink that could not encode or had closed, or output that <a href="/cuprum/docs/guides/output/#bounded-delivery">bounded delivery</a> dropped or abandoned.</li>
+    <li><strong>Capture outcomes.</strong> {{ api.ref('observe_capture') }} reports a {{ api.ref('CaptureEvent') }} when a <a href="/cuprum/docs/guides/output/#keep-less">capture policy</a> discards bytes, or a spill file moves or fails, with counts and a closed category but never the output, the path, or exception text.</li>
     <li><strong>Stream operations.</strong> One aggregate event per completed drain or pipeline transfer, for throughput.</li>
     <li><strong>The Rust pump.</strong> Whether each pipeline hop used the native pump or fell back to Python; a decline is a routing decision, not a failure. See the <a href="/cuprum/internals/rust-extension/">Rust extension</a>.</li>
   </ul>
   <p>
     Only {{ api.ref('observe') }} hooks can fail a run. Every other channel
-    is fail-open: a hook that raises is logged at <code>WARNING</code> and
-    the operation it was observing carries on. Their events carry only
+    is fail-open: a hook that raises is logged, at <code>WARNING</code> or,
+    on the line-stream and hop-span channels, <code>ERROR</code>, and the
+    operation it was observing carries on. Echo and stream-operation hooks are
+    synchronous; a native coroutine one of them returns is closed without
+    being awaited, and a failure while closing it is logged and absorbed, so
+    later hooks still receive the event. Their events carry only
     bounded values, never output, argument vectors, or exception text, so the
     ready-made metrics hooks can label series without unbounded cardinality.
   </p>
@@ -130,12 +135,37 @@ assert [span.name for span in tracer.spans] and tracer.spans[0].ended
     <code>cuprum_failures_total</code> carry <code>env_mode</code> and
     <code>capture_mode</code> labels, bounded by construction;
     <code>resolved_path</code> deliberately never becomes a label.
+    <code>cuprum_teardown_errors_total</code> carries an
+    <code>operation</code> label naming the cleanup step that failed:
+    <code>drain</code> for a stream consumer, as before, or a
+    <a href="/cuprum/docs/guides/input-and-deadlines/#descendants">startup reclaim</a>
+    step, so filter on <code>operation="drain"</code> to keep the old total.
     <code>TracingHook</code> closes its span on <code>settled</code>. The
     structured logging adapter and the tracing adapter record
     <code>argv</code> in full, so a secret passed as an argument reaches the
     log unless a <a href="#redaction">redaction policy</a> masks it. Never
     turn untrusted arguments into metric labels.
   </p>
+</section>
+
+<section aria-labelledby="hook-backpressure">
+  <h2 id="hook-backpressure">Awaitable hooks apply backpressure</h2>
+  <p>
+    An {{ api.ref('observe') }} hook may return an awaitable, which Cuprum
+    schedules as a task and drains when the run settles. Since
+    0.2.0-beta3 an execution admits line events against a ceiling of 256
+    unfinished hook tasks, shared by every stage of a pipeline. At the
+    ceiling, line observation waits for a slot, which holds the read loop and,
+    through it, the child's pipe: a slow hook slows the child rather than
+    growing the parent's memory with every line it writes. Settled tasks are
+    pruned as the run goes, delivery stays lossless and ordered within each
+    stream, and the earliest failure is still the one reported.
+  </p>
+  <ul>
+    <li><strong>A hook that never finishes stalls the run.</strong> The final drain of hook tasks runs outside the configured <code>timeout=</code>, so a hook that never settles holds completion indefinitely, even after the child has exited. Make awaitable hooks finish promptly, or bound them with <code>asyncio.timeout</code> inside the hook.</li>
+    <li><strong>The bound is on hook tasks, not output.</strong> With capture on, the child's retained output still grows with what it writes; a <a href="/cuprum/docs/guides/output/#keep-less">capture policy</a> bounds that. Capacity is checked once per line event, so one event with several awaitable hooks can overshoot by those hooks, and lifecycle events are never held back.</li>
+    <li><strong>Retention is observable.</strong> Entering backpressure logs <code>observe_task_capacity_wait</code> at <code>INFO</code>; <code>MetricsHook</code> projects the decisions as <code>cuprum_observe_hook_*</code> metrics, and <code>TracingHook</code> records a capacity wait and an effective prune at most once each per execution span.</li>
+  </ul>
 </section>
 
 <section aria-labelledby="redaction">
@@ -352,8 +382,21 @@ else:
     <code>RunOutputOptions</code> or through
     <code>dataclasses.replace(shared, sink=...)</code>. The flags carry no
     <code>force</code>, and anything but a <code>bool</code> raises
-    <code>ValueError</code>. Run grouped commands one after another when they
-    share the parent's stderr, or their frames can interleave.
+    <code>ValueError</code>.
+  </p>
+  <p>
+    Since 0.2.0-beta3, overlapping grouped runs that write to the same
+    destination object share one stop-commands lease: the first opens a
+    single group, later ones join it without writing, and only the last to
+    close releases the lease, so child output stays shielded until every one
+    has finished, and failure annotations are published after the release,
+    in close order. Hand every overlapping run the same destination object;
+    the parent's stderr is one object, but two wrappers over the same stream
+    are not recognized as one. Ungrouped runs and other writers on that
+    stream are not coordinated with the lease. {{ api.ref('SafeCmd.lines') }}
+    is framed too, from the first pull until the stream is exhausted, closed,
+    or cancelled; earlier releases never opened the sink there, so a child's
+    output reached the job log as live workflow commands.
   </p>
   <h3>Configure the sink directly</h3>
   <p>
@@ -363,6 +406,44 @@ else:
     framing locally, or <code>emit_group=False</code> and
     <code>emit_annotation=False</code> to switch off either half of the
     frame.
+  </p>
+  <p>
+    Since 0.2.0-beta3 a single command's group is titled with its bounded
+    run label, <code>"&lt;project&gt;: &lt;program&gt;"</code>, and pipelines
+    keep <code>pipeline</code>. The header is written before the child
+    starts, whatever the echo and capture settings, so the argument-bearing
+    title earlier releases used could put a secret passed as an argument
+    into the job log. An explicit <code>title=</code> still wins, and
+    <code>argv_title=True</code> restores the program and every argument,
+    joined with spaces and unredacted, for a job that means to show them:
+  </p>
+{% call ui.code_panel('argv_title.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+import io
+import sys
+
+from cuprum import Program, ProgramCatalogue, RunOutputOptions, sh
+from cuprum.sinks import GitHubActionsSink
+
+catalogue = ProgramCatalogue.from_programs(sys.executable, name="ci-argv")
+python = sh.make(Program(sys.executable), catalogue=catalogue)
+workflow_log = io.StringIO()
+sink = GitHubActionsSink(workflow_log, argv_title=True, force=True)
+command = python("-c", "print('building')", "--target", "release")
+result = command.run_sync(output=RunOutputOptions(echo=False, sink=sink))
+assert result.ok
+assert workflow_log.getvalue().splitlines()[0] == (
+    f"::group::{' '.join(command.argv_with_program)}"
+)
+{% endfilter %}
+{% endcall %}
+  <p>
+    Sink writes are synchronous by default, so a slow destination delays the
+    run; <a href="/cuprum/docs/guides/output/#bounded-delivery">bounded delivery</a>
+    moves them to a worker, except the opening frame, which must reach the
+    log before the child starts. Lease transitions and failures are logged on
+    <code>cuprum.sinks.github_actions</code>, without the stop token or any
+    frame body.
   </p>
 {% call ui.code_panel('actions_sink.py', 'Tested', foot=[docs_tested]) %}
 {% filter highlight('python', 'cuprum-syntax') %}

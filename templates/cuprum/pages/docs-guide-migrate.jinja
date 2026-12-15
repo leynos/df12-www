@@ -22,14 +22,21 @@
     bring further breaking changes, is a deliberate choice:
   </p>
   {{ ui.install_slip(install_pip, 'pip', paper=true) }}
-  <p>Then work through the checklist. A row that does not match the application can be skipped.</p>
+  <p>Then start from the release the application uses today:</p>
+  <ul>
+    <li><strong>Cuprum 0.1:</strong> work through the checklist below. A row that does not match the application can be skipped, and so can both beta sections.</li>
+    <li><strong>0.2.0-beta1:</strong> read <a href="#beta1">Upgrading from 0.2.0-beta1</a>, then <a href="#beta2">Upgrading from 0.2.0-beta2</a>.</li>
+    <li><strong>0.2.0-beta2:</strong> read <a href="#beta2">Upgrading from 0.2.0-beta2</a>.</li>
+  </ul>
   {% call ui.matrix('checklist-caption', 'Upgrade checklist for applications using Cuprum 0.1', ['Change', 'Affects code that…']) %}
   {% for anchor, change, affects in [
     ('run-output-options', 'run(capture=, echo=) moved to RunOutputOptions', 'passes capture= or echo= to run() or run_sync(), or uses IOOptions'),
     ('scope-config', 'Scopes take a ScopeConfig', 'calls scoped(allowlist=...) or CuprumContext.narrow(...)'),
     ('disjoint-scopes', 'Disjoint nested scopes deny', 'nests scopes whose allowlists share no program'),
+    ('scope-entry', 'Scope managers derive policy on entry', 'constructs a scoped() manager before entering it under a restriction'),
     ('execution-options', 'Execution options are not child flags', 'passes cwd=, env=, timeout=, and similar to a builder'),
     ('typed-arguments', 'Builder arguments are typed', 'passes bytes, lists, or other objects to a builder'),
+    ('captured-results', 'Captured results are CapturedResult', 'coalesces result streams with or "", checks a result’s exact type, or compares results for equality'),
     ('scoped-catalogue', 'sh.make uses the scoped catalogue', 'calls sh.make() inside scoped(catalogue=...)'),
     ('keyword-context', 'Construct ExecutionContext by keyword', 'passes four or more positional arguments to ExecutionContext'),
     ('phases', 'New execution event phases', 'has an observe hook that rejects unknown ExecEvent.phase values'),
@@ -50,8 +57,11 @@
 <section aria-labelledby="beta1">
   <h2 id="beta1">Upgrading from 0.2.0-beta1</h2>
   <p>
-    Beta testers already have most of 0.2.0. These changes arrived after
-    beta1, and the first six can need an edit:
+    Beta1 testers already have most of 0.2.0. Two releases have followed it,
+    so the upgrade has two parts: the changes that arrived in beta2, listed
+    here, and then everything under
+    <a href="#beta2">Upgrading from 0.2.0-beta2</a>. These beta2 changes can
+    need an edit:
     <a href="#execution-options">execution options are no longer child flags</a>;
     <a href="#typed-arguments">builder arguments are a typed contract</a>, so
     <code>bytes</code> and other values outside <code>ArgValue</code> are rejected;
@@ -64,7 +74,7 @@
     <code>process_group</code>, two new {{ api.ref('ExecutionContext') }} fields.
   </p>
   <p>
-    The rest is additive:
+    The rest of beta2 is additive:
     <a href="#env-policies">environment policies</a>,
     <a href="#bindings">executable bindings</a>,
     <a href="#bytes">byte-exact capture</a>,
@@ -76,6 +86,126 @@
     <a href="#streams">streaming stdin and standard-stream redirection</a>,
     <a href="#redaction">redaction for telemetry</a>, and the
     <code>py.typed</code> marker.
+  </p>
+</section>
+
+<section aria-labelledby="beta2">
+  <h2 id="beta2">Upgrading from 0.2.0-beta2</h2>
+  <p>
+    0.2.0-beta3 changes several behaviours that beta2 shipped, as well as
+    adding features. Work through
+    this checklist first. <em>Required if called</em> means code matching the
+    row must be edited, because it now fails or does the wrong thing;
+    <em>review if enabled</em> means such code still runs but may behave
+    differently. A row that does not match the application can be skipped.
+  </p>
+  {% call ui.matrix('beta2-checklist-caption', 'Upgrade checklist for applications using 0.2.0-beta2', ['Change', 'Obligation', 'Affects code that…']) %}
+  {% for href, change, obligation, affects in [
+    ('/cuprum/docs/guides/catalogues-and-builders/#operands', 'rsync_sync() takes local operands only', 'Required if called', 'passes a remote host:path or rsync:// operand to rsync_sync()'),
+    ('#rust-188', 'The native extension needs Rust 1.88', 'Required if called', 'builds the optional Rust extension from source'),
+    ('/cuprum/docs/guides/catalogues-and-builders/#operands', 'git_checkout() refuses a path-only operand', 'Required if called', 'passes a name that matches only a tracked path to git_checkout() in a switch mode'),
+    ('#captured-results', 'Captured results are CapturedResult', 'Review if enabled', 'coalesces result streams with or "", checks a result’s exact type, or compares results for equality'),
+    ('#scope-entry', 'Scope managers derive policy on entry', 'Review if enabled', 'constructs a scoped() manager before entering it under a restriction'),
+    ('/cuprum/docs/guides/input-and-deadlines/#deadline', 'Configured timeouts include post-exit work', 'Review if enabled', 'relied on a lines() or pipeline timeout= bounding only the wait for the children to exit'),
+    ('/cuprum/docs/guides/output/#callback-fails', 'A failing line callback ends the run', 'Review if enabled', 'passes an on_line callback that can raise, or runs under errors="strict"'),
+    ('/cuprum/docs/guides/output/#lines', 'Long lines arrive as fragments', 'Review if enabled', 'assumes one line event per line for lines longer than 64 Ki characters'),
+    ('/cuprum/docs/guides/output/#stream', 'A prepared line stream is authorized when pulled', 'Review if enabled', 'builds a lines() stream in one scope and iterates it in another'),
+    ('/cuprum/docs/guides/observe/#hook-backpressure', 'Awaitable observe hooks are bounded', 'Review if enabled', 'registers an observe hook that returns an awaitable'),
+    ('/cuprum/docs/guides/catalogues-and-builders/#operands', 'tar_create() and rsync_sync() separate operands from options', 'Review if enabled', 'passes an operand starting with - to tar_create() or rsync_sync()'),
+    ('/cuprum/docs/guides/pipelines-and-concurrency/#early-close', 'An early-closing pipeline stage releases its producer', 'Review if enabled', 'runs a pipeline whose later stage exits before an earlier one stops writing'),
+    ('/cuprum/docs/guides/observe/#actions', 'Group titles no longer include arguments', 'Review if enabled', 'reads or matches the titles of GitHub Actions log groups'),
+    ('/cuprum/docs/guides/observe/#actions', 'lines() output is framed on GitHub Actions', 'Review if enabled', 'passes group=True, annotate_failure=True, or a sink to lines()'),
+    ('/cuprum/docs/guides/observe/#actions', 'Overlapping grouped sessions share one lease', 'Review if enabled', 'runs grouped commands concurrently on GitHub Actions'),
+    ('#teardown-metrics', 'Teardown-error metrics gain an operation label', 'Review if enabled', 'builds dashboards or alerts on cuprum_teardown_errors_total, or expected a child to survive a failed start hook'),
+    ('#pump-outcomes', 'New pump hand-off outcomes', 'Review if enabled', 'matches exhaustively on PumpPhase or RustPumpHandoffOutcome'),
+    ('#consume-buffer', 'Consume validates the buffer first', 'Review if enabled', 'calls rust_consume_stream and branches on which argument was rejected'),
+  ] %}
+  <tr role="row">
+    <th scope="row" role="rowheader"><a href="{{ href }}">{{ change }}</a></th>
+    {% call ui.matrix_cell('Obligation') %}{{ obligation }}{% endcall %}
+    {% call ui.matrix_cell('Affects code that…') %}{{ affects }}{% endcall %}
+  </tr>
+  {% endfor %}
+  {% endcall %}
+  <p>
+    One change needs no edit but is worth knowing: calling
+    <code>run_sync()</code> or <code>run_bytes_sync()</code>, on a command or
+    a pipeline, from inside a coroutine now raises
+    {{ api.ref('RunningEventLoopError') }}, naming the asynchronous method to
+    await instead. It subclasses <code>RuntimeError</code>, which the call
+    raised before, so an existing <code>except RuntimeError</code> keeps
+    working; see <a href="/cuprum/docs/guides/run-a-command/#declare">Run a command</a>.
+  </p>
+  <p>
+    The rest of beta3 is additive, and absent from beta2:
+    <a href="#capture-policies">per-stream capture policies</a>;
+    <a href="#bounded-delivery">bounded delivery of echoed output</a> off
+    the run's loop; <code>RunOutputOptions.max_line_chars</code>;
+    <a href="#live-bytes">live byte streams</a> from a running child;
+    <a href="#detached">detached launch</a>;
+    <a href="#exit-status">the exit-status guard</a>;
+    <a href="#capture-observation">capture observation</a>; and the
+    <a href="#pump-outcomes"><code>handoff_hold</code> pump events and
+    held-pairs gauge</a>.
+  </p>
+
+  <h3 id="teardown-metrics">A failed start reclaims its child</h3>
+  <p>
+    A run whose setup fails after the spawn, because a <code>start</code>
+    observe hook raised, or a stream consumer or the stdin writer could not
+    start, now stops and reaps the child and releases what it held before the
+    original error propagates; in beta2 the child kept running unowned. Each
+    reclaim step that itself fails emits a <code>teardown_error</code> event,
+    which can therefore now fire more than once for one execution, and a
+    <code>cuprum.reclaim</code> log record. <code>cuprum_teardown_errors_total</code>,
+    which counted only stream drain failures, gains an <code>operation</code>
+    label beside <code>program</code> and <code>project</code>:
+    <code>drain</code> for a drain failure, or one of
+    <code>terminate</code>, <code>task_settle</code>,
+    <code>stdin_close</code>, <code>output_discard</code>,
+    <code>transport_close</code>, and <code>capture_cleanup</code>, with an
+    unrecognized value folded to <code>unknown</code>. Filter on
+    <code>operation="drain"</code> to keep the old total.
+  </p>
+
+  <h3 id="pump-outcomes">Pump hand-off hold events and outcomes</h3>
+  <p>
+    The pump observation channel gains a <code>handoff_hold</code> phase:
+    <code>PumpEvent.held_delta</code> is <code>1</code> when a hop acquires
+    its descriptor pair and <code>-1</code> when the hold ends. The field is
+    appended after the existing ones, so positional construction keeps its
+    order. {{ api.ref('RustPumpHandoffOutcome') }} gains
+    <code>drain_failed</code>, <code>drain_cancelled</code>,
+    <code>hold_observer_shutdown</code>, and
+    <code>submission_abandoned</code>, each counted in
+    <code>cuprum_rust_pump_handoff_total</code>, so an exhaustive handler or
+    dashboard must add them; one that ignores unknown values needs no
+    change. An optional <code>cuprum_rust_pump_held_pairs</code> gauge is
+    reported to a collector implementing
+    {{ api.ref('cuprum.adapters.gauge_metrics', 'GaugeMetricsCollector') }}
+    when every <code>PumpMetricsHook</code> reporting to it shares one
+    <code>HeldPairCounterRegistry</code> from
+    {{ api.ref('cuprum.adapters.pump_metrics') }}. No event is emitted
+    unless an <code>observe_pump</code> hook is registered.
+  </p>
+
+  <h3 id="consume-buffer">Consume validates the buffer before the reader</h3>
+  <p>
+    <code>rust_consume_stream</code> now checks <code>buffer_size</code>
+    before it inspects the reader descriptor, as
+    <code>rust_pump_stream</code> already did, so a call with both an invalid
+    buffer and an invalid descriptor reports the buffer failure. The error
+    classes and the bounds themselves are unchanged; only the precedence
+    moved, and no successful call behaves differently.
+  </p>
+
+  <h3 id="rust-188">Building the native extension requires Rust 1.88</h3>
+  <p>
+    The extension's crates now use <code>std::io::pipe</code> and
+    <code>encoding_rs</code>, and declare <code>rust-version = "1.88.0"</code>,
+    up from 1.85. Only a source build of the extension is affected: pure
+    Python installations and the pre-built wheels contain no compilation
+    step. See the <a href="/cuprum/internals/rust-extension/">Rust extension</a>.
   </p>
 </section>
 
@@ -122,6 +252,25 @@ else:
     old keywords for now, but emit a <code>DeprecationWarning</code>; move
     them to <code>output=</code> as well. {{ api.ref('IOOptions') }} is a
     deprecated alias of <code>RunOutputOptions</code> and also warns.
+  </p>
+
+  <h3 id="captured-results">Captured results are <code>CapturedResult</code></h3>
+  <p>
+    A default <code>run()</code> or <code>run_sync()</code> on a single
+    command, including one with <code>output=None</code>, now returns
+    {{ api.ref('CapturedResult') }}, whose streams are always strings,
+    <code>""</code> when empty. A call with explicit
+    {{ api.ref('RunOutputOptions') }} is still typed as returning
+    {{ api.ref('CommandResult') }}, since its options may disable capture, but
+    returns a <code>CapturedResult</code> at run time whenever both streams
+    were captured in full. Replace <code>result.stdout or ""</code> with
+    <code>result.require_captured().stdout</code>, which raises
+    <code>ValueError</code> rather than turning a missing stream into an
+    empty one. <code>CapturedResult</code> never compares equal to a
+    hand-built <code>CommandResult</code>, and
+    <code>type(result) is CommandResult</code> no longer matches it; use
+    <code>isinstance</code>, and compare fields. See
+    <a href="/cuprum/docs/guides/output/#typed">Captured results and type checkers</a>.
   </p>
 
   <h3 id="scope-config">Scopes take a <code>ScopeConfig</code></h3>
@@ -179,6 +328,18 @@ with scoped(ScopeConfig(allowlist=frozenset([GIT]))):
     Code that genuinely needs to widen a scope must say so with
     {{ api.ref('allow') }}; see
     <a href="/cuprum/docs/guides/policy-and-hooks/">Scopes, policy, and hooks</a>.
+  </p>
+
+  <h3 id="scope-entry">Scope managers derive policy on entry</h3>
+  <p>
+    {{ api.ref('scoped') }} validates and stores its configuration when it is
+    constructed, and derives a fresh policy from the active context each time
+    it is entered, so a manager prepared before a restriction intersects with
+    that restriction instead of widening it. Each entry must exit in
+    last-in, first-out order, in the context where it was entered; anything
+    else raises <code>RuntimeError</code>. Use {{ api.ref('allow') }} where
+    code genuinely needs to widen an allowlist. See
+    <a href="/cuprum/docs/guides/policy-and-hooks/#restrict">Restrict a block to specific programs</a>.
   </p>
 
   <h3 id="execution-options">Execution options are no longer child flags</h3>
@@ -454,7 +615,10 @@ assert catalogue.lookup(Program("cargo")).project_name == "rust-test-gates"
     observe decoded lines as they arrive. They are additive: callers of
     <code>run()</code> and pipelines need no change. For pipelines, line
     observation covers the final stage's stdout and every stage's stderr.
-    See <a href="/cuprum/docs/guides/output/">Control output</a>.
+    A line longer than <code>max_line_chars</code>, 64 Ki characters by
+    default, arrives as fragments, and a single command's callback that
+    raises ends the run. See
+    <a href="/cuprum/docs/guides/output/#lines">Control output</a>.
   </p>
 
   <h3 id="handle">An owned running-command handle</h3>
@@ -681,7 +845,11 @@ assert pending.get_nowait() == "ready"
   <p>
     {{ api.ref('cuprum.sinks', 'GitHubActionsSink') }} frames a run's echoed
     output as a collapsible group on GitHub Actions and turns a failure into
-    one error annotation. Nothing is framed unless a sink is passed.
+    one error annotation. Nothing is framed unless a sink is passed. A
+    single command's group is titled with its bounded run label, the
+    project name and the program, as in <code>actions: /usr/bin/python3</code>,
+    unless <code>title=</code> names one; <code>argv_title=True</code>
+    restores the full command line that 0.2.0-beta1 and beta2 wrote.
   </p>
 {% call ui.code_panel('actions_sink.py', 'Tested', foot=[docs_tested]) %}
 {% filter highlight('python', 'cuprum-syntax') %}
@@ -840,6 +1008,80 @@ assert result.ok and result.stdout == "hello\n"
     rather than exporting raw text. See
     <a href="/cuprum/docs/guides/observe/#redaction">Keep secrets out of telemetry</a>
     for an example and the full rules.
+  </p>
+
+  <h3 id="timeouts">Configured timeouts include post-exit work</h3>
+  <p>
+    A <code>timeout=</code> bounds the whole run on every route, not only
+    the wait for the child: reading its output after it exits, settling a
+    stdin writer, and a <code>lines()</code> consumer's backpressure all
+    count, so a descendant holding an inherited pipe cannot keep the run open
+    past its deadline. Cleanup can overshoot by the documented allowances.
+    See <a href="/cuprum/docs/guides/input-and-deadlines/#deadline">Set a deadline</a>.
+  </p>
+
+  <h3 id="capture-policies">Per-stream capture policies</h3>
+  <p>
+    <code>capture_stdout</code> and <code>capture_stderr</code> on
+    {{ api.ref('RunOutputOptions') }} each take {{ api.ref('FullCapture') }},
+    the default, {{ api.ref('BoundedCapture') }}<code>(max_bytes=N)</code>,
+    which keeps the last <code>N</code> bytes, or
+    {{ api.ref('FileBackedCapture') }}, which moves a long stream to a file
+    the run removes unless asked to keep it. The <code>capture</code>
+    shorthand still sets both, so a run that names no policy behaves as
+    before, and each captured stream adds a {{ api.ref('CapturedStream') }}
+    record to <code>result.captures</code> saying what was dropped or where it
+    went. See <a href="/cuprum/docs/guides/output/#keep-less">Keep less output in memory</a>.
+  </p>
+
+  <h3 id="capture-observation">Capture observation</h3>
+  <p>
+    {{ api.ref('observe_capture') }} registers a hook that receives a
+    {{ api.ref('CaptureEvent') }} when a capture policy truncates, spills, or
+    fails to store a stream. Events carry the stream name, a closed category,
+    byte counts, and an error class name, never the output or the spill
+    path, so a hook can forward them to metrics with bounded labels.
+  </p>
+
+  <h3 id="bounded-delivery">Bounded delivery of echoed output</h3>
+  <p>
+    <code>RunOutputOptions(delivery=</code>{{ api.ref('BoundedDelivery') }}<code>(max_queued_bytes=...))</code>
+    moves echo and the built-in heartbeat notice off the run's event loop to
+    a worker behind a bounded queue, so a blocking sink no longer delays
+    stream reads, timeouts, or cancellation. Output that cannot be handed
+    over is dropped and reported in <code>relay_fallbacks</code>; captured
+    output is untouched. See
+    <a href="/cuprum/docs/guides/output/#bounded-delivery">Keep blocking writes off the run loop</a>.
+  </p>
+
+  <h3 id="live-bytes">Live byte streams</h3>
+  <p>
+    {{ api.ref('SafeCmd.start_bytes') }} returns a
+    {{ api.ref('RunningBytesCommand') }} whose stdout and stderr are
+    independent readers of the running child's bytes, lossless while they are
+    read and bounded per stream. The text <code>start()</code>,
+    <code>lines()</code>, and <code>run_bytes()</code> contracts are
+    unchanged. See
+    <a href="/cuprum/docs/guides/run-a-command/#live-bytes">Read a running child's output as bytes</a>.
+  </p>
+
+  <h3 id="detached">Detached launch</h3>
+  <p>
+    {{ api.ref('SafeCmd.launch_detached') }} and
+    <code>launch_detached_sync()</code> start a worker in its own POSIX
+    session with its standard streams on <code>/dev/null</code>, return a
+    {{ api.ref('DetachedLaunch') }} receipt, and hand stopping and reaping to
+    the caller. No managed run changes, and nothing else detaches a child.
+    See <a href="/cuprum/docs/guides/run-a-command/#detached">Launch a worker that outlives the script</a>.
+  </p>
+
+  <h3 id="exit-status">An exit-status guard for closed pipes</h3>
+  <p>
+    {{ api.ref('install_exit_status_guard') }}, called once at a command-line
+    tool's entry point, keeps the status the tool asked for when its reader
+    has gone away before the interpreter's final flush, which would otherwise
+    report 120. It is opt-in, per process, and effective on POSIX. See
+    <a href="/cuprum/docs/guides/output/#exit-status">Preserve the exit status at shutdown</a>.
   </p>
 </section>
 {% endblock %}

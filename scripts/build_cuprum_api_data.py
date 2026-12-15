@@ -31,9 +31,11 @@ from ruamel.yaml.error import YAMLError
 
 if __package__:
     from .atomic_write import atomic_write
+    from .cuprum_api_corrections import apply_corrections
     from .cuprum_api_parser import SECTION_NAMES, ApiEntry, Docstring, Member, load_api
 else:
     from atomic_write import atomic_write
+    from cuprum_api_corrections import apply_corrections
     from cuprum_api_parser import SECTION_NAMES, ApiEntry, Docstring, Member, load_api
 
 #: The reference pages, in reading order: slug, title, lede, and the exported
@@ -52,12 +54,25 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
             "SafeCmdBuilder",
             "ArgValue",
             "CommandResult",
+            "CapturedResult",
             "BytesCommandResult",
             "RunningCommand",
+            "RunningBytesCommand",
+            "ByteStreamReader",
+            "ByteChunk",
+            "StreamClosure",
+            "DetachedLaunch",
             "ExecutionContext",
             "ProcessGroupPolicy",
             "RunOutputOptions",
             "BrokenPipePolicy",
+            "BoundedDelivery",
+            "CapturePolicy",
+            "CapturePolicyKind",
+            "FullCapture",
+            "BoundedCapture",
+            "FileBackedCapture",
+            "CapturedStream",
             "IOOptions",
             "StdinInput",
             "StdinStream",
@@ -67,6 +82,7 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
             "LineEvent",
             "LineHook",
             "LineStreamName",
+            "install_exit_status_guard",
             "builders",
         ),
     },
@@ -175,6 +191,10 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
             "EchoStream",
             "EchoErrorCategory",
             "RelayFallback",
+            "observe_capture",
+            "CaptureEvent",
+            "CaptureEventCategory",
+            "CaptureHookRegistration",
             "cuprum.stream_observation",
         ),
     },
@@ -204,7 +224,8 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
         "lede": (
             "Ready-made observe hooks for logging, metrics, and tracing; metrics "
             "for stream operations, line events, echo, control operations, and "
-            "the Rust pump; the redaction policy that keeps secrets out of "
+            "the Rust pump, with the gauge protocol its held-pairs count "
+            "needs; the redaction policy that keeps secrets out of "
             "what they export; and the output sink that frames a run for "
             "GitHub Actions."
         ),
@@ -217,6 +238,7 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
             "cuprum.adapters.echo_metrics",
             "cuprum.adapters.pump_metrics",
             "cuprum.adapters.control_metrics",
+            "cuprum.adapters.gauge_metrics",
             "cuprum.redaction",
             "cuprum.sinks",
         ),
@@ -226,14 +248,18 @@ GROUPS: tuple[dict[str, typ.Any], ...] = (
         "title": "Errors",
         "lede": (
             "The exceptions Cuprum raises when a program is unknown, forbidden, "
-            "or too slow, when a stdin producer fails, or when a signal cannot "
-            "reach a child."
+            "or too slow, when a stdin producer or a stream consumer fails, "
+            "when a synchronous call meets a running event loop, or when a "
+            "signal cannot reach a child."
         ),
         "names": (
             "UnknownProgramError",
             "ForbiddenProgramError",
             "TimeoutExpired",
             "StdinSourceError",
+            "ConsumerCancelledError",
+            "LiveStreamError",
+            "RunningEventLoopError",
             "SignalAfterExitError",
             "UnsupportedSignalError",
         ),
@@ -258,6 +284,7 @@ EXTRA_MODULES = (
     "cuprum.adapters.echo_metrics",
     "cuprum.adapters.pump_metrics",
     "cuprum.adapters.control_metrics",
+    "cuprum.adapters.gauge_metrics",
 )
 
 BANNER = """{#
@@ -866,11 +893,16 @@ def main(argv: list[str] | None = None) -> int:
         before anything is written.
     ReleaseMismatchError
         When the checkout is not the release ``config/pages.yaml`` documents.
+    CorrectionError
+        When the docstring corrections in :mod:`cuprum_api_corrections` were
+        written for another release, or no longer match the source.
     """
     args = parse_args(argv)
     identity = source_identity(args.cuprum_root)
-    check_release(identity, documented_release(args.pages_config))
-    groups = group_entries(load_api(args.cuprum_root, "cuprum", EXTRA_MODULES))
+    release = documented_release(args.pages_config)
+    check_release(identity, release)
+    entries = load_api(args.cuprum_root, "cuprum", EXTRA_MODULES)
+    groups = group_entries(apply_corrections(entries, release))
     rendered = render(groups, identity)
     if args.check:
         current = (

@@ -64,8 +64,10 @@ else:
     unvalidated command line. {{ api.ref('builders', 'cuprum.builders') }}
     provides ready-made builders for Git, rsync, and tar, and the
     <code>safe_path()</code> and <code>git_ref()</code> validators they use.
-    They use the default catalogue, so building their commands does not
-    need the tools installed; running them does.
+    They resolve their program from the active catalogue, the default one
+    outside any <code>scoped(catalogue=...)</code> block, so building their
+    commands does not need the tools installed; running them does. Inside a
+    catalogue scope, that catalogue must list the tool.
   </p>
 {% call ui.code_panel('project_builders.py', 'Tested', foot=[docs_tested]) %}
 {% filter highlight('python', 'cuprum-syntax') %}
@@ -102,9 +104,56 @@ else:
   <p>
     <code>safe_path()</code> rejects empty paths, NUL characters, and
     <code>..</code> segments, and requires an absolute path unless
-    <code>allow_relative=True</code>. <code>git_ref()</code> rejects
-    whitespace, a leading <code>-</code>, <code>..</code>, <code>@{</code>,
-    and other constructs Git would read as options or revision syntax.
+    <code>allow_relative=True</code>. Absoluteness follows the running host's
+    rules, so on POSIX a Windows drive spelling such as <code>C:/file</code>
+    is relative and refused by default. It accepts a name that begins with
+    <code>-</code>: keeping such a name from being read as an option is the
+    builder's job. <code>git_ref()</code> rejects whitespace, a leading
+    <code>-</code>, <code>..</code>, <code>@{</code>, and other constructs
+    Git would read as options or revision syntax.
+  </p>
+</section>
+
+<section aria-labelledby="operands">
+  <h2 id="operands">How the builders keep operands apart</h2>
+  <p>
+    Since 0.2.0-beta3 the Git, tar, and rsync builders separate the values
+    they are given from the options they generate, so a name cannot be
+    misread as an option or as a different kind of operand:
+  </p>
+{% call ui.code_panel('builder_operands.py', 'Tested', foot=[docs_tested]) %}
+{% filter highlight('python', 'cuprum-syntax') %}
+from pathlib import Path
+
+from cuprum.builders import git_checkout, rsync_sync, tar_create
+
+# Switch modes end with "--", so Git must read the operand as a revision.
+assert git_checkout("release-1.2").argv == ("checkout", "release-1.2", "--")
+
+# A source whose name begins with "-" is archived as a file, not read as an option.
+archive = tar_create(Path("/srv/out.tar"), [Path("/srv/-notes")])
+assert archive.argv[-2:] == ("--", "/srv/-notes")
+
+# rsync_sync() copies between local paths only.
+for remote in ("backup:/srv/data", "rsync://backup/data"):
+    try:
+        rsync_sync(remote, Path("/srv/copy"))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(f"{remote} should be refused as a remote operand")
+{% endfilter %}
+{% endcall %}
+  <ul>
+    <li><strong><code>git_checkout()</code> selects revisions only.</strong> Its switch modes, the default, <code>force=True</code>, and <code>detach=True</code>, end with <code>--</code>, so a name that matches only a tracked path is refused and leaves the worktree untouched instead of discarding that file's uncommitted edits. <code>create_branch=True</code> is unchanged.</li>
+    <li><strong><code>tar_create()</code> and <code>rsync_sync()</code> emit <code>--</code> before their path operands.</strong> A source or destination beginning with <code>-</code>, even one spelled like <code>--rsh=cmd</code>, is copied as a file. <code>tar_extract()</code> needs no separator, since its archive and destination are option values; a bare <code>-</code> still means standard input or output to tar.</li>
+    <li><strong><code>rsync_sync()</code> refuses remote operands.</strong> A colon before the first <code>/</code>, as in <code>host:path</code>, <code>user@host:path</code>, <code>host::module/path</code>, or <code>[::1]:path</code>, and any <code>rsync://</code> prefix are rejected with <code>ValueError</code> for either operand, even with <code>allow_relative=True</code>. Name a local file containing a colon as <code>dir/name:part</code>; on Windows, spell paths as the rsync port expects, <code>/cygdrive/c/...</code> with <code>allow_relative=True</code>, since rsync reads <code>C:/...</code> as a remote endpoint.</li>
+  </ul>
+  <p>
+    A remote transfer, or an option passed through an operand position, now
+    needs a builder of the application's own around
+    <code>sh.make(RSYNC)</code> or <code>sh.make(TAR)</code>, under a scope
+    that allows the program.
   </p>
 </section>
 {% endblock %}

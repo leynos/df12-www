@@ -23,6 +23,12 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from scripts import build_cuprum_api_data as builder
+from scripts.cuprum_api_corrections import (
+    CORRECTED_RELEASE,
+    Correction,
+    CorrectionExpiredError,
+    apply_corrections,
+)
 from scripts.cuprum_api_parser import (
     SECTION_NAMES,
     ApiSourceError,
@@ -700,6 +706,8 @@ def test_check_mode_reports_drift(
     monkeypatch.setattr(
         builder, "load_api", lambda path, _package, _extra=(): load_api(path, "pkg")
     )
+    # Cuprum's docstring corrections belong to its release, not this fixture.
+    monkeypatch.setattr(builder, "apply_corrections", lambda entries, _: entries)
     output = tmp_path / "api.jinja"
     pages = _pages_config(tmp_path / "pages.yaml", "1.0")
     args = [
@@ -758,6 +766,123 @@ def test_a_bare_field_header_and_section_prose_are_told_apart() -> None:
     ]
     assert doc.texts["Attributes"] == ("New fields are appended at the end.",)
     assert doc.examples == ">>> 1\n1"
+
+
+#: The groups the fixture package's exported names fit into, for a run of
+#: :func:`scripts.build_cuprum_api_data.main` that reaches rendering.
+_FIXTURE_GROUPS = (
+    {
+        "slug": "all",
+        "title": "All",
+        "lede": "Everything.",
+        "names": (
+            "Colour",
+            "Handle",
+            "Name",
+            "Settings",
+            "current",
+            "get_current",
+            "run",
+            "sh",
+        ),
+    },
+)
+
+
+def _fixture_checkout(tmp_path: PathType, version: str) -> tuple[PathType, PathType]:
+    """Write the fixture package as a committed checkout of ``version``.
+
+    ``source_identity`` credits what it reads to ``HEAD`` and refuses a dirty
+    tree, so the package and its ``pyproject.toml`` are committed. The output
+    path returned beside the root sits outside the checkout, so writing it
+    cannot dirty the tree the run has already checked.
+    """
+    root = _write_package(tmp_path / "src")
+    (root / "pyproject.toml").write_text(
+        f'[project]\nname = "pkg"\nversion = "{version}"\n', encoding="utf-8"
+    )
+    _git("init", "-q", str(root))
+    _git("-C", str(root), "add", "-A")
+    _git(
+        "-C",
+        str(root),
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "fixture",
+    )
+    return root, tmp_path / "api.jinja"
+
+
+def _fixture_args(root: PathType, output: PathType, release: str) -> list[str]:
+    """Return ``main``'s arguments for the fixture checkout and release."""
+    return [
+        "--cuprum-root",
+        str(root),
+        "--output",
+        str(output),
+        "--pages-config",
+        str(_pages_config(root.parent / "pages.yaml", release)),
+    ]
+
+
+def test_main_refuses_a_release_the_corrections_were_not_written_for(
+    tmp_path: PathType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real corrections stop the build before any mismatch is checked.
+
+    :func:`~scripts.build_cuprum_api_data.main` calls the corrections it
+    imports, so this test leaves that import alone. The fixture package's
+    docstrings match no correction, but the release check runs first, so a
+    release the corrections were not written for fails before that matters.
+    """
+    root, output = _fixture_checkout(tmp_path, "0.2.0b4")
+    monkeypatch.setattr(builder, "GROUPS", _FIXTURE_GROUPS)
+    monkeypatch.setattr(
+        builder, "load_api", lambda path, _package, _extra=(): load_api(path, "pkg")
+    )
+    with pytest.raises(CorrectionExpiredError, match=CORRECTED_RELEASE):
+        builder.main(_fixture_args(root, output, "0.2.0b4"))
+    assert not output.exists(), "a refused run wrote output"
+
+
+def test_main_renders_a_correction_supplied_to_the_real_apply_corrections(
+    tmp_path: PathType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The corrections ``main`` applies reach the rendered output.
+
+    The real :func:`~scripts.cuprum_api_corrections.apply_corrections` runs,
+    given this package's own :class:`Correction` through a wrapper, so the
+    release gate and the replacement are both exercised as the build wires
+    them.
+    """
+    root, output = _fixture_checkout(tmp_path, CORRECTED_RELEASE)
+    monkeypatch.setattr(builder, "GROUPS", _FIXTURE_GROUPS)
+    monkeypatch.setattr(
+        builder, "load_api", lambda path, _package, _extra=(): load_api(path, "pkg")
+    )
+    correction = Correction("run", None, "What to run.", "What to run instead.")
+    monkeypatch.setattr(
+        builder,
+        "apply_corrections",
+        lambda entries, release: apply_corrections(
+            entries, release, corrections=[correction]
+        ),
+    )
+    assert builder.main(_fixture_args(root, output, CORRECTED_RELEASE)) == 0, (
+        "a run documented at the corrected release should have generated the data"
+    )
+    rendered = output.read_text(encoding="utf-8")
+    assert "What to run instead." in rendered, (
+        "the supplied correction's replacement text is missing from the output"
+    )
+    assert "What to run." not in rendered, (
+        "the passage the correction replaces is still in the output"
+    )
 
 
 def _write_module(root: PathType, relative: str, source: str) -> None:
@@ -990,6 +1115,7 @@ def _docstrings(draw: st.DrawFn) -> tuple[str, Docstring]:
     return "\n".join(_stack(blocks)), expected
 
 
+@pytest.mark.timeout(300)
 @settings(deadline=None)
 @given(case=_docstrings())
 def test_generated_numpy_docstrings_parse_to_their_layout(
@@ -1007,71 +1133,6 @@ def test_generated_numpy_docstrings_parse_to_their_layout(
 
 
 _COMMIT = "a" * 40
-
-
-def test_a_hyphenated_pre_release_matches_its_normalized_spelling() -> None:
-    """``0.2.0-beta1`` in ``pyproject.toml`` is PyPI's ``0.2.0b1``."""
-    builder.check_release({"version": "0.2.0-beta1", "commit": _COMMIT}, "0.2.0b1")
-
-
-def test_a_different_release_is_refused_naming_both_versions() -> None:
-    """The error says which release the checkout is and which the site wants."""
-    with pytest.raises(builder.ReleaseMismatchError) as excinfo:
-        builder.check_release({"version": "0.2.0-beta1", "commit": _COMMIT}, "0.2.0b2")
-    message = str(excinfo.value)
-    assert "0.2.0-beta1" in message
-    assert "but the site documents 0.2.0b2" in message
-
-
-def test_an_invalid_release_cannot_be_compared() -> None:
-    """A version PEP 440 cannot read is refused rather than compared as text."""
-    with pytest.raises(
-        builder.ReleaseMismatchError, match="cannot compare Cuprum versions"
-    ):
-        builder.check_release({"version": "0.2.0-beta1", "commit": _COMMIT}, "banana")
-
-
-def test_the_documented_release_is_read_from_the_site_config(
-    tmp_path: PathType,
-) -> None:
-    """``cuprum_pypi`` under the Cuprum sub-site's template variables is used."""
-    pages = _pages_config(tmp_path / "pages.yaml", "0.2.0b1")
-    assert builder.documented_release(pages) == "0.2.0b1"
-
-
-def test_a_site_config_without_a_release_is_refused(tmp_path: PathType) -> None:
-    """A config that names no Cuprum release stops the build."""
-    pages = tmp_path / "pages.yaml"
-    pages.write_text("sites:\n  cuprum:\n    template_vars: {}\n", encoding="utf-8")
-    with pytest.raises(
-        builder.ReleaseMismatchError,
-        match=r"names no sites\.cuprum\.template_vars\.cuprum_pypi",
-    ):
-        builder.documented_release(pages)
-
-
-_RELEASES = st.tuples(
-    st.integers(min_value=0, max_value=30),
-    st.integers(min_value=0, max_value=30),
-    st.integers(min_value=0, max_value=30),
-    st.integers(min_value=0, max_value=9),
-)
-
-
-@given(checkout=_RELEASES, documented=_RELEASES)
-def test_release_spellings_compare_by_number(
-    checkout: tuple[int, int, int, int], documented: tuple[int, int, int, int]
-) -> None:
-    """``X.Y.Z-betaN`` matches ``X.Y.ZbN`` exactly when the numbers agree."""
-    major, minor, patch, beta = checkout
-    identity = {"version": f"{major}.{minor}.{patch}-beta{beta}", "commit": _COMMIT}
-    major, minor, patch, beta = documented
-    release = f"{major}.{minor}.{patch}b{beta}"
-    if checkout == documented:
-        builder.check_release(identity, release)
-    else:
-        with pytest.raises(builder.ReleaseMismatchError, match="but the site"):
-            builder.check_release(identity, release)
 
 
 def test_source_identity_reads_version_and_commit(tmp_path: PathType) -> None:

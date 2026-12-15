@@ -228,6 +228,35 @@ def test_seal_stays_off_legal_pages(built_site: Path) -> None:
 
 
 @pytest.mark.timeout(300)
+def test_the_quote_citation_leads_with_the_cat_face(built_site: Path) -> None:
+    """Copper's byline keeps its decorative cat before the name.
+
+    The icon is drawn by the shared ``icon`` macro, which marks every icon
+    ``aria-hidden``; asserting both the order and the hiding here keeps a
+    template edit from dropping the face or exposing it to a screen reader.
+    """
+    assert built_site.is_dir(), "the site was not built, so the home page is absent"
+    cite = _soup(PUBLIC_CUPRUM / "index.html").select_one(
+        "blockquote.cu-renegade__quote cite"
+    )
+    assert cite is not None, "the quote card lost its citation"
+    icon = cite.select_one("svg")
+    assert icon is not None, "the cat face is gone from the byline"
+    assert icon.get("aria-hidden") == "true", "a decorative icon must be hidden"
+    assert cite.get_text(strip=True) == "Copper, senior pipeline dispatcher", (
+        "the citation text beside the cat face changed"
+    )
+    # ``Tag.__eq__`` compares markup, so an identical icon elsewhere would
+    # match; the identity check keeps the order assertion about this node.
+    icon_at, label_at = (
+        index
+        for index, node in enumerate(cite.contents)
+        if node is icon or (isinstance(node, str) and node.strip())
+    )
+    assert icon_at < label_at, "the cat face must come first"
+
+
+@pytest.mark.timeout(300)
 def test_images_declare_dimensions_and_alt(built_site: Path) -> None:
     """Every image reserves its box and states an alternative, even if empty."""
     assert built_site.is_dir()

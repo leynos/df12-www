@@ -1154,6 +1154,20 @@ a base module the package names but the checkout cannot read fails the build
 rather than leaving members silently missing. Public submodules the package
 does not re-export, such as `cuprum.sinks` and the adapters, are listed in the
 builder's `EXTRA_MODULES` and documented as module entries.
+
+A class's constructor signature comes from its own `__init__` where it defines
+one. Otherwise, for a dataclass, `_class_signature` renders the field table that
+`dataclasses` would build. The table starts from the fields of the in-package
+dataclass ancestors, visited in reverse method resolution order. A field the
+class redeclares keeps its ancestor's position and takes the class's annotation
+and default. A `ClassVar` is not a constructor field, and a `ClassVar`
+redeclaration hides an inherited field of the same name. A keyword-only field
+stays in its table position and shows `kw_only=True` in its default, so the
+signature follows `dataclasses.fields()` rather than the generated `__init__`,
+which moves keyword-only fields last.
+`tests/test_cuprum_api_dataclass_signatures.py` pins the rule. One example
+covers a mixin and a redeclared field. A Hypothesis property imports generated
+hierarchies and compares each rendered signature with `dataclasses.fields()`.
 `scripts/build_cuprum_api_data.py` then sorts the names into the reference
 pages in its `GROUPS`, renders the reStructuredText inline markup as escaped
 HTML, and writes `templates/cuprum/data/api.jinja`. A reference in a docstring,
@@ -1179,6 +1193,22 @@ or untracked files there raise `SourceIdentityError` rather than being credited
 to a commit that does not contain them. Ignored files, such as a locally built
 extension, do not count. An unreadable or malformed `config/pages.yaml` raises
 `PagesConfigError`.
+
+The site documents the published release, so where a docstring in that release
+misdescribes it, the reference is corrected rather than left wrong until the
+next release. `scripts/cuprum_api_corrections.py` holds each correction as an
+exact passage of one docstring and its replacement, applied to the parsed
+docstrings before rendering, so the committed `api.jinja` is still exactly what
+the generator produces. A passage that is missing or occurs more than once
+raises `CorrectionMismatchError`. The corrections are tied to one release by
+`CORRECTED_RELEASE`. Against any other release the generator raises
+`CorrectionExpiredError`, and `tests/test_cuprum_api_corrections.py` fails as
+soon as `cuprum_pypi` moves, even without a checkout. When the release moves,
+check the passages reported in `UPSTREAM_ISSUE` against it, delete each
+correction it fixes, move `CORRECTED_RELEASE` for any it does not, and delete
+the module, its call in `main()`, and its test once nothing is left to correct.
+The 0.2.0-beta3 corrections are reported upstream as
+[leynos/cuprum#834](https://github.com/leynos/cuprum/issues/834).
 
 The guides under `/cuprum/docs/guides/` are written for the site, each a
 template that sets `guide_slug` and extends `pages/_docs_guide.jinja`, with its

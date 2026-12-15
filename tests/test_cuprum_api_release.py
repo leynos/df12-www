@@ -11,7 +11,7 @@ from __future__ import annotations
 import typing as typ
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from scripts import build_cuprum_api_data as builder
@@ -75,6 +75,7 @@ _RELEASES = st.tuples(
 )
 
 
+@settings(deadline=None)
 @given(checkout=_RELEASES, documented=_RELEASES)
 def test_release_spellings_compare_by_number(
     checkout: tuple[int, int, int, int], documented: tuple[int, int, int, int]

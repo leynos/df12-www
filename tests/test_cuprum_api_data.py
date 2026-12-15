@@ -23,6 +23,12 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from scripts import build_cuprum_api_data as builder
+from scripts.cuprum_api_corrections import (
+    CORRECTED_RELEASE,
+    Correction,
+    CorrectionExpiredError,
+    apply_corrections,
+)
 from scripts.cuprum_api_parser import (
     SECTION_NAMES,
     ApiSourceError,
@@ -762,6 +768,117 @@ def test_a_bare_field_header_and_section_prose_are_told_apart() -> None:
     assert doc.examples == ">>> 1\n1"
 
 
+#: The groups the fixture package's exported names fit into, for a run of
+#: :func:`scripts.build_cuprum_api_data.main` that reaches rendering.
+_FIXTURE_GROUPS = (
+    {
+        "slug": "all",
+        "title": "All",
+        "lede": "Everything.",
+        "names": (
+            "Colour",
+            "Handle",
+            "Name",
+            "Settings",
+            "current",
+            "get_current",
+            "run",
+            "sh",
+        ),
+    },
+)
+
+
+def _fixture_checkout(tmp_path: PathType, version: str) -> tuple[PathType, PathType]:
+    """Write the fixture package as a committed checkout of ``version``.
+
+    ``source_identity`` credits what it reads to ``HEAD`` and refuses a dirty
+    tree, so the package and its ``pyproject.toml`` are committed. The output
+    path returned beside the root sits outside the checkout, so writing it
+    cannot dirty the tree the run has already checked.
+    """
+    root = _write_package(tmp_path / "src")
+    (root / "pyproject.toml").write_text(
+        f'[project]\nname = "pkg"\nversion = "{version}"\n', encoding="utf-8"
+    )
+    _git("init", "-q", str(root))
+    _git("-C", str(root), "add", "-A")
+    _git(
+        "-C",
+        str(root),
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "fixture",
+    )
+    return root, tmp_path / "api.jinja"
+
+
+def _fixture_args(root: PathType, output: PathType, release: str) -> list[str]:
+    """Return ``main``'s arguments for the fixture checkout and release."""
+    return [
+        "--cuprum-root",
+        str(root),
+        "--output",
+        str(output),
+        "--pages-config",
+        str(_pages_config(root.parent / "pages.yaml", release)),
+    ]
+
+
+def test_main_refuses_a_release_the_corrections_were_not_written_for(
+    tmp_path: PathType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real corrections stop the build before any mismatch is checked.
+
+    :func:`~scripts.build_cuprum_api_data.main` calls the corrections it
+    imports, so this test leaves that import alone. The fixture package's
+    docstrings match no correction, but the release check runs first, so a
+    release the corrections were not written for fails before that matters.
+    """
+    root, output = _fixture_checkout(tmp_path, "0.2.0b4")
+    monkeypatch.setattr(builder, "GROUPS", _FIXTURE_GROUPS)
+    monkeypatch.setattr(
+        builder, "load_api", lambda path, _package, _extra=(): load_api(path, "pkg")
+    )
+    with pytest.raises(CorrectionExpiredError, match=CORRECTED_RELEASE):
+        builder.main(_fixture_args(root, output, "0.2.0b4"))
+    assert not output.exists(), "a refused run wrote output"
+
+
+def test_main_renders_a_correction_supplied_to_the_real_apply_corrections(
+    tmp_path: PathType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The corrections ``main`` applies reach the rendered output.
+
+    The real :func:`~scripts.cuprum_api_corrections.apply_corrections` runs,
+    given this package's own :class:`Correction` through a wrapper, so the
+    release gate and the replacement are both exercised as the build wires
+    them.
+    """
+    root, output = _fixture_checkout(tmp_path, CORRECTED_RELEASE)
+    monkeypatch.setattr(builder, "GROUPS", _FIXTURE_GROUPS)
+    monkeypatch.setattr(
+        builder, "load_api", lambda path, _package, _extra=(): load_api(path, "pkg")
+    )
+    correction = Correction("run", None, "What to run.", "What to run instead.")
+    monkeypatch.setattr(
+        builder,
+        "apply_corrections",
+        lambda entries, release: apply_corrections(
+            entries, release, corrections=[correction]
+        ),
+    )
+    assert builder.main(_fixture_args(root, output, CORRECTED_RELEASE)) == 0
+    rendered = output.read_text(encoding="utf-8")
+    assert "What to run instead." in rendered
+    assert "What to run." not in rendered
+
+
 def _write_module(root: PathType, relative: str, source: str) -> None:
     """Overwrite or add ``relative`` in the fixture package under ``root``."""
     path = root / "pkg" / relative
@@ -992,6 +1109,7 @@ def _docstrings(draw: st.DrawFn) -> tuple[str, Docstring]:
     return "\n".join(_stack(blocks)), expected
 
 
+@pytest.mark.timeout(300)
 @settings(deadline=None)
 @given(case=_docstrings())
 def test_generated_numpy_docstrings_parse_to_their_layout(

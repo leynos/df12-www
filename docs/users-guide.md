@@ -239,9 +239,13 @@ described above for the equivalent Netsuke and Weaver surfaces.
 ### 6.1. The main home page's Libraries group
 
 The df12 Productions home page carries a short Libraries list beneath its
-product grid. It links to
-[femtologging](/femtologging/), [Cuprum](/cuprum/), [rstest-bdd](/rstest-bdd/)
-and [wireframe](/wireframe/).
+product grid. It links to these sub-sites:
+
+- [femtologging](/femtologging/)
+- [Cuprum](/cuprum/)
+- [rstest-bdd](/rstest-bdd/)
+- [wireframe](/wireframe/)
+- [pgtestkit](/pgtestkit/)
 
 ## 7. rstest-bdd
 
@@ -361,7 +365,23 @@ yet published, so the pages describe that date as a target. Links to the
 library's source and API reference point at the `v0.4.0-alpha1` tag and at
 docs.rs, and they resolve once the release exists.
 
-## 9. Deploying the site
+## 9. pgtestkit
+
+pgtestkit's site is one page, at [/pgtestkit/](/pgtestkit/). It is for Rust
+developers whose tests need a real PostgreSQL server. The quick start takes a
+project to a passing test in four steps, and five examples cover template
+databases, a shared server, plain Rust, Tokio, and Diesel. Choose an example
+with the buttons above it.
+
+The users' guide is part of the main site, beginning at
+[its introduction](/docs-pg-embedded-introduction.html). Its addresses keep the
+library's former name, `pg-embed-setup-unpriv`, so that older links still work.
+
+Every code sample is a file in `templates/pgtestkit/samples/`. Maintainers can
+compile and run them with `make pgtestkit-samples`, which needs the matching
+`pg_worker` installed.
+
+## 10. Deploying the site
 
 Operators deploy the site with four `pages` commands, which read their
 credentials and settings from `~/.config/df12-www/config.toml` (or the file

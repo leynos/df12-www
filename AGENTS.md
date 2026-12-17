@@ -46,10 +46,10 @@ site is authored directly as HTML.
 - **`config/pages.yaml`** is the single source of layout and copy data. It
   defines the main site's homepage, about page, and documentation bundles, and a
   `sites:` mapping that configures each sub-site (`mxd`, `episodic`, `netsuke`,
-  `weaver`, `stilyagi`, `cuprum`, `rstest-bdd`, `femtologging`, `wireframe`).
-  A sub-site entry declares its `output_dir`, `templates_dir`, `stylesheet`,
-  `base_path`, theme metadata, navigation links, shared-content pages, and
-  content pages.
+  `weaver`, `stilyagi`, `cuprum`, `rstest-bdd`, `femtologging`, `wireframe`,
+  `pgtestkit`). A sub-site entry declares its `output_dir`, `templates_dir`,
+  `stylesheet`, `base_path`, theme metadata, navigation links, shared-content
+  pages, and content pages.
 - **`config/shared/*.md`** holds copy shared across sub-sites — the privacy
   policy, terms of use, and code of conduct. Each sub-site opts in through its
   `shared_content` list and renders the same Markdown through its own chrome.
@@ -103,6 +103,7 @@ Every published file therefore has a source elsewhere in the repository:
 | `netsuke/assets/search/*.json`                | `scripts/build-netsuke-search-index.mjs`              |
 | `femtologging/assets/styles/femtologging.css` | Tailwind compiling `src/styles/`                      |
 | `wireframe/assets/styles/wireframe.css`       | Tailwind compiling `src/styles/`                      |
+| `pgtestkit/assets/styles/pgtestkit.css`       | Tailwind compiling `src/styles/`                      |
 | everything else                               | `src/static/`, copied by `scripts/copy-static.ts`     |
 
 To add an asset, put it in `src/static/` at the path it should occupy in the
@@ -148,7 +149,7 @@ clean rebuild is the check that everything really is sourced from `src/`.
 
 ## Styling
 
-The site uses **Tailwind CSS v4** with **daisyUI v5**. Ten entrypoints are
+The site uses **Tailwind CSS v4** with **daisyUI v5**. Eleven entrypoints are
 compiled: `src/styles/site.css` for the main site (the `df12` theme, with
 `dracula` for dark mode), `src/styles/mxd.css` for the mxd sub-site (the `mxd`
 theme), `src/styles/episodic.css` for Episodic (the `episodic` theme),
@@ -157,8 +158,9 @@ theme), `src/styles/episodic.css` for Episodic (the `episodic` theme),
 `src/styles/netsuke.css` for Netsuke (the `netsuke` theme),
 `src/styles/cuprum.css` for Cuprum (the `cuprum` theme),
 `src/styles/rstest-bdd.css` for rstest-bdd (the `rstest-bdd` theme),
-`src/styles/femtologging.css` for femtologging (the `femto` theme), and
-`src/styles/wireframe.css` for wireframe (the `wireframe` theme).
+`src/styles/femtologging.css` for femtologging (the `femto` theme),
+`src/styles/wireframe.css` for wireframe (the `wireframe` theme), and
+`src/styles/pgtestkit.css` for pgtestkit (the `pgtestkit` theme).
 
 Weaver's entrypoint is the one to read first when adding a sub-site stylesheet,
 and Episodic's follows the same shape. It declares the theme, then imports
@@ -287,6 +289,19 @@ and `make wireframe-samples` compiles and runs it against the release named by
 [wireframe sub-site](docs/wireframe-site.md) lists what to change when the
 release moves. The library's users' guide and migration guide are audited and
 tested, so check a claim against them and the source before changing it.
+
+pgtestkit is a drawing kit: white sheets, drafting-blue line, Barlow, and a
+steel rule that docks under the masthead. Its classes carry a `pk-` prefix. Its
+line drawings, in `templates/pgtestkit/_drawings.jinja`, use
+entity-relationship notation and mean what they show, so change a drawing with
+the text beside it. The examples sit on the one blue ground, `.pk-examples`,
+which re-points `--pk-link`, `--pk-muted`, `--pk-rule`, and `--pk-heading`.
+Every panel that names a file is that file, from the Cargo workspace under
+`templates/pgtestkit/samples/`, which `make pgtestkit-samples` runs against the
+release named by `pgtestkit_version`. The guide it links to is the
+`pg-embedded-setup-unpriv` documentation bundle, and a test holds the two to
+one release. See [pgtestkit sub-site](docs/pgtestkit-site.md) for provenance,
+release steps, and checks.
 
 ### Prefer semantic classes over literal colours
 

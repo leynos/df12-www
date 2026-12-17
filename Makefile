@@ -52,6 +52,7 @@ endif
 
 .PHONY: prepare help all clean build build-release lint fmt check-fmt check-site-data \
         cuprum-api-data check-cuprum-api-data rstest-bdd-samples wireframe-samples \
+        pgtestkit-samples \
         wireframe-plates check-wireframe-plates wireframe-posters \
         docs-check markdownlint nixie site-data spelling stylelint test typecheck \
         typecheck-js venv-ruff interrogate \
@@ -84,6 +85,9 @@ rstest-bdd-samples: ## Compile and run every rstest-bdd code sample against the 
 
 wireframe-samples: ## Compile and run every wireframe code sample against the published crate
 	cargo test --manifest-path templates/wireframe/samples/Cargo.toml --locked
+
+pgtestkit-samples: ## Compile and run every pgtestkit code sample (needs the matching pg_worker)
+	cargo test --manifest-path templates/pgtestkit/samples/Cargo.toml --workspace --locked
 
 wireframe-plates: prepare ## Vendor the pinned wireframe-3js plate runtime and posters
 	$(UV_GATE) run -- python scripts/import_wireframe_plates.py "$(WIREFRAME_3JS_SOURCE)"

@@ -1,0 +1,103 @@
+/* pgtestkit sub-site stylesheet: the Tailwind 4 + daisyUI 5 entry.
+ *
+ * Compiled by the shared df12 build into
+ * public/pgtestkit/assets/styles/pgtestkit.css.
+ *
+ * The site is a drawing kit: white sheets, drafting-blue line, Barlow for
+ * words, and one steel rule that runs under the masthead. Its line drawings
+ * use entity-relationship notation, the notation the acrylic template in the
+ * photographs is cut for, and the examples sit on a blueprint. Colour is
+ * declared once, as the daisyUI "pgtestkit" theme plus the tokens under
+ * @theme, and the partials read those roles rather than restating a value.
+ *
+ * Every class the partials define carries a `pk-` prefix. daisyUI emits each
+ * component it knows into the utilities layer, so an unprefixed `.btn` or
+ * `.card` in the markup would be restyled by daisyUI and would outrank the
+ * components layer below.
+ */
+
+@import "tailwindcss";
+
+/* @font-face rules belong to no layer: an at-rule that declares a font
+ * rather than styling an element cannot lose a cascade argument. */
+@import "./pgtestkit/fonts.css";
+
+/* The layering is load-bearing. Compiled Tailwind puts utilities in
+ * @layer utilities, and an unlayered declaration beats every layered one
+ * regardless of specificity. Element defaults sit in the base layer beside
+ * the preflight; everything else sits in components, where a utility in the
+ * markup still wins. */
+@import "./pgtestkit/base.css" layer(base);
+@import "./pgtestkit/chrome.css" layer(components);
+@import "./pgtestkit/drawings.css" layer(components);
+@import "./pgtestkit/code.css" layer(components);
+@import "./pgtestkit/home.css" layer(components);
+@import "./pgtestkit/legal.css" layer(components);
+@import "./pgtestkit/syntax.css" layer(components);
+
+@source "../../templates/pgtestkit/**/*.jinja";
+@source "../static/pgtestkit/assets/js/**/*.ts";
+
+@plugin "daisyui" {
+  themes: false;
+}
+
+@plugin "daisyui/theme" {
+  name: "pgtestkit";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+
+  /* The paper is the ground of the hero photograph, so its edges vanish. */
+  --color-base-100: #fafafc;
+  --color-base-200: #eef5fc;
+  --color-base-300: #dae4ef;
+  --color-base-content: #202328;
+
+  /* Drafting blue: the template's ink, the links, and the blueprint. */
+  --color-primary: #003c9a;
+  --color-primary-content: #fff;
+  --color-secondary: #535e6f;
+  --color-secondary-content: #fff;
+  --color-accent: #1576e0;
+  --color-accent-content: #fff;
+  --color-neutral: #002967;
+  --color-neutral-content: #fff;
+  --color-info: #014dac;
+  --color-info-content: #fff;
+  --color-success: #05694e;
+  --color-success-content: #fff;
+  --color-warning: #7a4b00;
+  --color-warning-content: #fff;
+  --color-error: #a3123a;
+  --color-error-content: #fff;
+  --radius-selector: 0.125rem;
+  --radius-field: 0.1875rem;
+  --radius-box: 0.1875rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: "Barlow", system-ui, sans-serif;
+  --font-condensed: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  /* A sheet laid on the paper: code and legal cards. */
+  --color-sheet: #fff;
+
+  /* Running text, a step softer than the headings' ink. 9.1:1 on paper. */
+  --color-body: #404751;
+
+  /* Hairlines between sections and around sheets: decorative only. */
+  --color-rule: #c7ced7;
+
+  /* The blueprint's code ground, its hairline, and its second text voice,
+     which holds 6.4:1 on the blue and 8.4:1 on the code ground. */
+  --color-blueprint-deep: #072d68;
+  --color-blueprint-rule: #6281b4;
+  --color-blueprint-muted: #bfd1e6;
+}

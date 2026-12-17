@@ -1,0 +1,51 @@
+/* Line drawings in entity-relationship notation (templates/pgtestkit/
+ * _drawings.jinja). Lines and lettering take the ground's own colours, so
+ * the same drawing reads on paper and on the blueprint. */
+
+.pk-draw {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+
+  /* The first box lines up with the text below; its guides hang outside. */
+  overflow: visible;
+}
+
+.pk-draw__box,
+.pk-draw__line,
+.pk-draw__guide {
+  fill: none;
+  stroke: var(--pk-link);
+  stroke-width: 1.75;
+}
+
+.pk-draw__box {
+  fill: var(--pk-draw-fill, var(--color-sheet));
+}
+
+.pk-draw__line--dashed {
+  stroke-dasharray: 6 5;
+}
+
+/* Construction lines: what a pencil leaves past a corner. */
+.pk-draw__guide {
+  opacity: 0.45;
+  stroke-width: 0.75;
+}
+
+.pk-draw__text {
+  fill: var(--pk-heading);
+  font-weight: 500;
+  font-size: 17px;
+  font-family: var(--font-condensed);
+  text-anchor: middle;
+}
+
+.pk-draw__text--start {
+  text-anchor: start;
+}
+
+.pk-draw__text--end {
+  text-anchor: end;
+}

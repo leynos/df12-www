@@ -1,0 +1,118 @@
+{#-
+  Line drawings for the pgtestkit sub-site, in the notation the template in
+  the photographs is cut for: boxes are entities, a double tick means exactly
+  one, a crow's foot means many, and a dashed line means optional. Each is
+  built from the four parts below and takes its colours from the ground it
+  sits on, through the `.pk-draw` classes in src/styles/pgtestkit/drawings.css.
+-#}
+
+{#- An entity: a box whose ruled edges overshoot its corners, as a pencil's do. -#}
+{% macro _box(x, y, w, h, label) -%}
+<path class="pk-draw__guide" d="M{{ x - 7 }} {{ y }}H{{ x + w + 7 }}M{{ x - 7 }} {{ y + h }}H{{ x + w + 7 }}M{{ x }} {{ y - 7 }}V{{ y + h + 7 }}M{{ x + w }} {{ y - 7 }}V{{ y + h + 7 }}"/>
+<rect class="pk-draw__box" x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}"/>
+<text class="pk-draw__text" x="{{ x + w / 2 }}" y="{{ y + h / 2 + 5 }}">{{ label }}</text>
+{%- endmacro %}
+
+{#- "Exactly one": two ticks across a horizontal line, the first at `x`. -#}
+{% macro _one(x, y) -%}
+<path class="pk-draw__line" d="M{{ x }} {{ y - 7 }}v14m5 -14v14"/>
+{%- endmacro %}
+
+{#- "Many": a crow's foot spread against an edge at `x`, its line leaving to
+    the right. -#}
+{% macro _many(x, y) -%}
+<path class="pk-draw__line" d="M{{ x }} {{ y - 8 }}L{{ x + 13 }} {{ y }}L{{ x }} {{ y + 8 }}"/>
+{%- endmacro %}
+
+{% macro _line(d, dashed=false) -%}
+<path class="pk-draw__line{% if dashed %} pk-draw__line--dashed{% endif %}" d="{{ d }}"/>
+{%- endmacro %}
+
+{% macro _open(label, height=132) -%}
+<svg class="pk-draw" viewBox="11 0 322 {{ height }}" role="img" aria-label="{{ label }}">
+{%- endmacro %}
+
+{% macro each() -%}
+{{ _open('Two tests, each joined to a server of its own.') }}
+{% for y in [12, 78] %}
+{{ _box(12, y, 92, 42, 'test') }}{{ _line('M104 ' ~ (y + 21) ~ 'H240') }}{{ _one(114, y + 21) }}{{ _one(225, y + 21) }}{{ _box(240, y, 92, 42, 'server') }}
+{% endfor %}
+</svg>
+{%- endmacro %}
+
+{% macro share() -%}
+{{ _open('Two tests, each with its own database, and both databases on one server.') }}
+{{ _line('M196 33H222V99H196M222 66H264') }}{{ _one(249, 66) }}
+{% for y in [12, 78] %}
+{{ _box(12, y, 54, 42, 'test') }}{{ _line('M66 ' ~ (y + 21) ~ 'H110') }}{{ _one(73, y + 21) }}{{ _one(98, y + 21) }}{{ _box(110, y, 86, 42, 'database') }}{{ _many(196, y + 21) }}
+{% endfor %}
+{{ _box(264, 45, 68, 42, 'server') }}
+</svg>
+{%- endmacro %}
+
+{% macro where() -%}
+{{ _open('The tests and PostgreSQL on the same machine. The container around them is dashed, meaning optional.') }}
+<rect class="pk-draw__line pk-draw__line--dashed" x="12" y="5" width="320" height="122"/>
+<text class="pk-draw__text pk-draw__text--start" x="26" y="28">container, optional</text>
+{{ _box(26, 52, 110, 48, 'cargo test') }}{{ _line('M136 76H208') }}{{ _one(146, 76) }}{{ _one(193, 76) }}{{ _box(208, 52, 110, 48, 'PostgreSQL') }}
+</svg>
+{%- endmacro %}
+
+{% macro templates() -%}
+{{ _open('app_template copied twice, to orders_test and refunds_test.') }}
+{{ _box(12, 45, 112, 42, 'app_template') }}
+{{ _line('M124 66H172M172 33V99M172 33H216M172 99H216', true) }}
+{{ _line('M209 28l8 5l-8 5M209 94l8 5l-8 5') }}
+{{ _box(218, 12, 114, 42, 'orders_test') }}{{ _box(218, 78, 114, 42, 'refunds_test') }}
+</svg>
+{%- endmacro %}
+
+{% macro shared() -%}
+{{ _open('orders_test and refunds_test, two databases on one server.') }}
+{{ _line('M126 33H196V99H126M196 66H240') }}
+{{ _box(12, 12, 114, 42, 'orders_test') }}{{ _box(12, 78, 114, 42, 'refunds_test') }}
+{{ _many(126, 33) }}{{ _many(126, 99) }}{{ _one(225, 66) }}
+{{ _box(240, 45, 92, 42, 'server') }}
+</svg>
+{%- endmacro %}
+
+{#- A server's life as a dimension line: where it starts and where it stops. -#}
+{% macro _span(start, stop, label) -%}
+{{ _open(label) }}
+<path class="pk-draw__guide" d="M12 24V108M332 24V108"/>
+{{ _line('M12 78H332M21 73l-9 5l9 5M323 73l9 5l-9 5') }}
+<text class="pk-draw__text pk-draw__text--start" x="22" y="36">{{ start }}</text>
+<text class="pk-draw__text pk-draw__text--end" x="322" y="36">{{ stop }}</text>
+<text class="pk-draw__text" x="172" y="69">PostgreSQL runs</text>
+</svg>
+{%- endmacro %}
+
+{% macro plain() -%}
+{{ _span('new()', 'drop(cluster)', 'PostgreSQL runs from new() until drop(cluster).') }}
+{%- endmacro %}
+
+{% macro tokio() -%}
+{{ _span('start_async().await', 'stop_async().await', 'PostgreSQL runs from start_async() until stop_async(), both awaited.') }}
+{%- endmacro %}
+
+{% macro diesel() -%}
+{{ _open('The test sends SELECT 1 to PostgreSQL, which answers 1.') }}
+{{ _box(12, 45, 80, 42, 'test') }}{{ _box(222, 45, 110, 42, 'PostgreSQL') }}
+{{ _line('M92 56H220M212 51l9 5l-9 5M222 76H94M102 71l-9 5l9 5') }}
+<text class="pk-draw__text" x="157" y="44">SELECT 1</text>
+<text class="pk-draw__text" x="157" y="99">1</text>
+</svg>
+{%- endmacro %}
+
+{#- A drawing by name, for lists that hold one. -#}
+{% macro draw(name) -%}
+{%- if name == 'each' %}{{ each() }}
+{%- elif name == 'share' %}{{ share() }}
+{%- elif name == 'where' %}{{ where() }}
+{%- elif name == 'templates' %}{{ templates() }}
+{%- elif name == 'shared' %}{{ shared() }}
+{%- elif name == 'plain' %}{{ plain() }}
+{%- elif name == 'tokio' %}{{ tokio() }}
+{%- elif name == 'diesel' %}{{ diesel() }}
+{%- endif %}
+{%- endmacro %}

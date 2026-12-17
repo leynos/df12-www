@@ -1,0 +1,60 @@
+/* Code panels: a sheet with a title bar, a scroller, and, for a command,
+ * the line of output to look for. Token colours are in syntax.css. */
+
+.pk-code {
+  min-width: 0;
+  border: 1px solid var(--pk-rule);
+  border-radius: var(--radius-box);
+  background: var(--pk-code-ground, var(--color-sheet));
+}
+
+.pk-code__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding-left: 1.25rem;
+  border-bottom: 1px solid var(--pk-rule);
+  color: var(--pk-muted);
+  font-size: 1rem;
+}
+
+.pk-code__scroll {
+  overflow-x: auto;
+  padding: 1.125rem 1.25rem;
+}
+
+.pk-code__scroll:focus-visible {
+  outline-offset: -3px;
+}
+
+.pk-code pre {
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+.pk-code__output {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px dashed var(--pk-rule);
+  color: var(--color-success);
+  font-size: 0.9375rem;
+}
+
+.pk-copy {
+  min-width: 5rem;
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+  border-left: 1px solid var(--pk-rule);
+  color: var(--pk-link);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pk-copy:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

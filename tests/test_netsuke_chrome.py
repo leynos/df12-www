@@ -51,12 +51,12 @@ PREVIEW_KEYS = (
     "standard-library",
     "structured-commands",
     "modules",
-    "testing-framework",
     "linter",
-    "property-testing",
+    "testing-framework",
     "states",
     "typed-inputs",
     "artefacts",
+    "property-testing",
 )
 
 
@@ -464,12 +464,12 @@ EXAMPLE_HEADERS: dict[str, tuple[str, str, str, str, list[tuple[str, str, str]]]
         "Basic C Application",
         [
             (
-                "https://github.com/leynos/netsuke/archive/refs/heads/main.zip",
+                "https://github.com/leynos/netsuke/archive/refs/tags/v0.0.0-test.zip",
                 "carbon:download",
-                "Download Repository Source",
+                "Download Release Source",
             ),
             (
-                "https://github.com/leynos/netsuke/blob/main/examples/basic_c.yml",
+                "https://github.com/leynos/netsuke/blob/v0.0.0-test/examples/basic_c.yml",
                 "carbon:logo-github",
                 "View on GitHub",
             ),
@@ -490,15 +490,16 @@ EXAMPLE_HEADERS: dict[str, tuple[str, str, str, str, list[tuple[str, str, str]]]
 
 EXAMPLE_LEDES: dict[str, str] = {
     "hello-world": (
-        "The smallest useful Netsuke manifest in this repository. One target "
-        "transforms `input.txt`, another writes a greeting from a variable, and "
-        "`defaults` tell the CLI what to build when you just run `netsuke`."
+        "The smallest useful Netsuke manifest in the Netsuke repository. One "
+        "target transforms input.txt, another writes a greeting from a "
+        "variable, and defaults select what netsuke builds with no target "
+        "argument."
     ),
     "static-site-pipeline": (
         "Compile each Markdown page into HTML, then rebuild a shared index from "
-        "the generated output. This example is small on purpose: it shows "
-        "`foreach`, `order_only_deps`, and reusable rules without hiding the "
-        "graph."
+        "the same Markdown sources. This example stays small on purpose: it "
+        "shows foreach, order_only_deps, and reusable rules with every edge "
+        "visible."
     ),
     "batch-photo-processing": (
         "Convert a directory of RAW files into JPEG output and then regenerate a "
@@ -507,20 +508,19 @@ EXAMPLE_LEDES: dict[str, str] = {
         "artefact."
     ),
     "visual-design-assets": (
-        "Rasterise a list of SVG designs into PNG output with Inkscape. The "
+        "Rasterize a list of SVG designs into PNG output with Inkscape. The "
         "manifest keeps the Inkscape command configurable through a plain "
-        "`inkscape` variable, alongside `foreach` and a dedicated clean action, "
-        "without turning a small asset pipeline into a custom script."
+        "inkscape variable, alongside foreach and a dedicated clean action."
     ),
     "basic-c-application": (
         "A foundational example demonstrating how to compile two C sources and "
-        "link them into one executable. The point is the manifest language, not a "
-        "rule loader."
+        "link them into one executable using shared rules and explicit "
+        "object-file edges."
     ),
     "multi-format-documentation": (
-        "Convert chapter Markdown into TeX, assemble a PDF with `latexmk`, and "
-        "keep the build directory itself under explicit control. This example is "
-        "about document pipelines, not marketing-site fluff."
+        "Convert chapter Markdown into TeX, assemble a PDF with latexmk, and "
+        "keep the build directory itself under explicit control. Each "
+        "intermediate chapter and output directory remains a visible graph node."
     ),
 }
 
@@ -553,7 +553,7 @@ class TestExampleHeader:
         )
         lede = header.select_one("p")
         assert lede is not None, "the header carries a lede"
-        assert lede.get_text(strip=True) == EXAMPLE_LEDES[key], (
+        assert " ".join(lede.get_text().split()) == EXAMPLE_LEDES[key], (
             "the lede is the catalogue entry's text, rendered exactly"
         )
         buttons = header.select("a.hm-button")
@@ -827,3 +827,62 @@ class TestPreviewPagesAndTokens:
             "the accent chip draws from the vermillion token, not a literal"
         )
         assert "#" not in rule.group(1), "no arbitrary colour in the modifier"
+
+    def test_examples_catalogue_escapes_html_and_only_wraps_inline_code(self) -> None:
+        """Catalogue copy renders without `| safe`, escaping HTML except `<code>`."""
+        source = re.sub(
+            r"\{#.*?#\}",
+            "",
+            Path("templates/netsuke/examples_data.jinja").read_text(encoding="utf-8"),
+            flags=re.DOTALL,
+        )
+        assert "| safe" not in source, (
+            "examples_data.jinja must rely on render_inline_code rather than | safe"
+        )
+
+        # Verify render_inline_code escapes entities, angle brackets, and
+        # wrapper-closing payloads while preserving paired backtick code spans.
+        probe_payload = (
+            "Uses `foreach` & `a < b` with &copy; and </div><em>unexpected</em><div>"
+        )
+        probe_soup = _render_macro(
+            "{% import 'examples_data.jinja' as exdata %}"
+            "<div id='probe'>{{ exdata.render_inline_code(payload) }}</div>",
+            payload=probe_payload,
+        )
+        assert probe_soup.find_all("em") == [], (
+            "wrapper-breaking tags must be escaped rather than parsed as HTML"
+        )
+        probe_box = probe_soup.select_one("#probe")
+        assert probe_box is not None, "probe wrapper must remain intact"
+        assert [c.get_text() for c in probe_box.find_all("code")] == [
+            "foreach",
+            "a < b",
+        ], "paired backtick spans must render as <code> with escaped bodies"
+        assert "&copy;" in probe_box.get_text(), (
+            "HTML entities in copy must render literally rather than decode"
+        )
+        assert "</div><em>unexpected</em><div>" in probe_box.get_text(), (
+            "raw HTML tags must remain literal text"
+        )
+
+        # Verify every authored catalogue description and lede renders only `<code>`.
+        rendered = _render_macro(
+            "{% import 'examples_data.jinja' as exdata %}"
+            "{% for ex in exdata.examples %}"
+            "<div data-field='description'>"
+            "{{ exdata.render_inline_code(ex.description) }}</div>"
+            "<div data-field='lede'>"
+            "{{ exdata.render_inline_code(ex.lede) }}</div>"
+            "{% endfor %}"
+        )
+        fields = rendered.select("div[data-field]")
+        assert len(fields) == len(EXAMPLE_LEDES) * 2, (
+            "expected description and lede for every catalogue example"
+        )
+        unexpected_all = [
+            tag.name for tag in rendered.find_all() if tag.name not in {"div", "code"}
+        ]
+        assert not unexpected_all, (
+            f"examples_data.jinja rendered unexpected HTML tags: {unexpected_all}"
+        )

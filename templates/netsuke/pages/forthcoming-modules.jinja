@@ -29,7 +29,7 @@
                     </h2>
                     <ul class="space-y-2 text-sm text-charcoal-mid">
                         <li class="flex items-start"><span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span> <span><strong>Not in v{{ netsuke_version }}.</strong> Nothing is implemented. The released manifest rejects unknown top-level keys, so an <code>includes:</code> or <code>bundles:</code> key is an error today. Every task in phases 16 to 19 of the <a href="{{ rc }}" class="hm-link">composition roadmap</a> is unticked.</span></li>
-                        <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:document" aria-hidden="true"></span> <span><strong>Proposed.</strong> <a href="{{ rfc }}0002-repository-relative-includes.md" class="hm-link">RFC 0002</a>, <a href="{{ rfc }}0003-versioned-local-bundles.md" class="hm-link">RFC 0003</a>, and <a href="{{ rfc }}0004-digest-pinned-external-bundles.md" class="hm-link">RFC 0004</a> were written on 26 August 2026 and merged as documents in pull request <a href="https://github.com/leynos/netsuke/pull/600" class="hm-link">#600</a>. They stay proposed until the roadmap&rsquo;s explicit acceptance tasks complete, and some details below are still open.</span></li>
+                        <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:document" aria-hidden="true"></span> <span><strong>Proposed.</strong> <a href="{{ rfc }}rfc-0002-repository-relative-manifest-includes.md" class="hm-link">RFC 0002</a>, <a href="{{ rfc }}rfc-0003-versioned-local-manifest-bundles.md" class="hm-link">RFC 0003</a>, and <a href="{{ rfc }}rfc-0004-digest-pinned-external-bundles-and-git-provenance.md" class="hm-link">RFC 0004</a> were written on 26 August 2026 and merged as documents in pull request <a href="https://github.com/leynos/netsuke/pull/600" class="hm-link">#600</a>. They stay proposed until the roadmap&rsquo;s explicit acceptance tasks complete, and some details below are still open.</span></li>
                         <li class="flex items-start"><span class="iconify text-primary mt-1 mr-2 text-xs" data-icon="carbon:tag" aria-hidden="true"></span> <span><strong>Preview targeted at v0.2.0 &mdash; the local layers.</strong> Issue <a href="https://github.com/leynos/netsuke/issues/593" class="hm-link">#593</a> says v0.2.0 should at minimum accept the whole RFC sequence and implement the local composition foundation. External Git acquisition may be staged later if its transport, cache, and verification work would delay the local spine. The roadmap promises no dates.</span></li>
                         <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs" data-icon="carbon:help" aria-hidden="true"></span> <span><strong>Undecided.</strong> Who writes and maintains the bundles people will actually use is open in issue <a href="https://github.com/leynos/netsuke/issues/784" class="hm-link">#784</a>: nobody has committed to shipping official bundles. The lock file&rsquo;s name and schema are also undecided.</span></li>
                     </ul>
@@ -50,16 +50,16 @@
                 </p>
                 <div class="grid md:grid-cols-3 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Includes &middot; RFC 0002</h3>
-                        <p class="text-xs text-charcoal-mid">Split one large Netsukefile into reviewable local files, with optional namespaces, without changing the graph and without letting file order decide which declaration wins.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Includes &middot; RFC 0002</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Split one large Netsukefile into reviewable local files, with optional namespaces, without changing the graph and without letting file order decide which declaration wins.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Local bundles &middot; RFC 0003</h3>
-                        <p class="text-xs text-charcoal-mid">Package a quality gate with a version, typed parameters, and a public surface. Copying fragments between repositories loses version identity; a bundle keeps it.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Local bundles &middot; RFC 0003</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Package a quality gate with a version, typed parameters, and a public surface. Copying fragments between repositories loses version identity; a bundle keeps it.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">External bundles &middot; RFC 0004</h3>
-                        <p class="text-xs text-charcoal-mid">Consume a reviewed upstream release from Git instead of vendoring each update, without trusting a movable tag or touching the network during a build.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">External bundles &middot; RFC 0004</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Consume a reviewed upstream release from Git instead of vendoring each update, without trusting a movable tag or touching the network during a build.</p>
                     </div>
                 </div>
                 <p class="text-sm text-charcoal-mid max-w-3xl">
@@ -195,27 +195,27 @@ bundles:
                         </div>
                     </div>
                 </div>
-                <p class="text-xs text-charcoal-mid mb-8 max-w-3xl">
+                <p class="text-sm text-charcoal-mid mb-8 max-w-3xl leading-relaxed">
                     The <code>df12.rust-quality</code> name is the RFC&rsquo;s worked example, not a published bundle. Exported <code>lint</code>
                     under <code>as: rust</code> becomes <code>rust::lint</code>, and the same bundle may be instantiated twice under distinct namespaces.
                 </p>
                 <div class="grid md:grid-cols-3 gap-6 mb-8">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Typed parameters</h3>
-                        <p class="text-xs text-charcoal-mid"><code>string</code>, <code>bool</code>, <code>integer</code>, <code>path</code>, <code>sequence&lt;string&gt;</code>, <code>sequence&lt;path&gt;</code>, and <code>mapping&lt;string, string&gt;</code>. No default means required; an unknown parameter is an error; values are validated before any Jinja evaluates, then read inside the bundle as <code>bundle.params</code>. The same contract is meant to serve root manifest inputs &mdash; see <a href="{{ fc.href('typed-inputs') }}" class="hm-link">Typed Inputs</a>, which forbids a rival parameter system.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Typed parameters</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed"><code>string</code>, <code>bool</code>, <code>integer</code>, <code>path</code>, <code>sequence&lt;string&gt;</code>, <code>sequence&lt;path&gt;</code>, and <code>mapping&lt;string, string&gt;</code>. No default means required; an unknown parameter is an error; values are validated before any Jinja evaluates, then read inside the bundle as <code>bundle.params</code>. The same contract is meant to serve root manifest inputs &mdash; see <a href="{{ fc.href('typed-inputs') }}" class="hm-link">Typed Inputs</a>, which forbids a rival parameter system.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Catalogue selection</h3>
-                        <p class="text-xs text-charcoal-mid">Instead of <code>source.path</code>, a <code>source.catalogue</code> directory holds candidate versions, and a requirement such as <code>"^1.4"</code> selects the highest satisfying version. Directory names are hints only; malformed candidates fail closed; a tie is an ambiguity error. Pre-release ordering is not settled: the RFC&rsquo;s prose and its own example disagree, and task 17.1.1 must reconcile them.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Catalogue selection</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Instead of <code>source.path</code>, a <code>source.catalogue</code> directory holds candidate versions, and a requirement such as <code>"^1.4"</code> selects the highest satisfying version. Directory names are hints only; malformed candidates fail closed; a tie is an ambiguity error. Pre-release ordering is not settled: the RFC&rsquo;s prose and its own example disagree, and task 17.1.1 must reconcile them.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Content digests and locks</h3>
-                        <p class="text-xs text-charcoal-mid">A SHA-256 digest covers every graph-reachable file and declared resource, by bundle-relative path, mode, and exact bytes &mdash; not timestamps, owners, or <code>.git</code> &mdash; so relocating a bundle keeps its digest. A lock record binds the selection; CI and release builds require it to match, and editing files without bumping the version shows up as a digest mismatch.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Content digests and locks</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A SHA-256 digest covers every graph-reachable file and declared resource, by bundle-relative path, mode, and exact bytes &mdash; not timestamps, owners, or <code>.git</code> &mdash; so relocating a bundle keeps its digest. A lock record binds the selection; CI and release builds require it to match, and editing files without bumping the version shows up as a digest mismatch.</p>
                     </div>
                 </div>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start mb-6">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:information" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed">
                         <strong>Still open.</strong> The lock file&rsquo;s name and schema, the canonical tree and parameter encodings, and the
                         command spellings. RFC 0003 sketches conceptual <code>bundle</code> subcommands for listing, inspecting, updating, and
                         verifying, but its <code>inspect</code> must first be reconciled with the CLI&rsquo;s canonical <code>get</code>, so none is
@@ -285,18 +285,18 @@ rust: df12.rust-quality 1.4.2
                         </div>
                     </div>
                 </div>
-                <p class="text-xs text-charcoal-mid mb-8 max-w-3xl">
+                <p class="text-sm text-charcoal-mid mb-8 max-w-3xl leading-relaxed">
                     The <code>df12/netsuke-bundles</code> repository is illustrative, taken from the RFC&rsquo;s examples. It does not exist as a
                     published source, and whether any official bundles will is the open question in issue #784.
                 </p>
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">One command touches the network</h3>
-                        <p class="text-xs text-charcoal-mid">Builds and metadata queries, <code>netsuke help targets</code> included, are cache-only in every mode: they never fetch, never publish a cache entry, and never update a lock. <code>netsuke bundle fetch</code> is the sole command allowed to acquire, and it changes a lock only when given <code>--update-lock</code>. A cache miss is a typed diagnostic naming the namespace and expected digest.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">One command touches the network</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Builds and metadata queries, <code>netsuke help targets</code> included, are cache-only in every mode: they never fetch, never publish a cache entry, and never update a lock. <code>netsuke bundle fetch</code> is the sole command allowed to acquire, and it changes a lock only when given <code>--update-lock</code>. A cache miss is a typed diagnostic naming the namespace and expected digest.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Hardened acquisition</h3>
-                        <p class="text-xs text-charcoal-mid">No shell pipelines; Git hooks, filters, submodules, and LFS smudging disabled; credentials in URLs rejected and redacted everywhere; bounded transfers. Cache entries are content-addressed, written atomically, and re-verified on every use. Signed tags would be additive, never a substitute for the digest, and their policy is deferred to phase 19.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Hardened acquisition</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">No shell pipelines; Git hooks, filters, submodules, and LFS smudging disabled; credentials in URLs rejected and redacted everywhere; bounded transfers. Cache entries are content-addressed, written atomically, and re-verified on every use. Signed tags would be additive, never a substitute for the digest, and their policy is deferred to phase 19.</p>
                     </div>
                 </div>
                 <p class="text-sm text-charcoal-mid max-w-3xl">
@@ -320,16 +320,16 @@ rust: df12.rust-quality 1.4.2
                 </p>
                 <ol class="space-y-4 mb-6 max-w-3xl">
                     <li class="bg-white p-5 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-1 text-sm">1. Split the monolith into includes</h3>
-                        <p class="text-xs text-charcoal-mid">Move one group into a fragment, add a literal include, add <code>as</code> if names collide, update references, and compare graph and help snapshots before deleting the originals. Because duplicates are errors, the copied and extracted versions cannot both stay active by accident.</p>
+                        <h3 class="font-bold text-base-content mb-1 text-base">1. Split the monolith into includes</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Move one group into a fragment, add a literal include, add <code>as</code> if names collide, update references, and compare graph and help snapshots before deleting the originals. Because duplicates are errors, the copied and extracted versions cannot both stay active by accident.</p>
                     </li>
                     <li class="bg-white p-5 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-1 text-sm">2. Turn a fragment into a local bundle</h3>
-                        <p class="text-xs text-charcoal-mid">Add a descriptor, give it a name and version, replace reads of importer variables with declared parameters, list the exports, import it under a namespace, and generate the lock record.</p>
+                        <h3 class="font-bold text-base-content mb-1 text-base">2. Turn a fragment into a local bundle</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Add a descriptor, give it a name and version, replace reads of importer variables with declared parameters, list the exports, import it under a namespace, and generate the lock record.</p>
                     </li>
                     <li class="bg-white p-5 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-1 text-sm">3. Swap a vendored bundle for an external one</h3>
-                        <p class="text-xs text-charcoal-mid">Publish it unchanged under a reviewed tag, compute its digest, switch the source to <code>git</code> while keeping namespace, parameters, identity, and version, review the external lock, and prove graph equivalence before removing the vendored copy.</p>
+                        <h3 class="font-bold text-base-content mb-1 text-base">3. Swap a vendored bundle for an external one</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Publish it unchanged under a reviewed tag, compute its digest, switch the source to <code>git</code> while keeping namespace, parameters, identity, and version, review the external lock, and prove graph equivalence before removing the vendored copy.</p>
                     </li>
                 </ol>
                 <p class="text-sm text-charcoal-mid max-w-3xl">
@@ -348,8 +348,8 @@ rust: df12.rust-quality 1.4.2
                 </p>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Designed guarantees</h3>
-                        <ul class="space-y-2 text-xs text-charcoal-mid">
+                        <h3 class="font-bold text-base-content mb-2 text-base">Designed guarantees</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li><strong>Deterministic order.</strong> Traversal and catalogue selection are independent of enumeration order.</li>
                             <li><strong>No silent override.</strong> Duplicates, cycles, and repeated files are errors with full include chains.</li>
                             <li><strong>Exact bytes.</strong> The build fingerprint covers every included byte; touching metadata alone changes nothing. Bundle and external digests bind content; tag and commit drift are detected.</li>
@@ -358,8 +358,8 @@ rust: df12.rust-quality 1.4.2
                         </ul>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Planned tests and proofs</h3>
-                        <ul class="space-y-2 text-xs text-charcoal-mid">
+                        <h3 class="font-bold text-base-content mb-2 text-base">Planned tests and proofs</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li><strong>Property tests</strong> generating bounded acyclic and cyclic include graphs, version catalogues, and parameter maps.</li>
                             <li><strong>Kani</strong> harnesses may check the bounded traversal and that every composition unit is emitted exactly once; the roadmap requires them to cover the production state machine, not a disconnected model.</li>
                             <li><strong>Git tests</strong> for annotated and lightweight tags, retagging, and limits, run against a local protocol server rather than the public internet.</li>

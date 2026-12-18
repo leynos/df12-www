@@ -3,11 +3,11 @@
 The Netsuke content pages route through ``config/pages.yaml`` and render from
 ``templates/netsuke/``. These tests load the real configuration, render the
 sub-site's content pages into a temporary directory, and assert the properties
-that the v0.1.0-beta3 and beta4 refreshes introduced and that nothing else checks: the
-forthcoming-capability routes exist, every page carries the configured release
-version rather than a stale literal, no Jinja artefact leaks into the output,
-and the forthcoming pages light up the Roadmap navigation item through the
-``nav_href`` override.
+that the v0.1.0-beta3, beta4, and v0.1.0 refreshes introduced and that nothing
+else checks: the forthcoming-capability routes exist, every page carries the
+configured release version rather than a stale literal, no Jinja artefact leaks
+into the output, and the forthcoming pages light up the Roadmap navigation item
+through the ``nav_href`` override.
 
 Usage
 -----
@@ -169,11 +169,12 @@ class TestForthcomingRoutes:
 class TestReleaseAlignment:
     """Every page reflects the configured release and renders cleanly."""
 
-    def test_configured_version_is_the_beta4_release(
+    def test_configured_version_is_the_v0_1_0_release(
         self, netsuke: SubSiteConfig
     ) -> None:
-        """The single source of truth names the current release."""
-        assert netsuke.template_vars["netsuke_version"] == "0.1.0-beta4"
+        """The single source of truth names the published v0.1.0 release."""
+        assert netsuke.template_vars["netsuke_version"] == "0.1.0"
+        assert netsuke.template_vars["netsuke_release_date"] == "18 December 2026"
 
     def test_no_page_leaks_jinja_artefacts(
         self, rendered: dict[str, BeautifulSoup]
@@ -203,6 +204,7 @@ class TestReleaseAlignment:
             pills = " ".join(el.get_text(" ") for el in kickers)
             assert "beta2" not in pills, slug
             assert "beta3" not in pills, slug
+            assert "beta4" not in pills, slug
 
     def test_kicker_labels_are_not_double_escaped(
         self, rendered: dict[str, BeautifulSoup]
@@ -212,3 +214,23 @@ class TestReleaseAlignment:
             for pill in soup.select(".hm-kicker"):
                 assert "&middot;" not in pill.get_text()
                 assert "&amp;" not in pill.get_text(), slug
+
+    def test_security_page_lists_boundary_responsibilities_without_chart(
+        self, rendered: dict[str, BeautifulSoup]
+    ) -> None:
+        """The security model replaces the qualitative bar chart with a table."""
+        soup = rendered["docs/security"]
+        assert soup.select_one("#securityChart") is None
+        text = soup.get_text(" ")
+        assert "Boundary responsibilities in v0.1.0" in text
+        assert "Backtick parity" in text
+        assert "shlex::split" in text
+
+    def test_netsuke_catalogue_entry_avoids_paternalistic_tagline(self) -> None:
+        """The Netsuke catalogue description in pages.yaml stays Adult-Adult."""
+        netsuke_doc = load_site_config(PAGES_YAML).pages["netsuke"]
+        desc = netsuke_doc.description_override
+        assert desc, "netsuke catalogue entry must set a description"
+        assert "keep you honest" not in desc.lower(), (
+            "netsuke catalogue description must avoid paternalistic phrasing"
+        )

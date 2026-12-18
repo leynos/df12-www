@@ -14,7 +14,7 @@
 
         <!-- Featured Guide (How it works) -->
         <section id="featured-guide" class="mb-20">
-            <div class="hm-card hm-card--interactive overflow-hidden group">
+            <div class="hm-card overflow-hidden">
                 <div class="grid lg:grid-cols-2">
                     <div class="p-8 lg:p-12 flex flex-col justify-center">
                         <div class="flex items-center space-x-2 text-primary font-mono text-sm mb-4">
@@ -30,22 +30,22 @@
                             <div class="flex items-start">
                                 <div class="w-6 h-6 rounded-full bg-boxwood flex items-center justify-center text-base-content text-xs font-bold mt-0.5 mr-3">1</div>
                                 <div>
-                                    <h4 class="font-bold text-base-content text-sm">Manifest Parsing</h4>
-                                    <p class="text-xs text-charcoal-light">YAML validation and raw manifest loading</p>
+                                    <h4 class="font-bold text-base-content text-base">Manifest Parsing</h4>
+                                    <p class="text-sm text-charcoal-light leading-relaxed">YAML validation and raw manifest loading</p>
                                 </div>
                             </div>
                             <div class="flex items-start">
                                 <div class="w-6 h-6 rounded-full bg-boxwood flex items-center justify-center text-base-content text-xs font-bold mt-0.5 mr-3">2</div>
                                 <div>
-                                    <h4 class="font-bold text-base-content text-sm">Graph Analysis</h4>
-                                    <p class="text-xs text-charcoal-light">Dependency resolution and cycle detection</p>
+                                    <h4 class="font-bold text-base-content text-base">Graph Analysis</h4>
+                                    <p class="text-sm text-charcoal-light leading-relaxed">Dependency resolution and cycle detection</p>
                                 </div>
                             </div>
                             <div class="flex items-start">
                                 <div class="w-6 h-6 rounded-full bg-boxwood flex items-center justify-center text-base-content text-xs font-bold mt-0.5 mr-3">3</div>
                                 <div>
-                                    <h4 class="font-bold text-base-content text-sm">Action Execution</h4>
-                                    <p class="text-xs text-charcoal-light">Generated Ninja execution with clear diagnostics</p>
+                                    <h4 class="font-bold text-base-content text-base">Action Execution</h4>
+                                    <p class="text-sm text-charcoal-light leading-relaxed">Generated Ninja execution with clear diagnostics</p>
                                 </div>
                             </div>
                         </div>
@@ -83,8 +83,8 @@
                                 <div class="text-charcoal-mid">}</div>
                             </div>
                             <div class="mt-4 pt-4 border-t border-base-300 flex justify-between text-xs text-charcoal-light">
-                                <span>Input: 14kb</span>
-                                <span>Output: Binary</span>
+                                <span>Input: Netsukefile</span>
+                                <span>Output: build.ninja</span>
                             </div>
                         </div>
                     </div>
@@ -210,19 +210,19 @@
                         <div class="hm-card hm-card--accent p-6 text-center">
                             <span  class="iconify block mx-auto text-3xl text-accent mb-4" data-icon="carbon:logo-git" aria-hidden="true"></span>
                             <h3 class="font-bold text-base-content mb-2">Project Repository</h3>
-                            <p class="text-xs text-charcoal-mid mb-4">Browse the prototype source, assets, and roadmap in one place.</p>
+                            <p class="text-sm text-charcoal-mid mb-4 leading-relaxed">Browse the source, examples, and roadmap in one place.</p>
                             <a href="https://github.com/leynos/netsuke" class="text-primary text-sm font-bold hover:underline">Open Repository</a>
                         </div>
                         <div class="hm-card hm-card--accent p-6 text-center">
                             <span  class="iconify block mx-auto text-3xl text-base-content mb-4" data-icon="carbon:logo-github" aria-hidden="true"></span>
                             <h3 class="font-bold text-base-content mb-2">Issue Tracker</h3>
-                            <p class="text-xs text-charcoal-mid mb-4">Report bugs, request improvements, and track the prototype backlog.</p>
+                            <p class="text-sm text-charcoal-mid mb-4 leading-relaxed">Report bugs, request improvements, and track the backlog.</p>
                             <a href="https://github.com/leynos/netsuke/issues" class="text-primary text-sm font-bold hover:underline">Open Issues</a>
                         </div>
                         <div class="hm-card hm-card--accent p-6 text-center">
                             <span  class="iconify block mx-auto text-3xl text-accent mb-4" data-icon="carbon:roadmap" aria-hidden="true"></span>
                             <h3 class="font-bold text-base-content mb-2">Roadmap</h3>
-                            <p class="text-xs text-charcoal-mid mb-4">Follow what shipped, what is still rough, and the phased plan ahead.</p>
+                            <p class="text-sm text-charcoal-mid mb-4 leading-relaxed">Follow what shipped, what is still rough, and the phased plan ahead.</p>
                             <a href="/netsuke/roadmap/" class="text-primary text-sm font-bold hover:underline">View the Roadmap</a>
                         </div>
                     </div>
@@ -240,28 +240,30 @@
                     <div class="relative pl-4 border-l-2 border-stone-light space-y-6">
                         <div class="relative">
                             <div class="absolute -left-[23px] top-1 w-3 h-3 rounded-full bg-primary border-2 border-white"></div>
-                            <h4 class="text-sm font-bold text-primary">1. Why Netsuke?</h4>
-                            <p class="text-xs text-charcoal-mid mt-1">Understanding the problem space.</p>
-                        </div>
-                        <div class="relative">
-                            <div class="absolute -left-[23px] top-1 w-3 h-3 rounded-full bg-base-300 border-2 border-white"></div>
-                            <a href="/netsuke/docs/getting-started/" class="group block">
-                                <h4 class="text-sm font-bold text-base-content group-hover:text-primary transition-colors">2. Getting Started</h4>
-                                <p class="text-xs text-charcoal-mid mt-1">Installation and first build.</p>
+                            <a href="/netsuke/#compare" class="group block">
+                                <h4 class="text-base font-bold text-primary group-hover:text-accent transition-colors">1. Why Netsuke?</h4>
+                                <p class="text-sm text-charcoal-mid mt-1 leading-relaxed">Understanding the trade-offs and problem space.</p>
                             </a>
                         </div>
                         <div class="relative">
                             <div class="absolute -left-[23px] top-1 w-3 h-3 rounded-full bg-base-300 border-2 border-white"></div>
-                            <a href="/netsuke/docs/" class="group block">
-                                <h4 class="text-sm font-bold text-base-content group-hover:text-primary transition-colors">3. How it Works</h4>
-                                <p class="text-xs text-charcoal-mid mt-1">Deep dive into the graph.</p>
+                            <a href="/netsuke/docs/getting-started/" class="group block">
+                                <h4 class="text-base font-bold text-base-content group-hover:text-primary transition-colors">2. Getting Started</h4>
+                                <p class="text-sm text-charcoal-mid mt-1 leading-relaxed">Installation and first build.</p>
+                            </a>
+                        </div>
+                        <div class="relative">
+                            <div class="absolute -left-[23px] top-1 w-3 h-3 rounded-full bg-base-300 border-2 border-white"></div>
+                            <a href="/netsuke/guides/architecture/" class="group block">
+                                <h4 class="text-base font-bold text-base-content group-hover:text-primary transition-colors">3. How it Works</h4>
+                                <p class="text-sm text-charcoal-mid mt-1 leading-relaxed">Deep dive into the six-stage compiler pipeline.</p>
                             </a>
                         </div>
                         <div class="relative">
                             <div class="absolute -left-[23px] top-1 w-3 h-3 rounded-full bg-base-300 border-2 border-white"></div>
                             <a href="/netsuke/guides/writing-examples/" class="group block">
-                                <h4 class="text-sm font-bold text-base-content group-hover:text-primary transition-colors">4. Writing Examples</h4>
-                                <p class="text-xs text-charcoal-mid mt-1">Contributing your own manifests.</p>
+                                <h4 class="text-base font-bold text-base-content group-hover:text-primary transition-colors">4. Writing Examples</h4>
+                                <p class="text-sm text-charcoal-mid mt-1 leading-relaxed">Contributing your own manifests.</p>
                             </a>
                         </div>
                     </div>

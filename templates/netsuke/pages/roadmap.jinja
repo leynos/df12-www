@@ -9,7 +9,9 @@
   below, so a card's shape is written once.
 
   `shipped` groups: each item is trusted HTML, and `new` marks what this
-  release added; move those flags when the release changes.
+  release added; move those flags and update the "arrived after …" lead-in
+  sentence in `#shipped` when the release changes (keeping the historical
+  beta migration cards below intact).
 
   `tracks`: each capability track names its upstream roadmap `source`, an
   optional `preview` key from forthcoming_data.jinja, and its items. An
@@ -24,45 +26,60 @@
 {% set shipped = [
     {'title': 'Manifest language', 'items': [
         {'text': 'YAML 1.2 parsing with duplicate-key and schema validation'},
+        {'text': 'Schema admission: a manifest must declare <code>netsuke_version: "1.0.0"</code>, and any other declaration is refused before a template is evaluated', 'new': true},
         {'text': 'Jinja variables, macros, <code>foreach</code>, <code>when</code>, and globbing'},
         {'text': 'Rules, targets, actions, defaults, and explicit, implicit, and order-only dependencies'},
         {'text': 'Ordered <code>command</code> lists with fail-fast <code>&amp;&amp;</code> chaining, and <code>description</code> metadata on rules, targets, and actions'},
+        {'text': '<code>command_isolation: isolated</code> starts each entry of a command list from the action&rsquo;s working directory and environment', 'new': true},
         {'text': 'Dependency-only aggregates: an action or target with a non-empty <code>deps</code> list may omit its recipe'},
-        {'text': 'Ordinary shell dollars: write <code>$PATH</code> as-is; Netsuke escapes it for Ninja after lowering the <code>{{ ins }}</code> and <code>{{ outs }}</code> markers'},
-        {'text': '<code>$in</code> and <code>$out</code> are plain shell variables in <code>script:</code> recipes too, as they already were in <code>command:</code> recipes', 'new': true},
+        {'text': 'Actions and <code>phony: true</code> targets run every time they are reached, even when a file of the same name exists, and <code>netsuke clean</code> leaves that file alone', 'new': true},
+        {'text': 'Ordinary shell dollars: write <code>$PATH</code> as-is, and <code>$in</code> and <code>$out</code> stay shell variables in every recipe; Netsuke escapes them for Ninja after lowering the <code>{{ ins }}</code> and <code>{{ outs }}</code> markers'},
     ]},
     {'title': 'Compiler &amp; execution', 'items': [
-        {'text': 'A deterministic build graph with duplicate-output, missing-rule, and cycle checks'},
+        {'text': 'A deterministic build graph with duplicate-output and missing-rule checks'},
+        {'text': 'Cycle detection through <code>sources</code>, <code>deps</code>, and <code>order_only_deps</code> across the whole manifest, including targets no one asked to build', 'new': true},
         {'text': 'Ninja generation and execution, plus <code>clean</code> and standalone manifest generation'},
         {'text': 'Dependency graphs as Graphviz DOT or self-contained, accessible HTML'},
         {'text': 'Serial dependency ordering with <code>dependency_order: serial</code>, backed by Ninja dyndep'},
+        {'text': '<code>console: true</code> attaches a target to Ninja&rsquo;s console pool for live streaming in human mode (subject to recipe buffering; JSON mode suppresses subprocess output)', 'new': true},
         {'text': 'Windows legacy recipes run in Windows PowerShell by default, with an explicit Git Bash or MSYS2 compatibility route'},
-        {'text': 'Budgets on manifest evaluation &mdash; instructions, value and output sizes, template source, and <code>foreach</code> expansion &mdash; that a project can lower but not raise', 'new': true},
-        {'text': 'Target names are passed to Ninja after <code>--</code>, so a target called <code>-f</code> stays a target', 'new': true},
+        {'text': 'Budgets on manifest evaluation &mdash; instructions, value and output sizes, template source, and <code>foreach</code> expansion &mdash; that a project can lower but not raise'},
+        {'text': 'Fixed ceilings on <code>flatten</code>, <code>uniq</code>, <code>group_by</code>, <code>compact</code>, and <code>shell_join</code>, so a compact template cannot force exponential work', 'new': true},
     ]},
     {'title': 'Safety boundary', 'items': [
         {'text': 'UTF-8 build-file and working-directory paths are required, with a clear diagnostic otherwise'},
-        {'text': '<code>which</code> and <code>command_available</code> search only <code>PATH</code> unless a manifest opts in with <code>cwd_mode="workspace-recursive"</code>', 'new': true},
-        {'text': 'Exact-name allow and block lists for what <code>env()</code> may read', 'new': true},
-        {'text': '<code>fetch()</code> revalidates every redirect against the network policy, and project configuration can only narrow that policy unless the operator trusts it', 'new': true},
-        {'text': 'File-reading filters are bounded to 8 MiB by default and refuse symlinks and non-regular files unless asked', 'new': true},
-        {'text': 'Manifest content no longer reaches verbose or debug logs', 'new': true},
+        {'text': 'Stricter recipe scanning: a path marker after a lone backslash, inside a Bash ANSI-C string, or in a <code>case</code>, heredoc, or backtick construct Netsuke cannot place is refused rather than guessed', 'new': true},
+        {'text': 'Windows recipes run a trusted, absolute interpreter: PowerShell from the system directory, never a <code>powershell.exe</code> from the workspace or <code>PATH</code>', 'new': true},
+        {'text': '<code>which</code> and <code>command_available</code> search only <code>PATH</code> unless a manifest opts in with <code>cwd_mode="workspace-recursive"</code>'},
+        {'text': 'Exact-name allow and block lists for what <code>env()</code> may read'},
+        {'text': '<code>fetch()</code> revalidates every redirect against the network policy, and project configuration can only narrow that policy unless the operator trusts it'},
+        {'text': 'File-reading filters are bounded to 8 MiB by default and refuse symlinks and non-regular files unless asked'},
+        {'text': 'File-reading filters are confined to the workspace, and refuse a final-component symlink by default unless <code>follow_symlinks=true</code> permits a supported relative target', 'new': true},
+        {'text': 'Jinja <code>glob()</code> rejects a matched filename that cannot be inserted as one portable unquoted shell word, now including a comma'},
+        {'text': 'Manifest content stays out of verbose and debug logs'},
     ]},
     {'title': 'Operator experience', 'items': [
         {'text': 'Layered configuration, localized output, and accessibility preferences'},
+        {'text': 'Automatic configuration discovery selects a user configuration file before any system file, without merging both', 'new': true},
+        {'text': 'An operator-owned <code>[[shells]]</code> registry in system or user configuration, refused from project files and the environment', 'new': true},
+        {'text': '<code>--color</code> styles Netsuke&rsquo;s own diagnostics, tracing, and help', 'new': true},
         {'text': 'Progress reporting, stage timings, and versioned JSON results or diagnostics'},
+        {'text': 'Failures name their cause in human output as well as JSON, and Ninja failures carry their own diagnostic codes', 'new': true},
         {'text': 'A <code>netsuke help targets</code> catalogue of targets and actions, listing conditional entries without rendering recipe bodies'},
+        {'text': '<code>netsuke --json help targets --edges</code> exports the dependency graph as a versioned document', 'new': true},
         {'text': 'Configuration-selection diagnostics, cached configuration discovery, and bounded metrics under <code>--verbose</code>'},
         {'text': 'Thirty-five locale catalogues, with a published <a href="/netsuke/guides/translating/#style-and-terminology" class="hm-link">localization style guide and glossary</a>'},
-        {'text': 'Progress parsing reads at most 512 bytes of a Ninja status line; longer lines still reach the terminal unchanged', 'new': true},
+        {'text': 'A <a href="/netsuke/forthcoming/linter/" class="hm-link"><code>netsuke check</code> linter</a> with twenty-four rules, opt-in behind the <code>lint</code> Cargo feature and absent from the release binaries until v0.2.0', 'new': true},
     ]},
     {'title': 'Confidence &amp; packaging', 'items': [
         {'text': 'Unit, behavioural, integration, property, snapshot, and Kani verification coverage'},
-        {'text': 'Kani harnesses for command interpolation, and the command placeholder contract documented in the README', 'new': true},
+        {'text': 'Property tests for deterministic Ninja emission and manifest expansion invariants', 'new': true},
+        {'text': 'Regression tests for colour, emoji, progress, and accessibility rendering', 'new': true},
         {'text': 'Packages for Linux (<code>.deb</code>, <code>.rpm</code>), macOS (<code>.pkg</code>), and Windows (<code>.msi</code>)'},
-        {'text': 'A later beta or the final release replaces an installed beta MSI in place', 'new': true},
-        {'text': 'Each Linux release binary reports the oldest glibc it runs on', 'new': true},
-        {'text': 'Jinja <code>glob()</code> rejects matched filenames that cannot be inserted as one portable unquoted shell word'},
+        {'text': 'Packages install shell completions for Bash, Zsh, and Fish and the manual page; the MSI installs PowerShell help and completion', 'new': true},
+        {'text': 'The MSI installs under <code>C:\\Program Files\\netsuke</code> and moves a beta4 installation there on upgrade', 'new': true},
+        {'text': 'Each Linux release binary reports the oldest glibc it runs on'},
+        {'text': 'A release publishes only when three downstream projects&rsquo; Netsukefiles pass on the release commit', 'new': true},
     ]},
 ] %}
 
@@ -76,8 +93,8 @@
         {'text': 'Canonical structured <code>--json</code> output with stable exit codes and enumerable errors', 'task': ('3.15', R ~ '315-canonical-cli-redesign')},
         {'text': 'Bounded output for every large response', 'task': ('3.15', R ~ '315-canonical-cli-redesign')},
         {'text': 'Assistive-technology verification of accessible output', 'task': ('3.8', R ~ '38-accessibility-verification')},
-        {'text': 'Precedence-ladder regression coverage for configuration selection and discovery; the profile layer waits on profiles', 'done': true, 'task': ('3.11', R ~ '311-configuration-precedence-verification')},
-        {'text': 'Regression coverage for terminal rendering and colour policy', 'task': ('3.12', R ~ '312-terminal-rendering-verification')},
+        {'text': 'Precedence-ladder regression coverage for configuration selection and discovery (partial; remaining step waits on OrthoConfig guidance and profiles)', 'task': ('3.11', R ~ '311-configuration-precedence-verification')},
+        {'text': 'Regression coverage for terminal rendering and colour policy', 'done': true, 'task': ('3.12', R ~ '312-terminal-rendering-verification')},
      ]},
     {'group': 'near', 'title': 'Make shell recipes safer and clearer',
      'blurb': 'Tighten today&rsquo;s shell-string recipes while the structured recipe model is built beside them.',
@@ -85,7 +102,7 @@
      'items': [
         {'text': 'Backend dollar escaping after placeholder lowering', 'done': true, 'task': ('3.14.7', R ~ '314-conditional-action-planning')},
         {'text': 'Dependency-only aggregates in place of no-op recipes', 'done': true, 'task': ('3.14.3', R ~ '314-conditional-action-planning')},
-        {'text': '<code>env(name, default=...)</code>, <code>compact</code>, and shell-quoting helpers for deliberate shell recipes', 'preview': 'standard-library', 'section': 'families', 'task': ('3.14.8', R ~ '314-conditional-action-planning')},
+        {'text': '<code>env(name, default=...)</code>, <code>compact</code>, and shell-quoting helpers for deliberate shell recipes', 'done': true, 'preview': 'standard-library', 'section': 'families', 'task': ('3.14.8', R ~ '314-conditional-action-planning')},
         {'text': 'Rule-level <code>deps_from</code> for compiler dependency imports (GCC depfiles)', 'task': ('3.14.6', R ~ '314-conditional-action-planning')},
         {'text': 'Reporting which conditional actions were selected, without a recipe <code>echo</code>', 'task': ('3.14.11', R ~ '314-conditional-action-planning')},
         {'text': 'Recipe environment mappings, deferred until structured commands settle the shape', 'preview': 'structured-commands', 'section': 'environment', 'task': ('3.14.9', R ~ '314-conditional-action-planning')},
@@ -97,8 +114,10 @@
         {'text': 'Kani tooling, a CI smoke job, and harnesses for manifest-to-IR safety and cycle canonicalization', 'done': true, 'task': ('4.2', R ~ '42-intermediate-representation-verification')},
         {'text': 'Kani harnesses for command interpolation', 'done': true, 'task': ('4.2.3', R ~ '42-intermediate-representation-verification')},
         {'text': 'The command placeholder contract, documented in the README', 'done': true, 'task': ('4.4.1', R ~ '44-contract-documentation-and-optional-proof-kernels')},
-        {'text': 'Property tests for deterministic Ninja emission, expansion invariants, and render stability', 'task': ('4.3', R ~ '43-determinism-and-manifest-property-testing')},
-        {'text': 'A documented cycle-detection contract, and an evaluation of a minimal Verus proof kernel', 'task': ('4.4', R ~ '44-contract-documentation-and-optional-proof-kernels')},
+        {'text': 'Property tests for deterministic Ninja emission and manifest expansion invariants', 'done': true, 'task': ('4.3.1–4.3.2', R ~ '43-determinism-and-manifest-property-testing')},
+        {'text': 'Property tests for render stability', 'task': ('4.3.3', R ~ '43-determinism-and-manifest-property-testing')},
+        {'text': 'A documented contract for which dependency kinds take part in cycle detection', 'done': true, 'task': ('4.4.2', R ~ '44-contract-documentation-and-optional-proof-kernels')},
+        {'text': 'An evaluation of a minimal Verus proof kernel for cycle canonicalization', 'task': ('4.4.3', R ~ '44-contract-documentation-and-optional-proof-kernels')},
      ]},
 
     {'group': 'preview', 'preview': 'system-facts', 'title': 'System facts',
@@ -130,7 +149,8 @@
      'source': R ~ '12-argv-safe-commands-in-ordinary-builds',
      'items': [
         {'text': 'The named-shell contract, settled in ADR-019', 'done': true, 'section': 'shells', 'task': ('11.1', R ~ '111-settle-the-contract-before-implementation')},
-        {'text': 'Trusted shell resolution and an allow-list of named shells', 'section': 'shells', 'task': ('11.2–11.3', R ~ '112-resolve-trusted-shells-without-expanding-manifest-authority')},
+        {'text': 'The manifest-facing shell vocabulary, operator-declared <code>[[shells]]</code> definitions, and trusted resolution into a complete execution value', 'done': true, 'section': 'shells', 'task': ('11.2.1–11.2.3', R ~ '112-resolve-trusted-shells-without-expanding-manifest-authority')},
+        {'text': 'Carrying resolved shells through structured commands and end-to-end verification', 'section': 'shells', 'task': ('11.2.4–11.3', R ~ '112-resolve-trusted-shells-without-expanding-manifest-authority')},
         {'text': 'Argv-safe <code>invoke</code> blocks, compiled before any template value is rendered', 'section': 'invoke', 'task': ('12.1', R ~ '121-fix-command-structure-before-evaluating-template-values')},
         {'text': 'Isolated environment overlays and capability-scoped working directories', 'section': 'environment', 'task': ('12.2', R ~ '122-execute-isolated-commands-without-losing-legacy-sequence-semantics')},
         {'text': 'Shell-free streams, tee, and fail-fast pipelines', 'section': 'streams', 'task': ('13', R ~ '13-shell-free-streams-and-fail-fast-process-composition')},
@@ -145,35 +165,28 @@
         {'text': 'Versioned local bundles with typed parameters and private declarations', 'section': 'bundles', 'task': ('17', RC ~ '17-reusable-versioned-local-manifest-bundles')},
         {'text': 'Digest-pinned external bundles and offline builds from a verified cache', 'section': 'external', 'task': ('18', RC ~ '18-digest-pinned-external-acquisition-with-offline-builds')},
      ]},
+    {'group': 'preview', 'preview': 'linter', 'title': 'Netsukefile linter under <code>netsuke check</code>',
+     'blurb': 'Deterministic manifest linting inspired by mbake: named rules over the compiler&rsquo;s own stages, and findings that never mutate the manifest. In v0.1.0 it is a prototype behind the <code>lint</code> Cargo feature.',
+     'source': R ~ '31-manifest-linting',
+     'items': [
+        {'text': '<code>netsuke check</code> with twenty-four rules, per-rule severity, reasoned suppressions, a <code>--fail-on</code> threshold, and <code>--json</code> findings, behind the <code>lint</code> feature', 'done': true, 'section': 'command'},
+        {'text': 'Lint a corpus of real manifests and settle each rule&rsquo;s disposition', 'section': 'rules', 'task': ('31.1', R ~ '311-learn-what-the-prototype-actually-finds')},
+        {'text': 'Localized rule summaries, rationale, and remediation', 'section': 'access', 'task': ('31.2', R ~ '312-localize-lint-output')},
+        {'text': 'Exact source spans for expanded-manifest and graph findings, and rules for structured commands', 'section': 'rules', 'task': ('31.3', R ~ '313-close-the-gaps-the-prototype-left-open')},
+        {'text': 'Frozen JSON documents, a lint exit class, and <code>netsuke check</code> in every build', 'section': 'output', 'task': ('31.4', R ~ '314-freeze-the-contracts-the-linter-publishes')},
+     ]},
     {'group': 'preview', 'preview': 'testing-framework', 'title': 'Netsukefile testing framework',
      'blurb': 'Manifest-time tests that run through the same compiler as the build: deterministic, mock-friendly, and reported like any other command.',
      'source': R ~ '7-netsukefile-testing-framework',
      'items': [
-        {'text': 'An injectable clock for the standard library&rsquo;s time functions', 'done': true, 'section': 'design', 'task': ('7.1.1', R ~ '71-seams-and-loader-options')},
+        {'text': 'Loader seams, injectable clock, and MiniJinja overlay shadowing spike for macro substitution', 'done': true, 'section': 'design', 'task': ('7.1.1–7.1.3', R ~ '71-seams-and-loader-options')},
         {'text': 'A YAML test dialect beside the manifest, with discovery', 'section': 'layout', 'task': ('7.2', R ~ '72-test-dialect-parsing-and-discovery')},
         {'text': 'Mock and fixture engines so tests never touch the real host', 'section': 'mocks', 'task': ('7.3–7.4', R ~ '73-mock-engine')},
         {'text': 'Assertions over the expanded manifest, the graph, and the generated Ninja', 'section': 'steps', 'task': ('7.5', R ~ '75-actions-assertions-and-result-views')},
         {'text': 'The <code>netsuke test</code> command, localized and reported like any other', 'section': 'command', 'task': ('7.6', R ~ '76-command-localization-and-reporting')},
      ]},
-    {'group': 'preview', 'preview': 'linter', 'title': 'Netsukefile linter under <code>netsuke check</code>',
-     'blurb': 'Deterministic manifest linting inspired by mbake: named rules over the compiler&rsquo;s own stages, and findings that never mutate the manifest.',
-     'source': 'https://github.com/leynos/netsuke/pull/621',
-     'items': [
-        {'text': '<code>netsuke check</code> as the canonical validation command, with <code>--json</code> findings', 'section': 'command'},
-        {'text': 'A catalogue of named rules with per-rule severity configuration', 'section': 'rules'},
-        {'text': 'Narrow, reasoned suppressions and a <code>--fail-on</code> threshold', 'section': 'policy'},
-     ]},
-    {'group': 'preview', 'preview': 'property-testing', 'title': 'Property testing',
-     'blurb': 'Test what should hold for every action a manifest generates, not just the cases someone thought to write down.',
-     'source': R ~ '10-property-based-testing-of-generated-build-scripts',
-     'items': [
-        {'text': 'Structured observation of every generated invocation and its environment', 'section': 'observation', 'task': ('10.1', R ~ '101-structured-observation-of-invocations-and-environments')},
-        {'text': 'Declarative, bounded generation with seeded replay', 'section': 'generation', 'task': ('10.2', R ~ '102-declarative-bounded-generation')},
-        {'text': 'Built-in metamorphic mutations', 'section': 'mutations', 'task': ('10.3', R ~ '103-metamorphic-relations-coverage-and-adoption')},
-        {'text': 'A coverage lint naming the rules no property exercises', 'section': 'coverage', 'task': ('10.3', R ~ '103-metamorphic-relations-coverage-and-adoption')},
-     ]},
     {'group': 'preview', 'preview': 'states', 'title': 'States and probes',
-     'blurb': 'Say what must be ready before a command runs, check it honestly, and prepare it at most once.',
+     'blurb': 'Say what must be ready before a command runs, verify it explicitly, and prepare it at most once.',
      'source': RP ~ '23-verified-preparation-without-mandatory-environments',
      'items': [
         {'text': 'State definitions and a readiness algebra that never repairs on an unknown', 'section': 'operations', 'task': ('23.1', RP ~ '231-define-readiness-separately-from-execution-and-repair')},
@@ -195,10 +208,19 @@
         {'text': 'Validated, scoped deletion through <code>clean --artefact</code>', 'section': 'cleanup', 'task': ('24.2', RP ~ '242-delete-only-validated-scope-through-one-implementation')},
         {'text': 'Lifecycle invalidation and staged migration', 'section': 'lifecycle', 'task': ('24.3', RP ~ '243-integrate-lifecycle-invalidation-and-staged-migration')},
      ]},
+    {'group': 'preview', 'preview': 'property-testing', 'title': 'Property testing',
+     'blurb': 'Test what should hold for every action a manifest generates, not just the cases someone thought to write down.',
+     'source': R ~ '10-property-based-testing-of-generated-build-scripts',
+     'items': [
+        {'text': 'Structured observation of every generated invocation and its environment', 'section': 'observation', 'task': ('10.1', R ~ '101-structured-observation-of-invocations-and-environments')},
+        {'text': 'Declarative, bounded generation with seeded replay', 'section': 'generation', 'task': ('10.2', R ~ '102-declarative-bounded-generation')},
+        {'text': 'Built-in metamorphic mutations', 'section': 'mutations', 'task': ('10.3', R ~ '103-metamorphic-relations-coverage-and-adoption')},
+        {'text': 'A coverage lint naming the rules no property exercises', 'section': 'coverage', 'task': ('10.3', R ~ '103-metamorphic-relations-coverage-and-adoption')},
+     ]},
 
-    {'group': 'later', 'title': 'Keep the shallow end',
-     'blurb': 'Every contract above is optional. These steps prove that a plain manifest never pays for features it does not use.',
-     'chip': 'Planned', 'dot': 'bg-base-300', 'source': RP ~ '20-preserve-the-shallow-end-before-adding-contracts',
+    {'group': 'later', 'title': 'Maturity policies &amp; keeping the shallow end',
+     'blurb': 'Every contract above is optional. Opt-in maturity policies let projects choose strictness explicitly while compatibility fixtures prove a plain manifest never pays for features it does not use.',
+     'chip': 'Targeted at v0.4.0', 'dot': 'bg-primary', 'source': RP ~ '25-opt-in-maturity-policies-without-compulsory-strictness',
      'items': [
         {'text': 'Compatibility fixtures: the unchanged basic workflow starts no probes, installs nothing, and makes no new network requests', 'task': ('20.1', RP ~ '201-establish-compatibility-and-schema-admission-fixtures')},
         {'text': 'Opt-in maturity policies, so strictness is chosen per project rather than imposed', 'task': ('25', RP ~ '25-opt-in-maturity-policies-without-compulsory-strictness')},
@@ -268,8 +290,8 @@
 
         <!-- Header Section -->
         {% call chrome.page_header('Current version v' ~ netsuke_version, 'Roadmap', hero=true, dot='bg-warning') %}
-            v{{ netsuke_version }} is a useful preview for early adopters, not a declaration that Netsuke is finished.
-            This page tracks what shipped, what is honestly still rough, and the order of the work ahead.
+            v{{ netsuke_version }} is the first full release, and it is useful for everyday local builds. It is not a declaration
+            that Netsuke is finished. This page tracks what shipped, which boundaries remain pre-stable, and the order of the work ahead.
         {% endcall %}
 
         <div class="grid lg:grid-cols-12 gap-12">
@@ -287,15 +309,15 @@
                     </div>
                     <p class="text-charcoal-mid mb-6 max-w-3xl">
                         The core build-system compiler is implemented and packaged for Linux, macOS, and Windows.
-                        The public beta releases so far cover the following; items marked <span class="hm-chip hm-chip--inline hm-chip--success">beta4</span> are new in this release.
+                        v{{ netsuke_version }} covers the following; items marked <span class="hm-chip hm-chip--inline hm-chip--success">new</span> arrived after the last beta, v0.1.0-beta4.
                     </p>
                     <div class="grid md:grid-cols-2 gap-4">
                         {%- for group in shipped %}
                         <div class="bg-white p-5 rounded-xl border border-base-300 shadow-xs min-w-0">
-                            <h3 class="font-bold text-base-content text-sm mb-2">{{ group.title | safe }}</h3>
+                            <h3 class="font-bold text-base-content text-base mb-2">{{ group.title | safe }}</h3>
                             <ul class="space-y-1.5 text-sm text-charcoal-mid">
                                 {%- for item in group['items'] %}
-                                <li class="flex items-start"><span class="iconify shrink-0 text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>{{ item.text | safe }}{% if item.new %} <span class="hm-chip hm-chip--inline hm-chip--success">beta4</span>{% endif %}</span></li>
+                                <li class="flex items-start"><span class="iconify shrink-0 text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>{{ item.text | safe }}{% if item.new %} <span class="hm-chip hm-chip--inline hm-chip--success">new</span>{% endif %}</span></li>
                                 {%- endfor %}
                             </ul>
                         </div>
@@ -309,33 +331,41 @@
                         <div class="w-10 h-10 rounded-full bg-accent/10 text-accent flex items-center justify-center mr-4">
                             <span class="iconify" data-icon="carbon:migrate" aria-hidden="true"></span>
                         </div>
-                        <h2 class="font-serif text-2xl font-bold text-base-content">Upgrading from beta3</h2>
+                        <h2 class="font-serif text-2xl font-bold text-base-content">Upgrading from a beta</h2>
                     </div>
                     <p class="text-charcoal-mid mb-6 max-w-3xl">
-                        Four changes in v{{ netsuke_version }} can alter what an existing manifest does. Each one closes a way for a
-                        checkout or a project file to widen what a build may reach; the
-                        <a href="https://github.com/leynos/netsuke/blob/main/docs/v0-1-0-migration-guide.md" class="hm-link">migration guide</a>
-                        has the detail.
+                        Most projects have a short list: check the declared schema version, run a build, and fix whatever Netsuke
+                        reports. Coming from v0.1.0-beta4, these are the changes an existing manifest or configuration is most likely
+                        to meet. The <a href="https://github.com/leynos/netsuke/blob/v{{ netsuke_version }}/docs/v0-1-0-migration-guide.md" class="hm-link">migration guide</a>
+                        has every change, a before and after for each, and tables sorted by who has to act.
                     </p>
                     <div class="bg-white rounded-xl border border-base-300 shadow-xs hm-rows">
                         <div class="p-5 flex items-start">
-                            <span class="iconify text-accent mt-1 mr-3 shrink-0" data-icon="carbon:search" aria-hidden="true"></span>
-                            <p class="text-sm text-charcoal-mid"><code>which</code> and <code>command_available</code> no longer search the workspace when <code>PATH</code> has no match. A manifest that deliberately runs an executable from its own checkout must now say so with <code>cwd_mode="workspace-recursive"</code>; see the <a href="/netsuke/docs/standard-library/" class="hm-link">standard library</a>.</p>
-                        </div>
-                        <div class="p-5 flex items-start">
-                            <span class="iconify text-accent mt-1 mr-3 shrink-0" data-icon="carbon:network-3" aria-hidden="true"></span>
-                            <p class="text-sm text-charcoal-mid">A project&rsquo;s <code>.netsuke.toml</code> can narrow the network policy but no longer widen it: its allowed schemes and hosts are ignored unless the operator trusts project fetch policy. See the <a href="/netsuke/docs/security/" class="hm-link">security model</a>.</p>
-                        </div>
-                        <div class="p-5 flex items-start">
-                            <span class="iconify text-accent mt-1 mr-3 shrink-0" data-icon="carbon:document" aria-hidden="true"></span>
-                            <p class="text-sm text-charcoal-mid"><code>contents</code>, <code>linecount</code>, <code>hash</code>, and <code>digest</code> read at most 8 MiB by default, refuse a symlink unless the call passes <code>follow_symlinks=true</code>, and refuse anything that is not a regular file.</p>
+                            <span class="iconify text-accent mt-1 mr-3 shrink-0" data-icon="carbon:document-tasks" aria-hidden="true"></span>
+                            <p class="text-sm text-charcoal-mid"><strong>Declare the schema.</strong> Every manifest must declare <code>netsuke_version: "1.0.0"</code>, the one schema version v{{ netsuke_version }} reads. A missing, malformed, or different declaration is refused before any template is evaluated; see the <a href="/netsuke/docs/manifest-reference/" class="hm-link">manifest reference</a>.</p>
                         </div>
                         <div class="p-5 flex items-start">
                             <span class="iconify text-accent mt-1 mr-3 shrink-0" data-icon="carbon:script" aria-hidden="true"></span>
-{% raw %}                            <p class="text-sm text-charcoal-mid">In <code>script:</code> recipes, <code>$in</code> and <code>$out</code> are now ordinary shell variables. Use <code>{{ ins }}</code> and <code>{{ outs }}</code> for a target&rsquo;s paths.</p>
-{% endraw %}                        </div>
+                            <p class="text-sm text-charcoal-mid"><strong>Recipe scanning is stricter.</strong> Netsuke now refuses a path marker it cannot place with certainty: one directly after a lone backslash, inside a Bash ANSI-C <code>$&#39;&hellip;&#39;</code> string, after a <code>)</code> that runs straight into <code>#</code>, or in a <code>case</code>, heredoc, backtick, or shared PowerShell command-list construct it cannot model. Each diagnostic names the construct; the <a href="/netsuke/docs/security/" class="hm-link">security model</a> shows the fixes.</p>
+                        </div>
+                        <div class="p-5 flex items-start">
+                            <span class="iconify text-accent mt-1 mr-3 shrink-0" data-icon="carbon:flow" aria-hidden="true"></span>
+                            <p class="text-sm text-charcoal-mid"><strong>Cycles are checked everywhere.</strong> A cycle through <code>sources</code>, <code>deps</code>, or <code>order_only_deps</code> is rejected even in a target no one asked to build.</p>
+                        </div>
+                        <div class="p-5 flex items-start">
+                            <span class="iconify text-accent mt-1 mr-3 shrink-0" data-icon="carbon:document" aria-hidden="true"></span>
+                            <p class="text-sm text-charcoal-mid"><strong>Reads stay in the workspace.</strong> <code>contents</code>, <code>linecount</code>, <code>hash</code>, and <code>digest</code> resolve relative paths beneath the workspace root and refuse a path that leaves it. <code>glob()</code> now also refuses a matched filename containing a comma.</p>
+                        </div>
+                        <div class="p-5 flex items-start">
+                            <span class="iconify text-accent mt-1 mr-3 shrink-0" data-icon="carbon:settings" aria-hidden="true"></span>
+                            <p class="text-sm text-charcoal-mid"><strong>Operators: review configuration.</strong> Automatic discovery now selects a user configuration file before any system file without merging both, so copy any restriction that lives only in a system file into the winning user file. Project <code>env_block_var</code> and <code>fetch_block_host</code> must be arrays, and an <code>extends</code> chain may name at most 64 files. See <a href="/netsuke/docs/configuration/" class="hm-link">configuration</a>.</p>
+                        </div>
+                        <div class="p-5 flex items-start">
+                            <span class="iconify text-accent mt-1 mr-3 shrink-0" data-icon="carbon:window-base" aria-hidden="true"></span>
+                            <p class="text-sm text-charcoal-mid"><strong>Windows.</strong> The MSI now installs under <code>C:\Program Files\netsuke</code>; remove any <code>PATH</code> entry naming the old <code>(x86)</code> directory, and uninstall a beta2 or beta3 MSI by hand. The Bash route now needs <code>bash.exe</code> on <code>PATH</code> when <code>netsuke generate</code> runs. See <a href="/netsuke/install/" class="hm-link">Install</a>.</p>
+                        </div>
                     </div>
-                    <p class="text-xs text-charcoal-mid mt-4 max-w-3xl">Building from a source checkout on Linux now also needs the <code>mold</code> linker; <a href="/netsuke/install/" class="hm-link">Install</a> has the details. Registry installs and packages are unaffected.</p>
+                    <p class="text-sm text-charcoal-mid mt-4 max-w-3xl leading-relaxed">From beta3 or earlier, the beta4 changes apply as well: <code>which</code> and <code>command_available</code> search only <code>PATH</code>, a project file cannot widen the fetch policy by default (enabling <code>trust_project_fetch_policy</code> allows project grants and direct project <code>fetch_default_deny</code>, while blocklists still win), the file-reading filters are bounded, and <code>$in</code> and <code>$out</code> are shell variables in <code>script:</code> recipes too. Regenerate any stored <code>netsuke generate</code> output that is still executed. Building from a checkout needs the <code>{{ netsuke_rust_nightly }}</code> toolchain and, on Linux, the <code>mold</code> linker; <a href="/netsuke/install/" class="hm-link">Install</a> has the details. No v0.1.0-beta5 was published.</p>
                 </section>
 
                 <!-- Known limitations -->
@@ -359,7 +389,7 @@
                         </div>
                         <div class="p-5 flex items-start">
                             <span class="iconify text-warning mt-1 mr-3 shrink-0" data-icon="carbon:bare-metal-server" aria-hidden="true"></span>
-                            <p class="text-sm text-charcoal-mid">A manifest cannot yet ask which operating system or architecture it is on without reading environment variables; an opt-in host descriptor is <a href="{{ fc.href('system-facts') }}" class="hm-link">proposed in RFC 0029</a>, intended for v0.1.1.</p>
+                            <p class="text-sm text-charcoal-mid">A manifest cannot yet ask which operating system or architecture it is on without reading environment variables; an opt-in host descriptor is <a href="{{ fc.href('system-facts') }}" class="hm-link">proposed in RFC 0029</a>, targeted at v0.2.0.</p>
                         </div>
                         <div class="p-5 flex items-start">
                             <span class="iconify text-warning mt-1 mr-3 shrink-0" data-icon="carbon:flow-connection" aria-hidden="true"></span>
@@ -375,16 +405,16 @@
                         </div>
                         <div class="p-5 flex items-start">
                             <span class="iconify text-warning mt-1 mr-3 shrink-0" data-icon="carbon:accessibility" aria-hidden="true"></span>
-                            <p class="text-sm text-charcoal-mid">Accessibility still needs assistive-technology verification, and terminal rendering needs regression coverage.</p>
+                            <p class="text-sm text-charcoal-mid">Accessibility still needs assistive-technology verification.</p>
                         </div>
                         <div class="p-5 flex items-start">
-                            <span class="iconify text-warning mt-1 mr-3 shrink-0" data-icon="carbon:color-palette" aria-hidden="true"></span>
-                            <p class="text-sm text-charcoal-mid">Colour rendering is not implemented: <code>--color</code> affects mode selection but does not add coloured terminal text.</p>
+                            <span class="iconify text-warning mt-1 mr-3 shrink-0" data-icon="carbon:rule-test" aria-hidden="true"></span>
+                            <p class="text-sm text-charcoal-mid"><code>netsuke check</code> is not in the release binaries, <code>cargo binstall</code>, or the MSI; build with <code>--features lint</code> to try it. Its rule set, severities, and JSON shapes are a prototype and may change before it becomes <a href="{{ fc.href('linter') }}" class="hm-link">standard in v0.2.0</a>.</p>
                         </div>
                     </div>
                     <div class="mt-4 bg-accent/5 border border-accent/20 rounded-lg p-4 flex items-start">
                         <span class="iconify text-accent mt-0.5 mr-3 shrink-0" data-icon="carbon:security" aria-hidden="true"></span>
-                        <p class="text-xs text-charcoal-mid">
+                        <p class="text-sm text-charcoal-mid leading-relaxed">
                             A <code>Netsukefile</code> can execute commands and use impure template helpers. Treat it with the same care
                             as a <code>Makefile</code>: review untrusted manifests before running them. Netsuke quotes supported path
                             substitutions, but it is not a sandbox.
@@ -438,10 +468,10 @@
                             <div class="flex justify-between gap-4"><span class="text-charcoal-mid">Release date</span><span class="font-mono text-base-content text-right">{{ netsuke_release_date }}</span></div>
                             <div class="flex justify-between gap-4"><span class="text-charcoal-mid">Licence</span><span class="font-mono text-base-content">ISC</span></div>
                             <div class="flex justify-between gap-4"><span class="text-charcoal-mid">Rust (source builds)</span><span class="font-mono text-base-content text-right">{{ netsuke_rust_nightly }}</span></div>
-                            <div class="flex justify-between gap-4"><span class="text-charcoal-mid">Crate</span><span class="font-mono text-base-content">netsuke-build</span></div>
+                            <div class="flex justify-between gap-4"><span class="text-charcoal-mid">Crate</span><a href="https://crates.io/crates/netsuke-build" class="font-mono text-primary hover:text-accent underline">netsuke-build</a></div>
                         </div>
                         <div class="mt-5 pt-4 border-t border-stone-light space-y-2">
-                            <a href="https://github.com/leynos/netsuke/releases" class="block w-full py-2 px-4 bg-accent text-white text-center rounded text-sm font-bold hover:bg-vermillion-dim transition-colors">Release notes &amp; installers<br>(from {{ netsuke_release_date }})</a>
+                            <a href="https://github.com/leynos/netsuke/releases/tag/v{{ netsuke_version }}" class="block w-full py-2 px-4 bg-accent text-white text-center rounded text-sm font-bold hover:bg-vermillion-dim transition-colors">Release notes &amp; installers<br>(from {{ netsuke_release_date }})</a>
                             <a href="/netsuke/install/" class="block w-full py-2 px-4 bg-transparent border border-base-300 text-base-content text-center rounded text-sm font-bold hover:bg-base-100 transition-colors">Install Netsuke</a>
                         </div>
                     </div>
@@ -451,11 +481,12 @@
                         <div class="bg-charcoal-mid/20 px-4 py-2 border-b border-white/10 text-xs font-mono text-stone-light">Canonical vocabulary (target state)</div>
                         <div class="p-5 font-mono text-xs text-stone-light space-y-1">
                             <div><span class="text-stone-light">Shipped:</span> <span class="text-success-text">build</span> · <span class="text-success-text">clean</span> · <span class="text-success-text">generate</span> · <span class="text-success-text">graph</span> · <span class="text-success-text">help targets</span></div>
-                            <div><span class="text-stone-light">Planned:</span> <span class="text-warning-text">check</span> · <span class="text-warning-text">test</span> · <span class="text-warning-text">bundle fetch</span> · <span class="text-warning-text">context</span> · <span class="text-warning-text">skill-path</span> · <span class="text-warning-text">runs</span> · <span class="text-warning-text">profile</span> · <span class="text-warning-text">feedback</span></div>
+                            <div><span class="text-stone-light">Opt-in build:</span> <span class="text-success-text">check</span></div>
+                            <div><span class="text-stone-light">Planned:</span> <span class="text-warning-text">test</span> · <span class="text-warning-text">bundle fetch</span> · <span class="text-warning-text">context</span> · <span class="text-warning-text">skill-path</span> · <span class="text-warning-text">runs</span> · <span class="text-warning-text">profile</span> · <span class="text-warning-text">feedback</span></div>
                             <div class="pt-2 text-charcoal-light">--json · --no-input · --force · --dry-run</div>
                             <div class="text-charcoal-light">--limit · --cursor · --output · --deliver</div>
                         </div>
-                        <div class="px-5 pb-4 text-xs text-charcoal-light">Green commands exist today; amber ones are planned. <code>check</code> arrives with the <a href="{{ fc.href('linter') }}" class="underline hover:text-stone-light">linter</a>, <code>test</code> with the <a href="{{ fc.href('testing-framework') }}" class="underline hover:text-stone-light">testing framework</a>, and <code>bundle fetch</code> with <a href="{{ fc.href('modules', 'external') }}" class="underline hover:text-stone-light">external bundles</a>. The full grammar is defined in the roadmap.</div>
+                        <div class="px-5 pb-4 text-xs text-charcoal-light">Green commands exist today; amber ones are planned. <code>check</code> is the <a href="{{ fc.href('linter') }}" class="underline hover:text-stone-light">linter</a>, in builds with the <code>lint</code> feature until v0.2.0; <code>test</code> with the <a href="{{ fc.href('testing-framework') }}" class="underline hover:text-stone-light">testing framework</a>, and <code>bundle fetch</code> with <a href="{{ fc.href('modules', 'external') }}" class="underline hover:text-stone-light">external bundles</a>. The full grammar is defined in the roadmap.</div>
                     </div>
 
                     <!-- Source links -->

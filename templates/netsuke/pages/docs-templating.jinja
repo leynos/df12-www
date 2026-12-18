@@ -19,7 +19,7 @@
     <!-- Main Content Area with Sidebar -->
     <div class="site-container pt-16 grow flex">
 
-        {{ docsnav.sidebar('templating', sub_links=[{'href': '#why', 'label': 'Why Jinja inside YAML'}, {'href': '#yaml', 'label': 'YAML foundations'}, {'href': '#rendering', 'label': 'How rendering works'}, {'href': '#foreach', 'label': 'Repeating with foreach'}, {'href': '#when', 'label': 'Selecting with when'}, {'href': '#macros', 'label': 'Macros'}, {'href': '#patterns', 'label': 'Common patterns'}]) }}
+        {{ docsnav.sidebar('templating', sub_links=[{'href': '#why', 'label': 'Why Jinja inside YAML'}, {'href': '#yaml', 'label': 'YAML foundations'}, {'href': '#rendering', 'label': 'How rendering works'}, {'href': '#foreach', 'label': 'Repeating with foreach'}, {'href': '#when', 'label': 'Selecting with when'}, {'href': '#diagnose', 'label': 'Diagnosing expansion'}, {'href': '#glob', 'label': 'Discovering files with glob'}, {'href': '#macros', 'label': 'Macros'}, {'href': '#optional-tools', 'label': 'Optional tools'}, {'href': '#env', 'label': 'Environment variables'}, {'href': '#budgets', 'label': 'Evaluation budgets'}, {'href': '#patterns', 'label': 'Common patterns'}]) }}
 
         <!-- Main Content -->
         <main id="main-content" class="hm-docs-content flex-1 min-w-0 py-12 px-4 sm:px-6 lg:px-12">
@@ -30,6 +30,7 @@
             {% call chrome.page_header('Core Concepts', 'Templating') %}
                 Netsuke renders MiniJinja inside YAML values. The structure stays as data; templating fills in strings,
                 expands entries with <code>foreach</code>, and gates them with <code>when</code> &mdash; all before the build graph exists.
+                This page describes v{{ netsuke_version }}.
             {% endcall %}
 
             <!-- Why -->
@@ -38,9 +39,9 @@
                     <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:idea" aria-hidden="true"></span> Why Jinja inside YAML
                 </h2>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    Netsuke validates YAML before rendering templates. That keeps the manifest legible, keeps the structure
-                    explicit, and still leaves room for repetition, conditions, and reusable helpers. The goal is not to hide
-                    the build graph &mdash; it is to keep repeated YAML short enough to tolerate.
+                    Netsuke validates YAML before rendering templates. Structure stays explicit while variables,
+                    <code>foreach</code>, <code>when</code>, and macros handle repeated targets and platform conditions
+                    without obscuring the resulting build graph.
                 </p>
                 <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
@@ -79,6 +80,12 @@
 {% endraw %}                    Use <code>|</code> for a multi-line string that preserves line breaks, or <code>&gt;-</code> to fold lines
                     into one string.
                 </p>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    <code>netsuke_version</code> declares the manifest <em>schema</em>, not the Netsuke release. Since v0.1.0
+                    the reader accepts exactly <code>"1.0.0"</code>, and it rejects a missing, malformed, or unsupported
+                    declaration before any Jinja is evaluated. See the
+                    <a href="/netsuke/docs/manifest-reference/" class="hm-link">manifest reference</a>.
+                </p>
                 {% call chrome.faux_window('Netsukefile') %}{% filter highlight('netsuke') %}{% raw %}
 netsuke_version: "1.0.0"
 
@@ -112,23 +119,24 @@ defaults:
                 </p>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Rules that keep manifests honest</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">Strict rendering rules</h3>
                         <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Undefined values are errors, not silent empty strings.</span></li>
-{% raw %}                            <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Only <code>{{ ins }}</code> and <code>{{ outs }}</code> are automatically quoted for the host shell; other rendered values are not.</span></li>
+{% raw %}                            <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Only <code>{{ ins }}</code> and <code>{{ outs }}</code> are automatically quoted for the host shell; other rendered values are not. Encode them with the <a href="/netsuke/docs/standard-library/#recipe-text" class="hm-link"><code>shell_quote</code> and <code>shell_join</code></a> filters.</span></li>
+                            <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>A Boolean interpolated into a string renders as lowercase <code>true</code> or <code>false</code>.</span></li>
                             <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Structural statements such as <code>{% for %}</code> cannot reshape the YAML document. Use <code>foreach</code>, <code>when</code>, and declared macros instead.</span></li>
 {% endraw %}                            <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><code>vars</code> keys named <code>env</code> or <code>glob</code> are rejected at parse time &mdash; they would silently shadow the built-in helpers of the same name. The error names the offending key.</span></li>
                         </ul>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Order of operations</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">Order of operations</h3>
                         <ol class="space-y-2 text-sm text-charcoal-mid list-decimal list-inside marker:text-primary marker:font-bold">
-                            <li>Parse and validate the YAML document.</li>
+                            <li>Parse and validate the YAML document, including the schema version.</li>
                             <li>Evaluate <code>foreach</code> and <code>when</code> to select and clone entries.</li>
                             <li>Deserialize the typed manifest and render every string field.</li>
                             <li>Build the graph and hand a static plan to Ninja.</li>
                         </ol>
-                        <p class="text-xs text-charcoal-light mt-3">The control keys run before typed deserialization, so they shape which entries exist &mdash; nothing about them survives into the build.</p>
+                        <p class="text-sm text-charcoal-light mt-3 leading-relaxed">The control keys run before typed deserialization, so they shape which entries exist &mdash; nothing about them survives into the build.</p>
                     </div>
                 </div>
             </section>
@@ -142,8 +150,11 @@ defaults:
 {% raw %}                    <code>foreach</code> takes a direct Jinja expression &mdash; no <code>{{ ... }}</code> braces &mdash; that
 {% endraw %}                    evaluates to a sequence: a list declared under <code>vars</code>, or a discovery call such as
                     <code>glob('src/*.c')</code>. Netsuke clones the entry once per element, exposing <code>item</code> (the
-                    element) and <code>index</code> (its position) to every string field and to <code>when</code>.
-                    It works on <code>targets</code> and on top-level <code>actions</code> alike.
+                    element) and <code>index</code> (its zero-based position) to every string field and to <code>when</code>.
+                    It works on <code>targets</code> and on top-level <code>actions</code> alike. Target-local variables
+                    take precedence over global <code>vars</code>, and the iteration values take precedence over both.
+                    Each clone keeps its fields in the order they were written, so an entry with an unknown field reports
+                    the first unknown field in authoring order.
                 </p>
                 <div class="bg-base-content p-4 rounded-lg font-mono text-xs text-stone-light overflow-x-auto">
 {% filter highlight('netsuke') %}{% raw %}
@@ -170,7 +181,7 @@ targets:
                 </div>
                 <div class="mt-4 flex items-start space-x-3 text-sm text-charcoal-mid bg-stone-light/20 p-4 rounded border border-stone-light">
                     <span class="iconify text-warning mt-0.5" data-icon="carbon:security" aria-hidden="true"></span>
-                    <p>Since v0.1.0-beta3 the Jinja <code>glob()</code> helper rejects a matched path unless it can be inserted as one portable unquoted shell word: ASCII letters, digits, <code>/</code>, <code>:</code>, comma, full stop, underscore, and hyphen are accepted; whitespace, control characters, and shell punctuation fail the expansion. Rename offending checkout files, or keep filesystem-derived paths out of <code>command</code> and <code>script</code> text.</p>
+                    <p><code>glob()</code> fails the whole expansion when a matched filename holds a comma, whitespace, a control character, or shell punctuation. See <a href="#glob" class="hm-link">Discovering files with <code>glob</code></a> for the accepted characters.</p>
                 </div>
             </section>
 
@@ -206,7 +217,73 @@ targets:
                 </div>
                 <div class="mt-4 flex items-start space-x-3 text-sm text-charcoal-mid bg-stone-light/20 p-4 rounded border border-stone-light">
                     <span class="iconify text-primary mt-0.5" data-icon="carbon:debug" aria-hidden="true"></span>
-                    <p>Pass <code>--verbose</code> to see how many targets and actions <code>when</code> filtered out, plus up to 64 per-entry events per expansion. The events carry only a section name, a short hash of the entry name, the iteration index, and the byte length of the expression &mdash; never raw names, <code>item</code> values, or expression text.</p>
+                    <p>A <code>when</code> expression is evaluated without the macro import prelude, so a declared macro called from <code>when</code> resolves to its global fallback. See <a href="#macros" class="hm-link">Macros</a> for what that rules out.</p>
+                </div>
+            </section>
+
+            <!-- Diagnose expansion -->
+            <section id="diagnose" class="mb-20 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:debug" aria-hidden="true"></span> Diagnosing expansion
+                </h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    Pass <code>--verbose</code> to a command that loads the manifest to see what <code>when</code> filtered
+                    out. Netsuke emits one debug event with the exact number of filtered targets and actions, and at most 64
+                    per-entry events for each expansion; the aggregate event's <code>omitted_filtered_entries</code> field
+                    counts the filtered entries those bounded records left out.
+                </p>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-3 text-base">What a per-entry event carries</h3>
+                        <p class="text-sm text-charcoal-mid">Only the entry's <code>section</code>, an eight-character <code>entry_name_hash</code>, an optional zero-based <code>iteration_index</code>, and the byte length of its <code>when</code> expression in <code>when_expression_len</code>. Raw entry names, <code>foreach</code> item values, and <code>when</code> expressions are never emitted.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Counters</h3>
+                        <p class="text-sm text-charcoal-mid mb-3">Normal manifest loading also records three unlabelled aggregate counters, which never contain manifest values:</p>
+                        <ul class="space-y-1 text-xs font-mono text-charcoal-mid break-words">
+                            <li>netsuke_manifest_filtered_targets_total</li>
+                            <li>netsuke_manifest_filtered_actions_total</li>
+                            <li>netsuke_manifest_omitted_filtered_entries_total</li>
+                        </ul>
+                    </div>
+                </div>
+                <p class="text-sm text-charcoal-light mt-4 max-w-3xl leading-relaxed">
+                    Manifest queries, including <a href="/netsuke/docs/cli/#help-targets" class="hm-link"><code>netsuke help targets</code></a>, stay side-effect-free and emit neither these events nor these counters.
+                </p>
+            </section>
+
+            <!-- glob -->
+            <section id="glob" class="mb-20 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:search" aria-hidden="true"></span> Discovering files with <code class="ml-2">glob</code>
+                </h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    <code>glob(pattern)</code> expands a shell-style pattern to the sorted list of matching files while
+                    Netsuke loads the manifest, so the result becomes part of the static build graph. Matching is
+                    case-sensitive; <code>*</code> and <code>?</code> do not cross directory separators, and <code>**</code>
+                    descends into subdirectories. Directories are excluded. Relative patterns, including parent-relative
+                    ones such as <code>glob('../shared/*.h')</code>, resolve against the directory that holds the manifest,
+                    whatever directory Netsuke was invoked from. Relative results keep their pattern-relative spelling;
+                    absolute patterns stay absolute.
+                </p>
+                <div class="grid md:grid-cols-2 gap-6 mb-6">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Scope of an expansion</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid list-disc pl-4">
+                            <li>Expansion is scoped to the pattern's longest literal directory prefix: the text up to the first <code>*</code>, <code>?</code>, <code>[</code>, or <code>{</code>, trimmed back to the last separator &mdash; <code>src/</code> for <code>src/**/*.c</code>.</li>
+                            <li>A prefix that does not exist, or is not a directory, yields an empty list rather than an error. A prefix that is a symbolic link fails the expansion.</li>
+                            <li>A match is skipped when a symbolic link on the way to it, or the match itself, is unreadable within the prefix, dangling, or resolves outside the prefix. A cyclic link is an error.</li>
+                            <li>Unmatched braces are rejected during validation, and the diagnostic points at the outermost unmatched brace.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <div class="flex flex-wrap items-center gap-3 mb-3">
+                            <h3 class="font-bold text-base-content text-base">Filenames must be inert shell words</h3>
+                            <span class="text-xs font-mono text-warning-text bg-warning/10 px-2 py-1 rounded">Commas refused since v0.1.0</span>
+                        </div>
+                        <p class="text-sm text-charcoal-mid mb-3">A matched path is accepted only if it can be inserted as one portable unquoted shell word: ASCII letters, digits, <code>/</code>, <code>:</code>, full stop, underscore, and hyphen. Whitespace, control characters, shell punctuation, and commas fail the whole expansion with <code>characters that require shell quoting</code>, so a checkout filename cannot become shell syntax when <code>item</code> reaches a <code>command</code> or <code>script</code>.</p>
+                        <p class="text-sm text-charcoal-mid">The comma is refused because PowerShell's cmdlet argument parsing treats a bare comma as an array separator. On Unix a literal backslash in a filename is refused too, rather than rewritten as a separator. <code>shell_quote</code> and <code>shell_join</code> cannot rescue a path <code>glob()</code> has already refused: rename the file, or narrow the pattern so it is not matched.</p>
+                    </div>
                 </div>
             </section>
 
@@ -217,22 +294,200 @@ targets:
                 </h2>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
                     Declared macros are the manifest's unit of reuse: a <code>signature</code> naming the macro and its
-                    parameters, and a <code>body</code> template rendered wherever the macro is called. Because they are
+                    parameters, and a <code>body</code> template rendered wherever the macro is called. A macro returns
+                    rendered text, and its parameters may have defaults. Because macros are
 {% raw %}                    declared as data rather than written as <code>{% macro %}</code> statements, the YAML document stays a
 {% endraw %}                    document.
                 </p>
                 {% call chrome.faux_window('Netsukefile') %}{% filter highlight('netsuke') %}{% raw %}
+netsuke_version: "1.0.0"
+
+vars:
+  greeting: Hello
+
 macros:
+  - signature: "say(name, punctuation='!')"
+    body: "{{ greeting }}, {{ name }}{{ punctuation }}"
   - signature: "obj_name(src)"
     body: |
       {{ src | basename | with_suffix('.o') }}
 
 targets:
+  - name: greeting.txt
+    command: "echo '{{ say('Netsuke') }}' > {{ outs }}"
+
   - foreach: glob('src/*.c')
     name: "build/{{ obj_name(item) }}"
     rule: "compile"
     sources: "{{ item }}"
 {% endraw %}{% endfilter %}{% endcall %}
+
+                <h3 class="font-serif text-lg font-bold text-base-content mt-10 mb-4">Calling another macro from a macro</h3>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    A macro body can call another declared macro. When the callee needs the caller's rendered body, pass it
+                    a call block, and declare the callee <strong>before</strong> the caller.
+                </p>
+                {% call chrome.faux_window('Netsukefile') %}{% filter highlight('netsuke') %}{% raw %}
+netsuke_version: "1.0.0"
+
+macros:
+  - signature: "decorate()"
+    body: "[{{ caller() }}]"
+  - signature: "shout()"
+    body: "{% call decorate() %}X{% endcall %}"
+
+targets:
+  - name: greeting.txt
+    command: "echo '{{ shout() }}' > {{ outs }}"
+
+defaults:
+  - greeting.txt
+{% endraw %}{% endfilter %}{% endcall %}
+                <div class="grid md:grid-cols-2 gap-6 mt-6">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h4 class="font-bold text-base-content mb-3 text-base">Why the order matters</h4>
+                        <p class="text-sm text-charcoal-mid">Imports run in manifest order, and MiniJinja captures a macro's free names when it builds the caller. An earlier callee is captured in the caller's render state, so the call block reaches it. A later callee resolves to the global fallback, which starts a fresh render state that cannot carry the call block, and loading fails with <code>cannot call this macro. template state went away.</code> Netsuke adds a hint: move the callee's entry above the caller's.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h4 class="font-bold text-base-content mb-3 text-base">What still works in any order</h4>
+                        <ul class="space-y-2 text-sm text-charcoal-mid list-disc pl-4">
+                            <li>A plain call without a call block.</li>
+                            <li>Recursion: a macro keeps its own name bound, bounded by the engine's recursion limit and the manifest budgets.</li>
+                            <li>A call block a macro makes to itself.</li>
+                        </ul>
+                        <p class="text-sm text-charcoal-mid mt-3">A macro reached from a <code>when</code> expression always uses the global fallback, so avoid call blocks in it whatever the order.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Optional tools -->
+            <section id="optional-tools" class="mb-20 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:tool-kit" aria-hidden="true"></span> Selecting optional tools
+                </h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    <code>which(name, **kwargs)</code> returns an executable's path and fails when the command is absent;
+                    it is also a filter. <code>command_available(name, **kwargs)</code> returns a Boolean instead, which
+                    suits complementary <code>when</code> branches. Netsuke evaluates both guards while loading the
+                    manifest, without running either recipe, so exactly one <code>test-fast</code> action enters the graph.
+                </p>
+                <div class="bg-base-content p-4 rounded-lg font-mono text-xs text-stone-light overflow-x-auto">
+{% filter highlight('netsuke') %}
+netsuke_version: "1.0.0"
+
+actions:
+  - name: test-fast
+    command: "cargo nextest run"
+    deps:
+      - config/test-profile.toml
+    when: command_available("cargo-nextest")
+
+  - name: test-fast
+    command: "cargo test"
+    deps:
+      - config/test-profile.toml
+    when: not command_available("cargo-nextest")
+
+targets: []
+
+defaults:
+  - test-fast
+{% endfilter %}
+                </div>
+                <p class="text-sm text-charcoal-mid mt-4 mb-6 max-w-3xl">
+                    The selected action's <code>deps</code> become Ninja implicit dependencies: a change to
+                    <code>config/test-profile.toml</code> makes the action stale, but the path is not appended to the
+                    command as an argument.
+                </p>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Where the search looks</h3>
+                        <p class="text-sm text-charcoal-mid mb-3">The default <code>cwd_mode="auto"</code> searches only <code>PATH</code>, including empty components of a non-empty <code>PATH</code>, and reports the command missing when <code>PATH</code> is empty or unset. <code>always</code> prepends the workspace root or current directory, <code>never</code> excludes it, and <code>workspace-recursive</code> scans the workspace tree after <code>PATH</code>.</p>
+                        <p class="text-sm text-charcoal-mid">The recursive search can resolve an executable the checkout supplies, so ask for it only where that trust is intended. The full option list is in the <a href="/netsuke/docs/standard-library/#executable-discovery" class="hm-link">standard library reference</a>.</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Windows extensions</h3>
+                        <p class="text-sm text-charcoal-mid mb-3">A name without an extension is matched against the effective <code>PATHEXT</code>, case-insensitively and in list order, so <code>which('cargo')</code> finds <code>cargo.exe</code> when <code>.exe</code> is listed. A name that already has an extension is used as written.</p>
+                        <p class="text-sm text-charcoal-mid">The built-in list applies only when <code>PATHEXT</code> is unset or every entry is empty or whitespace: <code>.com</code>, <code>.exe</code>, <code>.bat</code>, <code>.cmd</code>, <code>.vbs</code>, <code>.vbe</code>, <code>.js</code>, <code>.jse</code>, <code>.wsf</code>, <code>.wsh</code>, <code>.msc</code>.</p>
+                    </div>
+                </div>
+
+                <h3 class="font-serif text-lg font-bold text-base-content mt-10 mb-4">Resolver observability</h3>
+                <p class="text-sm text-charcoal-mid mb-4 max-w-3xl">
+                    For operators; manifest authors can skip this. <code>which</code> and <code>command_available</code>
+                    record two bounded counters in the drained metrics snapshot:
+                </p>
+                <ul class="space-y-2 text-sm text-charcoal-mid list-disc pl-5 mb-4 max-w-3xl">
+                    <li><code>netsuke_stdlib_which_cache_total</code> counts cache outcomes, labelled by <code>cwd_mode</code> and an <code>outcome</code> of <code>hit</code>, <code>miss</code>, or <code>bypass</code> (a <code>fresh=true</code> lookup).</li>
+                    <li><code>netsuke_stdlib_which_resolution_total</code> counts resolutions. A success carries <code>cwd_mode</code> and <code>outcome=found</code>; a failure carries <code>cwd_mode</code>, an <code>outcome</code> of <code>not_found</code> or <code>error</code>, and a <code>category</code> from the resolver's fixed failure taxonomy.</li>
+                </ul>
+                <p class="text-sm text-charcoal-mid max-w-3xl">
+                    The <code>cwd_mode</code> label records the requested mode as one of <code>auto</code>, <code>always</code>,
+                    <code>never</code>, or <code>workspace_recursive</code> &mdash; with an underscore, which is the label's
+                    spelling and not one a template may write. It does not say which search produced the result. Command
+                    names, paths, workspace names, and <code>PATH</code> or <code>PATHEXT</code> values never reach a label.
+                </p>
+            </section>
+
+            <!-- env -->
+            <section id="env" class="mb-20 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:data-base" aria-hidden="true"></span> Reading environment variables
+                </h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    <code>env(name)</code> reads one environment variable and fails when it is missing.
+                    <code>env(name, default='...')</code> returns the default instead when the variable is absent. A
+                    present variable always wins, and an empty string is a present value, so it yields <code>''</code>.
+                    The default must be a string; a number, Boolean, list, or map is rejected rather than stringified, and
+                    <code>default=none</code> or an undefined default behaves as if the argument had not been written.
+                </p>
+                <div class="bg-base-content p-4 rounded-lg font-mono text-xs text-stone-light overflow-x-auto">
+{% filter highlight('netsuke') %}{% raw %}
+targets:
+  - name: hello.o
+    command: "{{ env('CC', default='cc') }} -c {{ ins }} -o {{ outs }}"
+    sources: hello.c
+{% endraw %}{% endfilter %}
+                </div>
+                <div class="mt-6 flex items-start space-x-3 text-sm text-charcoal-mid bg-stone-light/20 p-4 rounded border border-stone-light">
+                    <span class="iconify text-warning mt-0.5" data-icon="carbon:security" aria-hidden="true"></span>
+                    <p>The default covers only a missing variable. A non-Unicode value is still an error, and a name refused by the operator's <code>env_allow_var</code> or <code>env_block_var</code> policy is still refused. See <a href="/netsuke/docs/security/#env-access" class="hm-link">environment access</a>.</p>
+                </div>
+            </section>
+
+            <!-- Budgets -->
+            <section id="budgets" class="mb-20 pt-10 border-t border-stone-light">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:meter" aria-hidden="true"></span> Evaluation budgets
+                </h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    Every manifest evaluation is bounded before a build command runs or <code>help targets</code> answers,
+                    and the same ceilings apply to both. A breach fails with <code>Manifest resource budget exhausted</code>,
+                    naming the stage and the numeric limit but never template text or values. The configurable defaults
+                    and who may change them are listed under <a href="/netsuke/docs/security/#resource-budgets" class="hm-link">resource budgets</a>
+                    and <a href="/netsuke/docs/configuration/#budget-keys" class="hm-link">budget keys</a>; what they mean for a template is below.
+                </p>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Instructions and output</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid list-disc pl-4">
+                            <li>One evaluation may run 1,000,000 MiniJinja instructions, and the whole manifest 100,000,000. Successful expressions, macro calls, and renders refund unused fuel; exhausted ones do not.</li>
+                            <li>One rendered value may be 1 MiB and all rendered output 16 MiB. That 16 MiB also covers the path lists <code>{% raw %}{{ ins }}{% endraw %}</code> and <code>{% raw %}{{ outs }}{% endraw %}</code> expand to during graph construction, shared across every recipe.</li>
+                            <li>Template source is capped at 4 MiB.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Expansion</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid list-disc pl-4">
+                            <li>One <code>foreach</code> may consume 10,000 values, and expansion may emit 50,000 entries.</li>
+                            <li>The entries <code>foreach</code> retains share a 256 MiB allowance of modelled bytes. Each item is estimated before its clone is made, so an item too large for the remaining allowance is refused even when <code>when</code> would have filtered it out.</li>
+                            <li>MiniJinja materializes a macro result before its size is checked, so a macro can allocate past the per-value ceiling before the limit is reported.</li>
+                        </ul>
+                    </div>
+                </div>
+                <p class="text-sm text-charcoal-light mt-4 max-w-3xl leading-relaxed">
+                    Some filters carry fixed ceilings of their own that no configuration changes: <code>flatten</code>, <code>uniq</code>, <code>group_by</code>, <code>compact</code>, <code>shell_join</code>, and the file-reading filters. See <a href="/netsuke/docs/standard-library/#bounds" class="hm-link">fixed filter ceilings</a>.
+                </p>
             </section>
 
             <!-- Advanced Patterns -->
@@ -265,7 +520,7 @@ targets:
 
                         <!-- Content for patterns -->
                         <div class="md:col-span-8 p-8 bg-white" id="recipe-panel-cross-compilation" data-recipe-panel="cross-compilation" role="tabpanel" aria-labelledby="recipe-tab-cross-compilation">
-                            <h4 class="font-serif text-xl font-bold text-base-content mb-2">Platform-specific sources with `when`</h4>
+                            <h4 class="font-serif text-xl font-bold text-base-content mb-2">Platform-specific sources with <code>when</code></h4>
                             <p class="text-sm text-charcoal-mid mb-6">
                                 Use <code class="bg-stone-light/30 px-1 rounded text-xs">when</code> on repeated entries to include targets only when the current variables match the platform you want.
                             </p>
@@ -287,12 +542,12 @@ targets:
 
                             <div class="mt-6 flex items-start space-x-3 text-sm text-charcoal-mid bg-stone-light/20 p-4 rounded border border-stone-light">
                                 <span class="iconify text-warning mt-0.5" data-icon="carbon:warning-alt-filled" aria-hidden="true"></span>
-                                <p>Keep conditions coarse-grained. Avoid selecting on individual compiler versions unless absolutely necessary.</p>
+                                <p>Coarse-grained conditions keep the generated graph small and predictable; branching on minor compiler versions expands the matrix that must be tested.</p>
                             </div>
                         </div>
 
                         <div class="md:col-span-8 p-8 bg-white hidden" id="recipe-panel-test-suites" data-recipe-panel="test-suites" role="tabpanel" aria-labelledby="recipe-tab-test-suites">
-                            <h4 class="font-serif text-xl font-bold text-base-content mb-2">Test runs with `actions` and `always`</h4>
+                            <h4 class="font-serif text-xl font-bold text-base-content mb-2">Test runs with <code>actions</code> and <code>always</code></h4>
                             <p class="text-sm text-charcoal-mid mb-6">
                                 Put operator-run test suites in <code class="bg-stone-light/30 px-1 rounded text-xs">actions</code> so they stay outside the default graph, and mark report targets <code class="bg-stone-light/30 px-1 rounded text-xs">always</code> when they should rerun on every invocation.
                             </p>
@@ -318,7 +573,7 @@ actions:
                         </div>
 
                         <div class="md:col-span-8 p-8 bg-white hidden" id="recipe-panel-code-generation" data-recipe-panel="code-generation" role="tabpanel" aria-labelledby="recipe-tab-code-generation">
-                            <h4 class="font-serif text-xl font-bold text-base-content mb-2">Generated sources as first-class targets</h4>
+                            <h4 class="font-serif text-xl font-bold text-base-content mb-2">Generated sources as explicit targets</h4>
                             <p class="text-sm text-charcoal-mid mb-6">
                                 Model generated code as its own target and let downstream targets name it in <code class="bg-stone-light/30 px-1 rounded text-xs">sources</code>: the implicit dependency keeps generation ordered before compilation.
                             </p>

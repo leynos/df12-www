@@ -44,7 +44,7 @@
                     </a>
 
                     <!-- Core Concepts Card -->
-                    <a href="/netsuke/docs/getting-started/#first-project" class="group block p-6 bg-white rounded-xl border border-base-300 shadow-xs hover:shadow-paper hover:border-accent transition-all">
+                    <a href="/netsuke/guides/architecture/" class="group block p-6 bg-white rounded-xl border border-base-300 shadow-xs hover:shadow-paper hover:border-accent transition-all">
                         <div class="flex items-start mb-4">
                             <div class="w-10 h-10 rounded-lg bg-accent/10 text-accent flex items-center justify-center text-lg">
                                 <span class="iconify" data-icon="carbon:cube-view" aria-hidden="true"></span>
@@ -74,7 +74,7 @@
                         <ul class="space-y-2 text-sm">
                             <li><a href="/netsuke/docs/manifest-reference/" class="text-charcoal-mid hover:text-accent transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-base-300 rounded-full mr-2"></span>Netsukefile Syntax</a></li>
                             <li><a href="/netsuke/docs/templating/" class="text-charcoal-mid hover:text-accent transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-base-300 rounded-full mr-2"></span>Jinja Templating</a></li>
-                            <li><a href="/netsuke/docs/manifest-reference/#best-practices" class="text-charcoal-mid hover:text-accent transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-base-300 rounded-full mr-2"></span>Glob Patterns</a></li>
+                            <li><a href="/netsuke/docs/templating/#glob" class="text-charcoal-mid hover:text-accent transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-base-300 rounded-full mr-2"></span>Glob Patterns</a></li>
                         </ul>
                     </div>
 
@@ -85,8 +85,8 @@
                         </h3>
                         <ul class="space-y-2 text-sm">
                             <li><a href="/netsuke/docs/rules-and-targets/" class="text-charcoal-mid hover:text-accent transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-base-300 rounded-full mr-2"></span>Defining Rules</a></li>
-                            <li><a href="/netsuke/docs/rules-and-targets/" class="text-charcoal-mid hover:text-accent transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-base-300 rounded-full mr-2"></span>Actions, Phony, and Defaults</a></li>
-                            <li><a href="/netsuke/docs/rules-and-targets/#target-patterns" class="text-charcoal-mid hover:text-accent transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-base-300 rounded-full mr-2"></span>Custom Actions</a></li>
+                            <li><a href="/netsuke/docs/rules-and-targets/#phony-and-always" class="text-charcoal-mid hover:text-accent transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-base-300 rounded-full mr-2"></span>Actions, Phony, and Defaults</a></li>
+                            <li><a href="/netsuke/docs/rules-and-targets/#target-patterns" class="text-charcoal-mid hover:text-accent transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-base-300 rounded-full mr-2"></span>Target Patterns</a></li>
                         </ul>
                     </div>
 
@@ -110,7 +110,7 @@
                     <div class="p-8 lg:col-span-2 bg-base-100 border-r border-base-300 flex flex-col justify-center">
                         <h3 class="font-serif text-xl font-bold text-base-content mb-3">Self-documenting builds</h3>
                         <p class="text-sm text-charcoal-mid mb-6 leading-relaxed">
-                            Netsuke configurations are designed to be read by humans. The syntax is minimal, removing the boilerplate found in other build tools.
+                            A <code>Netsukefile</code> keeps dependencies, rules, and commands in plain YAML with bounded Jinja expansion.
                         </p>
                         <a href="/netsuke/examples/" class="inline-flex items-center text-sm font-bold text-primary hover:text-secondary">
                             View full examples <span class="iconify ml-2" data-icon="carbon:arrow-right" aria-hidden="true"></span>
@@ -130,6 +130,12 @@ rules:
     command: "gcc -c {{ ins }} -o {{ outs }}"
 
 targets:
+  - name: "main.o"
+    rule: "compile"
+    sources: "main.c"
+  - name: "print.o"
+    rule: "compile"
+    sources: "print.c"
   - name: "hello_world"
     command: "gcc {{ ins }} -o {{ outs }}"
     sources: ["main.o", "print.o"]
@@ -150,7 +156,7 @@ targets:
                     <a href="/netsuke/examples/basic-c-application/" class="block group">
                         <div class="flex items-start p-4 rounded-lg hover:bg-white border border-transparent hover:border-base-300 hover:shadow-xs transition-all">
                             <div class="shrink-0 mt-1 mr-4 text-stone-light group-hover:text-primary transition-colors">
-                                <span class="iconify text-2xl" data-icon="carbon:logo-python" aria-hidden="true"></span>
+                                <span class="iconify text-2xl" data-icon="carbon:code" aria-hidden="true"></span>
                             </div>
                             <div>
                                 <h4 class="text-base-content font-bold mb-1 group-hover:text-primary transition-colors">Building a Basic C Application</h4>
@@ -166,7 +172,7 @@ targets:
                     <a href="/netsuke/docs/getting-started/#first-project" class="block group">
                         <div class="flex items-start p-4 rounded-lg hover:bg-white border border-transparent hover:border-base-300 hover:shadow-xs transition-all">
                             <div class="shrink-0 mt-1 mr-4 text-stone-light group-hover:text-success transition-colors">
-                                <span class="iconify text-2xl" data-icon="carbon:container-software" aria-hidden="true"></span>
+                                <span class="iconify text-2xl" data-icon="carbon:document" aria-hidden="true"></span>
                             </div>
                             <div>
                                 <h4 class="text-base-content font-bold mb-1 group-hover:text-success transition-colors">Create Your First Project</h4>

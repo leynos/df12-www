@@ -34,8 +34,8 @@
                     not <span class="text-accent italic px-2 rounded-lg">build scripts</span>.
                 </h1>
 
-                <p class="text-xl text-stone-light max-w-lg leading-relaxed font-light">
-                    Netsuke turns a YAML-plus-Jinja <code class="bg-white/10 px-1.5 py-0.5 rounded border border-white/10">Netsukefile</code> into a static Ninja plan. Describe the graph once; let Ninja do the running.
+                <p class="text-xl text-stone-light max-w-xl leading-relaxed font-light">
+                    Describe a build in a YAML <code class="bg-white/10 px-1.5 py-0.5 rounded border border-white/10">Netsukefile</code>, use Jinja templates for repeated or conditional steps, and hand the validated plan to Ninja for incremental execution.
                 </p>
 
                 <div class="flex flex-col sm:flex-row gap-4 pt-4">
@@ -49,9 +49,9 @@
                 </div>
 
                 <div class="hm-proof-list pt-2">
-                    <span class="hm-proof-pill"><span  class="iconify text-success" data-icon="carbon:checkmark" aria-hidden="true"></span> Rust-powered</span>
-                    <span class="hm-proof-pill"><span  class="iconify text-success" data-icon="carbon:checkmark" aria-hidden="true"></span> Ninja backend</span>
-                    <span class="hm-proof-pill"><span  class="iconify text-success" data-icon="carbon:checkmark" aria-hidden="true"></span> Localised, accessible CLI</span>
+                    <span class="hm-proof-pill hm-proof-pill--wide"><span  class="iconify text-success" data-icon="carbon:checkmark" aria-hidden="true"></span> Written in Rust</span>
+                    <span class="hm-proof-pill hm-proof-pill--wide"><span  class="iconify text-success" data-icon="carbon:checkmark" aria-hidden="true"></span> Ninja backend</span>
+                    <span class="hm-proof-pill"><span  class="iconify text-success" data-icon="carbon:checkmark" aria-hidden="true"></span> 35 locales &middot; accessibility options</span>
                 </div>
             </div>
         </div>
@@ -71,9 +71,9 @@
                     <div class="w-12 h-12 rounded-lg bg-primary text-white flex items-center justify-center mb-6 text-xl">
                         <span  class="iconify" data-icon="carbon:rule" aria-hidden="true"></span>
                     </div>
-                    <h3 class="font-serif text-xl font-bold text-base-content mb-3">Declare</h3>
+                    <h3 class="font-serif text-xl font-bold text-base-content mb-3">Deterministic plans</h3>
                     <p class="text-charcoal-mid text-sm leading-relaxed">
-                        Describe <em>what</em> you want to build, not <em>how</em>. Netsuke figures out the steps, ensuring reproducibility across machines.
+                        Declare inputs, outputs, rules, and defaults in YAML. Netsuke emits byte-identical Ninja plans for a fixed rendered graph and environment; final artefact reproducibility also depends on the build commands and tools.
                     </p>
                 </div>
 
@@ -82,9 +82,9 @@
                     <div class="w-12 h-12 rounded-lg bg-accent text-white flex items-center justify-center mb-6 text-xl">
                         <span  class="iconify" data-icon="carbon:flash" aria-hidden="true"></span>
                     </div>
-                    <h3 class="font-serif text-xl font-bold text-base-content mb-3">Fast by delegation</h3>
+                    <h3 class="font-serif text-xl font-bold text-base-content mb-3">Delegated execution</h3>
                     <p class="text-charcoal-mid text-sm leading-relaxed">
-                        Netsuke compiles your graph to Ninja, leveraging its blazing fast incremental builds and parallelism.
+                        Netsuke compiles the manifest to a Ninja build file and delegates incremental tracking and parallel job scheduling to Ninja. Accurate incremental builds require declaring all relevant dependencies in the manifest.
                     </p>
                 </div>
 
@@ -93,9 +93,9 @@
                     <div class="w-12 h-12 rounded-lg bg-success text-white flex items-center justify-center mb-6 text-xl">
                         <span  class="iconify" data-icon="carbon:security" aria-hidden="true"></span>
                     </div>
-                    <h3 class="font-serif text-xl font-bold text-base-content mb-3">Safe by default</h3>
+                    <h3 class="font-serif text-xl font-bold text-base-content mb-3">Explicit boundaries</h3>
                     <p class="text-charcoal-mid text-sm leading-relaxed">
-                        Structured builds with explicit dependencies are safer by default. Quoted path markers, a fixed recipe-shell contract, and YAML-first validation reduce common error classes.
+                        Validates manifest structure, quotes supported path markers, and provides policy controls over template evaluation. It does not sandbox recipes or automatically quote arbitrary template values; review untrusted manifests first.
                     </p>
                 </div>
 
@@ -106,7 +106,7 @@
                     </div>
                     <h3 class="font-serif text-xl font-bold text-base-content mb-3">Polyglot</h3>
                     <p class="text-charcoal-mid text-sm leading-relaxed">
-                        One tool, many workflows. Build C++, Rust, Python, documentation, and assets in a single unified graph.
+                        Use Netsuke alongside existing compilers, package managers, test runners, and document tools to coordinate C, Rust, Python, documentation, and assets in one graph.
                     </p>
                 </div>
             </div>
@@ -127,15 +127,15 @@
                     <ul class="space-y-4">
                         <li class="flex items-start">
                             <span  class="iconify text-success mt-1.5 mr-3" data-icon="carbon:checkmark" aria-hidden="true"></span>
-                            <span class="text-charcoal-mid"><strong><code>foreach</code> and <code>when</code></strong> for explicit expansion and filtering</span>
+                            <span class="text-charcoal-mid"><strong>Schema version vs. CLI release:</strong> <code>netsuke_version: "1.0.0"</code> declares the manifest schema version, distinct from the Netsuke v{{ netsuke_version }} tool release</span>
                         </li>
                         <li class="flex items-start">
                             <span  class="iconify text-success mt-1.5 mr-3" data-icon="carbon:checkmark" aria-hidden="true"></span>
-                            <span class="text-charcoal-mid"><strong>Rules, actions, and defaults</strong> that map cleanly onto the build graph</span>
+                            <span class="text-charcoal-mid"><strong>Built-in path markers:</strong> {% raw %}<code>{{ ins }}</code> and <code>{{ outs }}</code>{% endraw %} are Netsuke path markers &mdash; not user-defined variables &mdash; substituted and shell-quoted for each target's inputs and outputs</span>
                         </li>
                         <li class="flex items-start">
                             <span  class="iconify text-success mt-1.5 mr-3" data-icon="carbon:checkmark" aria-hidden="true"></span>
-                            <span class="text-charcoal-mid"><strong>String-only rendering</strong> so structure is validated before commands are produced</span>
+                            <span class="text-charcoal-mid"><strong><code>foreach</code> and <code>when</code></strong> expand repeated or conditional targets at plan time; string-only rendering validates structure before commands are produced</span>
                         </li>
                     </ul>
 
@@ -203,7 +203,7 @@ targets:
                         <div class="h-full bg-base-100 p-6 rounded-lg border border-base-300 hover:border-primary transition-colors flex flex-col items-center text-center z-10 relative">
                             <div class="w-10 h-10 rounded-full bg-white border border-base-300 flex items-center justify-center mb-4 text-base-content font-bold font-serif shadow-xs">2</div>
                             <h4 class="font-bold text-base-content text-sm mb-2">Parse</h4>
-                            <p class="text-xs text-charcoal-mid">Validate the manifest as YAML</p>
+                            <p class="text-xs text-charcoal-mid">Validate the YAML and its schema version</p>
                         </div>
                         <div class="pipeline-connector hidden lg:block"></div>
                     </div>
@@ -258,7 +258,7 @@ targets:
             <div class="text-center mb-12">
                 <h2 class="font-serif text-3xl font-bold text-white mb-4">Clear feedback, human errors</h2>
                 <p class="text-charcoal-light max-w-2xl mx-auto">
-                    Netsuke respects your time. Output is minimal when things go right, and helpful when they go wrong.
+                    Quiet on green builds; specific when a manifest fails. Structured diagnostics name the failure, the location, and the cause.
                 </p>
             </div>
 
@@ -308,48 +308,152 @@ targets:
     <!-- Comparison Table -->
     <section id="compare" class="py-24 bg-white">
         <div class="site-container">
-            <div class="text-center mb-16">
-                <h2 class="font-serif text-3xl font-bold text-base-content mb-4">What you give up vs. what you gain</h2>
-                <p class="text-charcoal-mid">Comparing Netsuke to traditional Makefiles.</p>
+            <div class="text-center mb-16 max-w-2xl mx-auto">
+                <span class="text-primary font-mono text-sm font-semibold tracking-wider uppercase mb-2 block">Compare</span>
+                <h2 class="font-serif text-3xl font-bold text-base-content mb-4">A different trade-off, not a replacement</h2>
+                <p class="text-charcoal-mid">GNU Make is ubiquitous, self-contained, and expresses targets and prerequisites declaratively without an extra runner. Netsuke separates dynamic planning from static execution by compiling YAML and Jinja into Ninja.</p>
             </div>
 
-            <div class="overflow-hidden shadow ring-1 ring-black/5 rounded-lg border border-stone-light">
+            <div class="overflow-x-auto shadow ring-1 ring-black/5 rounded-lg border border-stone-light" tabindex="0">
                 <table class="min-w-full hm-rows">
                     <thead class="bg-base-100">
                         <tr>
-                            <th scope="col" class="py-4 pl-6 pr-3 text-left text-sm font-bold text-base-content font-serif">Feature</th>
-                            <th scope="col" class="px-3 py-4 text-left text-sm font-bold text-base-content font-serif">Make / Shell Scripts</th>
+                            <th scope="col" class="py-4 pl-6 pr-3 text-left text-sm font-bold text-base-content font-serif">Dimension</th>
+                            <th scope="col" class="px-3 py-4 text-left text-sm font-bold text-base-content font-serif">Make</th>
                             <th scope="col" class="px-3 py-4 text-left text-sm font-bold text-base-content font-serif text-primary">Netsuke</th>
                         </tr>
                     </thead>
                     <tbody class="hm-rows bg-white">
                         <tr>
                             <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm font-medium text-base-content">Configuration</td>
-                            <td class="px-3 py-4 text-sm text-charcoal-mid">Imperative, shell-dependent</td>
-                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">Declarative, structured</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid">Makefile language</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">YAML 1.2 with controlled MiniJinja expansion</td>
+                        </tr>
+                        <tr>
+                            <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm font-medium text-base-content">Incremental execution</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid">Make's dependency model</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">Generated Ninja dependency graph and build log</td>
                         </tr>
                         <tr>
                             <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm font-medium text-base-content">Parallelism</td>
-                            <td class="px-3 py-4 text-sm text-charcoal-mid">Manual flags (-j), flaky</td>
-                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">Automatic, max core usage</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid">Configurable concurrency via <code>-j</code> and the jobserver</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">Delegated to Ninja (with <code>-j</code> override)</td>
                         </tr>
                         <tr>
-                            <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm font-medium text-base-content">Clean Builds</td>
-                            <td class="px-3 py-4 text-sm text-charcoal-mid">Often required manually</td>
-                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">Correct by default</td>
+                            <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm font-medium text-base-content">Header dependency discovery</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid">Established compiler integration patterns</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">Explicit dependencies required in v{{ netsuke_version }}; depfile imports planned</td>
                         </tr>
                         <tr>
-                            <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm font-medium text-base-content">Learning Curve</td>
-                            <td class="px-3 py-4 text-sm text-charcoal-mid">Steep (obscure syntax)</td>
-                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">Gentle (Python-like)</td>
+                            <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm font-medium text-base-content">Build logic</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid">Make functions, variables, and rules</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">Variables, macros, <code>foreach</code>, <code>when</code>, and template expansion</td>
                         </tr>
                         <tr>
-                            <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm font-medium text-base-content">Cross-platform</td>
-                            <td class="px-3 py-4 text-sm text-charcoal-mid">Difficult (Unix vs Windows)</td>
-                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">First-class citizen</td>
+                            <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm font-medium text-base-content">Portability</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid">Depends on Make implementation and recipes</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">Platform packages (<code>.deb</code>, <code>.rpm</code>, <code>.pkg</code>, <code>.msi</code>) with documented recipe-shell differences</td>
+                        </tr>
+                        <tr>
+                            <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm font-medium text-base-content">Adoption</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid">Often already present in Unix workflows</td>
+                            <td class="px-3 py-4 text-sm text-charcoal-mid bg-primary/5 font-medium">Requires both Netsuke and Ninja on <code>PATH</code></td>
                         </tr>
                     </tbody>
                 </table>
+            </div>
+
+            <p class="text-sm text-charcoal-mid text-center max-w-3xl mx-auto mt-8">
+                If an existing build system already meets the project's needs, there is no reason to replace it. Netsuke is worth evaluating when a YAML-based build definition, an inspectable generated plan, or a shared orchestration layer across toolchains fits better.
+            </p>
+
+            <div class="grid md:grid-cols-2 gap-8 mt-10">
+                <div class="bg-base-100 p-8 rounded-xl border border-base-300">
+                    <h3 class="font-serif text-xl font-bold text-base-content mb-4">Make fits better when&hellip;</h3>
+                    <ul class="space-y-3 text-sm text-charcoal-mid">
+                        <li class="flex items-start">
+                            <span class="iconify text-primary mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span>
+                            <span>a single ubiquitous tool with no extra runtime dependency is the priority;</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="iconify text-primary mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span>
+                            <span>the repository already integrates with GNU Make or Autotools workflows;</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="iconify text-primary mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span>
+                            <span>the build relies on dynamic make-time rules or compiler depfiles that v{{ netsuke_version }} does not yet import.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="bg-base-100 p-8 rounded-xl border border-primary/30">
+                    <h3 class="font-serif text-xl font-bold text-base-content mb-4">Netsuke fits better when&hellip;</h3>
+                    <ul class="space-y-3 text-sm text-charcoal-mid">
+                        <li class="flex items-start">
+                            <span class="iconify text-success mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span>
+                            <span>a polyglot or templated build coordinates tools from different ecosystems in one YAML manifest;</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="iconify text-success mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span>
+                            <span>checking schema version, whole-graph cycles, and quoted path markers before Ninja runs matters;</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="iconify text-success mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span>
+                            <span>automation or editors need inspectable Ninja plans, DOT/HTML graphs, or <code>--json</code> output across Linux, macOS, and Windows.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Real-world Canaries & Pre-1.0 Status -->
+    <section id="adoption" class="py-24 bg-base-100 border-t border-stone-light">
+        <div class="site-container">
+            <div class="text-center mb-12 max-w-2xl mx-auto">
+                <span class="text-accent font-mono text-sm font-semibold tracking-wider uppercase mb-2 block">In practice &middot; v{{ netsuke_version }}</span>
+                <h2 class="font-serif text-3xl font-bold text-base-content mb-4">Real-world Netsukefiles</h2>
+                <p class="text-charcoal-mid">Three maintained downstream repositories serve as Netsuke's release-admission canaries, running Rust, Python, documentation, and cross-platform quality gates.</p>
+            </div>
+
+            <div class="overflow-x-auto shadow ring-1 ring-black/5 rounded-lg border border-stone-light bg-white" tabindex="0">
+                <table class="min-w-full hm-rows">
+                    <thead class="bg-base-100">
+                        <tr>
+                            <th scope="col" class="py-4 pl-6 pr-3 text-left text-sm font-bold text-base-content font-serif">Project</th>
+                            <th scope="col" class="px-3 py-4 text-left text-sm font-bold text-base-content font-serif">Pinned manifest</th>
+                            <th scope="col" class="px-3 py-4 text-left text-sm font-bold text-base-content font-serif">What it demonstrates</th>
+                        </tr>
+                    </thead>
+                    <tbody class="hm-rows bg-white text-sm text-charcoal-mid">
+                        <tr>
+                            <td class="whitespace-nowrap py-4 pl-6 pr-3 font-medium text-base-content">Repovec Appliance</td>
+                            <td class="whitespace-nowrap px-3 py-4 font-mono"><a href="https://github.com/leynos/repovec-appliance/blob/e8f9d709a53f504344230ef52298aeb20b5b7721/Netsukefile" class="hm-link">Netsukefile</a></td>
+                            <td class="px-3 py-4">Serial <code>all</code> aggregate, workspace-wide formatting, linting, and tests, and package creation for <code>repovec-core</code>.</td>
+                        </tr>
+                        <tr>
+                            <td class="whitespace-nowrap py-4 pl-6 pr-3 font-medium text-base-content">MXD</td>
+                            <td class="whitespace-nowrap px-3 py-4 font-mono"><a href="https://github.com/leynos/mxd/blob/737048017901868a885ae23dcd4c0473242eb765/Netsukefile" class="hm-link">Netsukefile</a></td>
+                            <td class="px-3 py-4"><code>MXD_BACKEND</code>-selected PostgreSQL, SQLite, and wireframe-only lanes without feature-lane interference.</td>
+                        </tr>
+                        <tr>
+                            <td class="whitespace-nowrap py-4 pl-6 pr-3 font-medium text-base-content">OrthoConfig</td>
+                            <td class="whitespace-nowrap px-3 py-4 font-mono"><a href="https://github.com/leynos/ortho-config/blob/2e5c291a53720057d539fb4773efdbf25232f59f/Netsukefile" class="hm-link">Netsukefile</a></td>
+                            <td class="px-3 py-4">Mixed Rust, Python, Markdown, and generated configuration gates, including native Windows and PowerShell validation.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-8 grid md:grid-cols-2 gap-6 text-xs text-charcoal-mid">
+                <div class="bg-white p-5 rounded-xl border border-base-300">
+                    <h3 class="font-bold text-base-content text-sm mb-2">What the canaries show</h3>
+                    <p>Each link pins the manifest revision exercised by the canary rather than a moving branch. On pull requests these checks are advisory; release publication is fail-closed and admits a release only when all three pass on the release commit. See <a href="https://github.com/leynos/netsuke/blob/v{{ netsuke_version }}/docs/release-admission-canaries.md" class="hm-link">release-admission canaries</a>.</p>
+                </div>
+                <div class="bg-white p-5 rounded-xl border border-base-300">
+                    <h3 class="font-bold text-base-content text-sm mb-2">Pre-1.0 boundaries</h3>
+                    <p>Netsuke v{{ netsuke_version }} is pre-1.0 software. Pin the release version in automation. Compiler-generated dependency imports, structured command arguments, manifest includes, and assistive-technology verification remain forthcoming &mdash; see the <a href="/netsuke/roadmap/#limitations" class="hm-link">known limitations and roadmap</a>.</p>
+                </div>
             </div>
         </div>
     </section>

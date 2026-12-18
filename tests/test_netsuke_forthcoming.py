@@ -165,14 +165,14 @@ class TestFooter:
 
     def test_footer_at_the_last_preview(self) -> None:
         """The last preview's `next` leads back to the hub."""
-        soup = _render_macro('{{ fc.footer("artefacts") }}')
+        soup = _render_macro('{{ fc.footer("property-testing") }}')
         links = soup.select("a[href]")
 
         assert len(links) == FOOTER_LINK_COUNT
         prev, nxt = links
-        assert prev["href"] == "/netsuke/forthcoming/typed-inputs/"
+        assert prev["href"] == "/netsuke/forthcoming/artefacts/"
         assert "Previous preview" in prev.get_text()
-        assert "Typed Inputs" in prev.get_text()
+        assert "Owned Artefacts" in prev.get_text()
         assert nxt["href"] == "/netsuke/forthcoming/"
         assert "Back" in nxt.get_text()
         assert "Forthcoming capabilities" in nxt.get_text()

@@ -156,6 +156,8 @@ a.sidebar-link--sub.active {
   box-shadow: var(--netsuke-paper-shadow);
 }
 
+/* Hover lift for smaller multi-column grid cards only; full-width single-row
+   feature cards stay plain `.hm-card` so they do not bounce on mouse-over. */
 .hm-card--interactive {
   transition:
     border-color 180ms ease,
@@ -186,21 +188,21 @@ a.sidebar-link--sub.active {
   transform: translateY(-4px);
 }
 
-/* On narrow viewports the vertically centred hero content rides up under the
-   fixed navbar. Floor the hero's top padding so the kicker never sits closer
-   than 92.2px to the top of the viewport. Above 500px the natural centred
-   position already clears that, so the rule stops there. The hero's own
-   padding is declared here rather than as a `py-16` utility in the markup,
-   because a utility beats a component class and this rule has to win. */
+/* The fixed navbar is 4rem (64px) tall and overlays the top of #hero. Give
+   the top 4rem for the navbar plus 4rem of breathing room to match the 4rem
+   bottom padding, so `flex items-center` centres `.hm-hero-panel` optically
+   inside the visible banner below the navbar regardless of headline or lede
+   line count. Declared here rather than as a utility so the mobile override
+   below can win. */
 .hm-hero {
-  padding-block: 4rem;
+  padding-block: 8rem 4rem;
 }
 
 @media (width <= 499.98px) {
   .hm-hero {
-    /* 92.25px, not 92.2px: Blink snaps layout to 1/64px, and 92.2px lands on
-       92.1875px — a hair under the floor. */
-    padding-top: 92.25px;
+    /* On phones, 6rem (96px = 64px navbar + 32px gap) clears the navbar with
+       symmetric 2rem (32px) bottom padding. */
+    padding-block: 6rem 2rem;
   }
 }
 
@@ -327,6 +329,55 @@ a.sidebar-link--sub.active {
   font-size: 0.75rem;
   gap: 0.5rem;
   padding: 0.45rem 0.8rem;
+}
+
+@media (width < 420px) {
+  .hm-proof-pill--wide {
+    display: none;
+  }
+}
+
+.hm-install-tabs {
+  background-color: color-mix(in oklab, var(--color-base-100) 50%, transparent);
+  border-bottom: 1px solid var(--color-base-300);
+  display: flex;
+  overflow-x: auto;
+}
+
+.hm-install-tabs .tab-btn {
+  border-right: 1px solid var(--color-base-300);
+  padding-inline: 1.25rem;
+}
+
+@media (width >= 640px) {
+  .hm-install-tabs .tab-btn {
+    padding-inline: 1.5rem;
+  }
+}
+
+.hm-install-tabs .tab-btn:last-child {
+  border-right: 0;
+}
+
+@media (width < 480px) {
+  .hm-install-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible;
+  }
+
+  .hm-install-tabs .tab-btn {
+    justify-content: center;
+    padding-inline: 1rem;
+  }
+
+  .hm-install-tabs .tab-btn:nth-child(even) {
+    border-right: 0;
+  }
+
+  .hm-install-tabs .tab-btn:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--color-base-300);
+  }
 }
 
 .hm-feature-card {
@@ -1127,6 +1178,14 @@ pre[tabindex]:focus-visible {
 
 /* ── Responsive navbar: icon-only action buttons (md–lg) ─────────── */
 
+#navbar .hm-navbar-action {
+  padding: 0.375rem 1rem;
+}
+
+#navbar .hm-navbar-action .iconify {
+  margin-right: 0.5rem;
+}
+
 @media (width >= 768px) and (width <= 1023.98px) {
   #navbar .hm-navbar-action {
     height: 2.25rem;
@@ -1382,6 +1441,14 @@ pre[tabindex]:focus-visible {
 
   section .hm-example-terminal__body {
     padding: 1rem !important;
+  }
+
+  #featured-example > .hm-card,
+  #featured-guide > .hm-card {
+    border-inline: 0;
+    border-radius: 0;
+    box-shadow: none;
+    margin-inline: -1rem;
   }
 }
 

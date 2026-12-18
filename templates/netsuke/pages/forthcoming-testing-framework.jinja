@@ -25,8 +25,8 @@
                         <span class="iconify text-warning mr-2" data-icon="carbon:information-filled" aria-hidden="true"></span> Status on {{ generated_at.day }} {{ generated_at.strftime('%B %Y') }}
                     </h2>
                     <ul class="space-y-2 text-sm text-charcoal-mid">
-                        <li class="flex items-start"><span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span> <span><strong>Not in v{{ netsuke_version }}.</strong> The released binary has no <code>test</code> command, no <code>tests</code> manifest key, and no test dialect. Only the first seam has landed on main: <code>now()</code> reads an injectable clock. Manifest authors see no change.</span></li>
-                        <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Designed.</strong> <a href="https://github.com/leynos/netsuke/blob/main/docs/rfcs/rfc-0007-netsukefile-testing-framework.md" class="hm-link">RFC 0007</a> (proposed, 17 August 2026) sets the scope; the <a href="https://github.com/leynos/netsuke/blob/main/docs/netsuke-test-framework-ux-design.md" class="hm-link">UX and semantic design</a> and the <a href="https://github.com/leynos/netsuke/blob/main/docs/netsuke-test-framework-technical-design.md" class="hm-link">technical design</a> are drafts. <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#7-netsukefile-testing-framework" class="hm-link">Roadmap phase 7</a> tracks twenty-one tasks. The first, 7.1.1, the <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#71-seams-and-loader-options" class="hm-link">clock provider seam</a>, landed on 24 September 2026 in <a href="https://github.com/leynos/netsuke/pull/696" class="hm-link">#696</a> and makes <code>now()</code> read an injectable, UTC-normalized clock; the other twenty remain open. Issue <a href="https://github.com/leynos/netsuke/issues/591" class="hm-link">#591</a> tracks the feature.</span></li>
+                        <li class="flex items-start"><span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span> <span><strong>Not in v{{ netsuke_version }}.</strong> The released binary has no <code>test</code> command, no <code>tests</code> manifest key, and no test dialect. Three pieces of groundwork have landed &mdash; <code>now()</code> reads an injectable clock, an options-carrying loader can register a test mode, and the MiniJinja overlay shadowing spike is complete &mdash; but manifest authors see no change.</span></li>
+                        <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Designed.</strong> <a href="https://github.com/leynos/netsuke/blob/main/docs/rfcs/rfc-0007-netsukefile-testing-framework.md" class="hm-link">RFC 0007</a> (proposed, 17 August 2026) sets the scope; the <a href="https://github.com/leynos/netsuke/blob/main/docs/netsuke-test-framework-ux-design.md" class="hm-link">UX and semantic design</a> and the <a href="https://github.com/leynos/netsuke/blob/main/docs/netsuke-test-framework-technical-design.md" class="hm-link">technical design</a> are drafts. <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#7-netsukefile-testing-framework" class="hm-link">Roadmap phase 7</a> tracks twenty-two tasks. Three are complete: 7.1.1, the <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#71-seams-and-loader-options" class="hm-link">clock provider seam</a> (<a href="https://github.com/leynos/netsuke/pull/696" class="hm-link">#696</a>), which makes <code>now()</code> read an injectable, UTC-normalized clock; 7.1.2, the options-carrying loader entry point and <code>Test</code> standard-library registration (<a href="https://github.com/leynos/netsuke/blob/main/docs/adrs/adr-0070-deny-by-default-test-mode-stdlib.md" class="hm-link">ADR-070</a>); and 7.1.3, the MiniJinja overlay shadowing spike for macro substitution (<a href="https://github.com/leynos/netsuke/pull/1088" class="hm-link">#1088</a>). Nineteen tasks remain open. Issue <a href="https://github.com/leynos/netsuke/issues/591" class="hm-link">#591</a> tracks the feature.</span></li>
                         <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span><strong>Gated on evidence.</strong> Before the dialect and mock engine are built, the seams are dogfooded through a differential fidelity suite over the repository's example manifests; if the dialect's demand assumptions fail, the design's explicit exit is overrides only, with no dialect.</span></li>
                         <li class="flex items-start"><span class="iconify text-primary mt-1 mr-2 text-xs" data-icon="carbon:tag" aria-hidden="true"></span> <span><strong>Preview targeted at v0.3.0.</strong> Issue #591 names v0.3.0 for the first usable release; the repository&rsquo;s own documents name no release. The success criterion is concrete: an author can write the worked example below and run it to a green result on a machine with no compiler, no network, and a fixed clock. Key names, matchers, and output shapes may change before then.</span></li>
                         <li class="flex items-start"><span class="iconify text-primary mt-1 mr-2 text-xs" data-icon="carbon:chart-scatter" aria-hidden="true"></span> <span><strong>Extended by a follow-on.</strong> <a href="{{ fc.href('property-testing') }}" class="hm-link">Property testing</a> (RFC 0012, <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#10-property-based-testing-of-generated-build-scripts" class="hm-link">roadmap phase 10</a>) builds on this framework and its dialect.</span></li>
@@ -45,16 +45,16 @@
                 </p>
                 <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Same compiler, declared substitutions</h3>
-                        <p class="text-xs text-charcoal-mid">Tests use the real loader, expansion, IR lowering, and Ninja generator. Mocks are substitutions at named seams &mdash; template functions, environment, clock, macros &mdash; never a re-implementation that can drift from the product.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Same compiler, declared substitutions</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Tests use the real loader, expansion, IR lowering, and Ninja generator. Mocks are substitutions at named seams &mdash; template functions, environment, clock, macros &mdash; never a re-implementation that can drift from the product.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Plan mode is the unit-testing story</h3>
-                        <p class="text-xs text-charcoal-mid">Like OpenTofu's plan-mode tests, every pipeline action stops at generated Ninja text and never executes build commands. An unmocked impure call is an error, not a silent passthrough.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Plan mode is the unit-testing story</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Like OpenTofu's plan-mode tests, every pipeline action stops at generated Ninja text and never executes build commands. An unmocked impure call is an error, not a silent passthrough.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Failure output is a feature</h3>
-                        <p class="text-xs text-charcoal-mid">A failing assertion is rendered as the expression with its actual values substituted, in the style of Open Policy Agent. An unexpected mock call suggests the configuration stanza that would have accepted it.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Failure output is a feature</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A failing assertion is rendered as the expression with its actual values substituted, in the style of Open Policy Agent. An unexpected mock call suggests the configuration stanza that would have accepted it.</p>
                     </div>
                 </div>
             </section>
@@ -104,7 +104,7 @@ test_compile_target:           # one or more cases
 {% endfilter %}
                     </div>
                 </div>
-                <p class="text-xs text-charcoal-mid mt-4"><code>netsuke_test_version</code> is a <code>MAJOR.MINOR</code> string. The dialect denies unknown keys everywhere, so every addition is a minor-version event and an older runner rejects a newer file rather than misreading it; an unknown key is reported with the nearest known key. Case names match <code>test_[A-Za-z0-9_]+</code> and are reported as <code>&lt;file&gt;::&lt;name&gt;</code>.</p>
+                <p class="text-sm text-charcoal-mid mt-4 leading-relaxed"><code>netsuke_test_version</code> is a <code>MAJOR.MINOR</code> string. The dialect denies unknown keys everywhere, so every addition is a minor-version event and an older runner rejects a newer file rather than misreading it; an unknown key is reported with the nearest known key. Case names match <code>test_[A-Za-z0-9_]+</code> and are reported as <code>&lt;file&gt;::&lt;name&gt;</code>.</p>
             </section>
 
             <section id="steps" class="mb-16 pt-10 border-t border-stone-light">
@@ -131,7 +131,7 @@ test_hello_target_is_generated:
                 </div>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm"><code>when</code>: pipeline actions</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base"><code>when</code>: pipeline actions</h3>
                         <div class="overflow-x-auto [contain:inline-size]" tabindex="0"><table class="min-w-full text-xs">
                             <thead><tr class="text-left text-charcoal-mid"><th class="pb-2 pr-4 font-bold">Action</th><th class="pb-2 pr-4 font-bold">Runs</th><th class="pb-2 font-bold">Result carries</th></tr></thead>
                             <tbody class="hm-rows text-charcoal-mid">
@@ -140,11 +140,11 @@ test_hello_target_is_generated:
                                 <tr><td class="py-2 pr-4 font-mono text-primary">generate_ninja</td><td class="py-2 pr-4"><code>build_graph</code> + Ninja generation</td><td class="py-2 font-mono">result.ninja</td></tr>
                             </tbody>
                         </table></div>
-                        <p class="text-xs text-charcoal-mid mt-3">Scalar, list, and object forms are accepted; the object form can name an explicit <code>manifest</code> path, typically a fixture export.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">Scalar, list, and object forms are accepted; the object form can name an explicit <code>manifest</code> path, typically a fixture export.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm"><code>then</code>: assertion forms</h3>
-                        <p class="text-xs text-charcoal-mid mb-3">Scalar entries are MiniJinja boolean expressions over the result and the mock journal; object entries are structured assertions with richer diffs. Helpers available in expressions: <code>contains</code>, <code>starts_with</code>, <code>ends_with</code>, <code>matches</code>, <code>file_exists</code>, <code>file_contains</code>.</p>
+                        <h3 class="font-bold text-base-content mb-3 text-base"><code>then</code>: assertion forms</h3>
+                        <p class="text-sm text-charcoal-mid mb-3 leading-relaxed">Scalar entries are MiniJinja boolean expressions over the result and the mock journal; object entries are structured assertions with richer diffs. Helpers available in expressions: <code>contains</code>, <code>starts_with</code>, <code>ends_with</code>, <code>matches</code>, <code>file_exists</code>, <code>file_contains</code>.</p>
                         <div class="bg-base-content rounded-lg p-4 overflow-x-auto min-w-0 [contain:inline-size]" tabindex="0">
 {% filter highlight('netsuke') %}
 then:
@@ -161,7 +161,7 @@ then:
       regex: "missing.*rule"
 {% endfilter %}
                         </div>
-                        <p class="text-xs text-charcoal-mid mt-3">A false assertion is a <em>FAIL</em>. An assertion whose evaluation raises &mdash; an undefined name, a type mismatch &mdash; is an <em>ERROR</em>, so a typo such as <code>result.grpah</code> cannot pass itself off as an ordinary red result. Negative tests name the diagnostic they expect with <code>expect_failure</code>, so a different bug cannot satisfy them: <code>message_contains</code> works from the start, while matching on <code>code</code> waits until the diagnostic code namespace is declared stable.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">A false assertion is a <em>FAIL</em>. An assertion whose evaluation raises &mdash; an undefined name, a type mismatch &mdash; is an <em>ERROR</em>, so a typo such as <code>result.grpah</code> cannot pass itself off as an ordinary red result. Negative tests name the diagnostic they expect with <code>expect_failure</code>, so a different bug cannot satisfy them: <code>message_contains</code> works from the start, while matching on <code>code</code> waits until the diagnostic code namespace is declared stable.</p>
                     </div>
                 </div>
             </section>
@@ -193,7 +193,7 @@ given:
 {% endfilter %}
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">What can be mocked</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">What can be mocked</h3>
                         <div class="overflow-x-auto [contain:inline-size]" tabindex="0"><table class="min-w-full text-xs">
                             <thead><tr class="text-left text-charcoal-mid"><th class="pb-2 pr-4 font-bold">Seam</th><th class="pb-2 pr-4 font-bold">Mechanism</th><th class="pb-2 font-bold">Example</th></tr></thead>
                             <tbody class="hm-rows text-charcoal-mid">
@@ -204,7 +204,7 @@ given:
                                 <tr><td class="py-2 pr-4">Filesystem observations</td><td class="py-2 pr-4">fixtures and <code>given.fs</code></td><td class="py-2 font-mono">file tests, sandboxed glob</td></tr>
                             </tbody>
                         </table></div>
-                        <p class="text-xs text-charcoal-mid mt-3">Filters and Jinja tests are not mockable in the first version; filesystem fixtures cover most file-test cases with real sandboxed files, which is simpler and higher fidelity. Spying <code>fetch</code> is a suite error because the deny-all network policy makes its real implementation unreachable.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">Filters and Jinja tests are not mockable in the first version; filesystem fixtures cover most file-test cases with real sandboxed files, which is simpler and higher fidelity. Spying <code>fetch</code> is a suite error because the deny-all network policy makes its real implementation unreachable.</p>
                     </div>
                 </div>
                 <h3 class="font-bold text-base-content mb-3 text-sm uppercase tracking-wide">Fixtures</h3>
@@ -269,7 +269,7 @@ Options:
                 </div>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Exit codes</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">Exit codes</h3>
                         <div class="overflow-x-auto [contain:inline-size]" tabindex="0"><table class="min-w-full text-xs">
                             <tbody class="hm-rows text-charcoal-mid">
                                 <tr><td class="py-2 pr-4 font-mono text-primary">0</td><td class="py-2">all selected cases passed</td></tr>
@@ -281,8 +281,8 @@ Options:
                         </table></div>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Conventions it inherits</h3>
-                        <ul class="space-y-2 text-xs text-charcoal-mid">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Conventions it inherits</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><code>--json</code> and <code>--jobs</code> are the existing global flags. A completed run writes exactly one JSON document to stdout; a run that produces no report writes one diagnostic document to stderr.</span></li>
                             <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>The colour, emoji, progress, and accessibility policies and the localized message catalogue apply as they do everywhere else.</span></li>
                             <li class="flex items-start"><span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Every selected case is reported exactly once as <code>passed</code>, <code>failed</code>, <code>errored</code>, or <code>skipped</code>, so counts always add up to the selection, even under <code>--fail-fast</code> or an interrupt.</span></li>
@@ -426,7 +426,7 @@ PASS hello.yml::test_hello_target_is_generated
                 </p>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:direction-fork" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed">
                         <strong>Beyond the first version.</strong> The UX design lists its deferred features in likely delivery order: build
                         execution behind explicit allow flags, filter and Jinja-test doubles, file- and session-scoped fixtures, data-driven case
                         tables, snapshot assertions, and JUnit XML with an idempotence check. Separately,
@@ -448,16 +448,16 @@ PASS hello.yml::test_hello_target_is_generated
                 </p>
                 <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Keys early, not at the end</h3>
-                        <p class="text-xs text-charcoal-mid">The build-time completeness audit requires every key in all 34 catalogues beyond <code>en-US</code>. The technical design defines keys early in the phasing so translation lands in batches rather than as a release-blocking cliff. <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#76-command-localization-and-reporting" class="hm-link">Roadmap 7.6.2</a> adds the Fluent keys for report lines, diagnostics, and warnings.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Keys early, not at the end</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">The build-time completeness audit requires every key in all 34 catalogues beyond <code>en-US</code>. The technical design defines keys early in the phasing so translation lands in batches rather than as a release-blocking cliff. <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#76-command-localization-and-reporting" class="hm-link">Roadmap 7.6.2</a> adds the Fluent keys for report lines, diagnostics, and warnings.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Machine text stays invariant</h3>
-                        <p class="text-xs text-charcoal-mid">Two artefacts are deliberately not translated: the suggested YAML stanza for an unmatched call, and the expression-with-values rendering in a failure report. Both are meant to be pasted or matched, not read as prose. The <code>--json</code> report keeps the one-document stream contract.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Machine text stays invariant</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Two artefacts are deliberately not translated: the suggested YAML stanza for an unmatched call, and the expression-with-values rendering in a failure report. Both are meant to be pasted or matched, not read as prose. The <code>--json</code> report keeps the one-document stream contract.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">A documented accessible contract</h3>
-                        <p class="text-xs text-charcoal-mid">Roadmap 7.6.3 documents how case results, failure diagnostics, and the run summary render under <code>--accessibility on</code>, and records the findings against task 3.8.3, the still-open <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#38-accessibility-verification" class="hm-link">verification with assistive technology</a>. Until then the design names the contract but not its exact wording.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">A documented accessible contract</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Roadmap 7.6.3 documents how case results, failure diagnostics, and the run summary render under <code>--accessibility on</code>, and records the findings against task 3.8.3, the still-open <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#38-accessibility-verification" class="hm-link">verification with assistive technology</a>. Until then the design names the contract but not its exact wording.</p>
                     </div>
                 </div>
             </section>
@@ -468,39 +468,39 @@ PASS hello.yml::test_hello_target_is_generated
                 </h2>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">One compiler, two new seams</h3>
-                        <p class="text-xs text-charcoal-mid">Implementation reuses the existing pipeline behind an options-carrying loader entry point that registers test overlays after the standard library and manifest macros and before <code>foreach</code> expansion. Two seams are added. The clock provider is already on main (<a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#71-seams-and-loader-options" class="hm-link">7.1.1</a>, #696); the macro-substitution overlay is still to come (7.1.3). Sandbox-rooted <code>glob()</code> and file tests are adapters for the test registration rather than new seams (<a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#74-fixture-engine" class="hm-link">7.4.1</a>). Network mocking needs no transport seam, because the deny-all policy plus function-level doubles make the real network code unreachable under test.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">One compiler, two new seams</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Implementation reuses the existing pipeline behind an options-carrying loader entry point that registers test overlays after the standard library and manifest macros and before <code>foreach</code> expansion. All three Phase 7.1 groundwork items have landed on main: the clock provider (<a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#71-seams-and-loader-options" class="hm-link">7.1.1</a>, #696), the options-carrying loader for overlays (7.1.2), and the MiniJinja overlay shadowing spike for macro substitution (7.1.3, #1088). Sandbox-rooted <code>glob()</code> and file tests are adapters for the test registration rather than new seams (<a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#74-fixture-engine" class="hm-link">7.4.1</a>). Network mocking needs no transport seam, because the deny-all policy plus function-level doubles make the real network code unreachable under test.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">A killable child per case</h3>
-                        <p class="text-xs text-charcoal-mid">Each case runs in its own child process so <code>--timeout</code> is a hard bound rather than a cooperative courtesy: MiniJinja evaluation cannot be pre-empted in-process. Discovery, scheduling, and report rendering stay in the parent. Results travel over length-prefixed JSON frames versioned like the existing envelope, with incremental journal checkpoints, so a case killed on the deadline still reports the calls it had made.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">A killable child per case</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Each case runs in its own child process so <code>--timeout</code> is a hard bound rather than a cooperative courtesy: MiniJinja evaluation cannot be pre-empted in-process. Discovery, scheduling, and report rendering stay in the parent. Results travel over length-prefixed JSON frames versioned like the existing envelope, with incremental journal checkpoints, so a case killed on the deadline still reports the calls it had made.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Hermetic and deterministic</h3>
-                        <p class="text-xs text-charcoal-mid">Per-case sandboxes built on capability-scoped filesystem handles; no ambient mutation; no execution; a fixed clock; and localized, stream-pure output. The build path ignores the <code>tests</code> block entirely, so a manifest with a test suite behaves identically to one without.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Hermetic and deterministic</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Per-case sandboxes built on capability-scoped filesystem handles; no ambient mutation; no execution; a fixed clock; and localized, stream-pure output. The build path ignores the <code>tests</code> block entirely, so a manifest with a test suite behaves identically to one without.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Out of scope</h3>
-                        <p class="text-xs text-charcoal-mid">Executing builds or fixture shell commands (designed, but deferred behind explicit allow flags); replacing Netsuke's own Rust test suites; a general-purpose scripting language for tests; file- and session-scoped fixtures; JUnit XML output. The <code>tests</code> key is admitted from the manifest version of the release that ships it, and older binaries reject it with their ordinary unknown-field diagnostic.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Out of scope</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Executing builds or fixture shell commands (designed, but deferred behind explicit allow flags); replacing Netsuke's own Rust test suites; a general-purpose scripting language for tests; file- and session-scoped fixtures; JUnit XML output. The <code>tests</code> key is admitted from the manifest version of the release that ships it, and older binaries reject it with their ordinary unknown-field diagnostic.</p>
                     </div>
                 </div>
                 <h3 class="font-bold text-base-content mb-4 text-sm uppercase tracking-wide">How the design earns trust</h3>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h4 class="font-bold text-base-content mb-2 text-sm">Ten named invariants</h4>
-                        <p class="text-xs text-charcoal-mid">The technical design states invariants I1 to I10, each with a verification method. Teardown-exactly-once is property-tested over generated fixture graphs of up to sixteen fixtures with failures injected at every lifecycle point; semantic fidelity is checked by differential tests against the build path over the example manifests; the hard timeout is tested with a deliberately non-cooperative template expression.</p>
+                        <h4 class="font-bold text-base-content mb-2 text-base">Ten named invariants</h4>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">The technical design states invariants I1 to I10, each with a verification method. Teardown-exactly-once is property-tested over generated fixture graphs of up to sixteen fixtures with failures injected at every lifecycle point; semantic fidelity is checked by differential tests against the build path over the example manifests; the hard timeout is tested with a deliberately non-cooperative template expression.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h4 class="font-bold text-base-content mb-2 text-sm">No silent greens</h4>
-                        <p class="text-xs text-charcoal-mid">An empty run fails unless <code>--allow-empty</code> says otherwise. FAIL and ERROR stay distinct. An unmocked impure call is an error. And an older runner rejects a newer test file rather than misreading it.</p>
+                        <h4 class="font-bold text-base-content mb-2 text-base">No silent greens</h4>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">An empty run fails unless <code>--allow-empty</code> says otherwise. FAIL and ERROR stay distinct. An unmocked impure call is an error. And an older runner rejects a newer test file rather than misreading it.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h4 class="font-bold text-base-content mb-2 text-sm">Evidence before the dialect</h4>
-                        <p class="text-xs text-charcoal-mid">Task <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#71-seams-and-loader-options" class="hm-link">7.1.4</a> dogfoods the seams through a differential fidelity suite before any dialect work begins, with overrides-only as the stated exit if demand fails to appear.</p>
+                        <h4 class="font-bold text-base-content mb-2 text-base">Evidence before the dialect</h4>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Task <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#71-seams-and-loader-options" class="hm-link">7.1.4</a> dogfoods the seams through a differential fidelity suite before any dialect work begins, with overrides-only as the stated exit if demand fails to appear.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h4 class="font-bold text-base-content mb-2 text-sm">Already practised on 7.1.1</h4>
-                        <p class="text-xs text-charcoal-mid">The clock seam shipped with six named obligations, each paired with a mutation it must reject, plus a <code>proptest</code> over the valid UTC offset range. The retrospective credits the mutation exercise with catching a near-miss in offset handling.</p>
+                        <h4 class="font-bold text-base-content mb-2 text-base">Already practised on 7.1.1</h4>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">The clock seam shipped with six named obligations, each paired with a mutation it must reject, plus a <code>proptest</code> over the valid UTC offset range. The retrospective credits the mutation exercise with catching a near-miss in offset handling.</p>
                     </div>
                 </div>
             </section>

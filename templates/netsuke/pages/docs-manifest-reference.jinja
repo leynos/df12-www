@@ -25,7 +25,7 @@
             {{ chrome.breadcrumb([{'href': '/netsuke/docs/', 'label': 'Docs'}, {'label': 'Manifest Reference'}]) }}
 
             {% call chrome.page_header('Reference', 'Manifest Format') %}
-                The <code class="font-mono text-accent bg-accent/5 px-1.5 py-0.5 rounded text-lg">Netsukefile</code> is the heart of your build configuration. It is a YAML document with explicit top-level keys and controlled Jinja expansion inside values.
+                The <code class="font-mono text-accent bg-accent/5 px-1.5 py-0.5 rounded text-lg">Netsukefile</code> is the heart of your build configuration. It is a YAML document with explicit top-level keys and controlled Jinja expansion inside values. This page describes manifest schema <code class="font-mono text-sm">1.0.0</code>, the one schema Netsuke v{{ netsuke_version }} reads.
             {% endcall %}
 
             <!-- Anatomy Section -->
@@ -36,6 +36,10 @@
 
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
                     Every <code class="font-mono text-sm">Netsukefile</code> is a YAML mapping. Unknown fields and duplicate mapping keys are errors. <code>netsuke_version</code> and <code>targets</code> are required (an empty <code>targets</code> list is valid for an action-only manifest); <code>vars</code>, <code>macros</code>, <code>rules</code>, <code>actions</code>, and <code>defaults</code> are optional.
+                </p>
+
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    A manifest is executable build configuration, not passive data. Commands, scripts, and impure template helpers can reach the host, so review an untrusted manifest with the same care as an untrusted <code class="font-mono text-sm">Makefile</code>.
                 </p>
 
                 {% call chrome.faux_window('Netsukefile', outer_class='relative') %}{% filter highlight('netsuke') %}{% raw %}
@@ -77,20 +81,65 @@ defaults:
                     {% endcall %}
             </section>
 
-            <!-- Core Fields Table -->
+            <!-- Schema version -->
+            <section id="schema-version" class="mb-16">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="font-serif text-2xl font-bold text-base-content">Declare the schema version</h2>
+                    <span class="text-xs font-mono text-warning-text bg-warning/10 px-2 py-1 rounded">Since v0.1.0</span>
+                </div>
+
+                <p class="text-charcoal-mid mb-4 max-w-3xl">
+                    Set <code class="font-mono text-sm">netsuke_version</code> to <code class="font-mono text-sm">"1.0.0"</code>. It names the version of the manifest schema, not of Netsuke: a manifest for Netsuke v{{ netsuke_version }} declares <code class="font-mono text-sm">"1.0.0"</code>, not <code class="font-mono text-sm">"{{ netsuke_version }}"</code>. Earlier betas accepted any semantic version here; v0.1.0 admits exactly <code class="font-mono text-sm">1.0.0</code> and refuses everything else.
+                </p>
+
+                <p class="text-charcoal-mid mb-4 max-w-3xl">
+                    The reader rejects a missing declaration, a value that is not a string, a string that is not a semantic version, and a version outside the supported range. All four rejections happen immediately after the YAML is parsed and before any variable, macro, <code class="font-mono text-sm">foreach</code>, <code class="font-mono text-sm">when</code>, or template helper runs, so an unsupported manifest cannot call <code class="font-mono text-sm">env()</code>, read a file, or run a shell command on the way to its own rejection.
+                </p>
+
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    Only the literal schema release is admitted. A version in the supported range that is not in <code class="font-mono text-sm">MAJOR.MINOR.0</code> form &mdash; <code class="font-mono text-sm">1.0.1</code>, <code class="font-mono text-sm">1.0.0-rc.1</code>, or a value carrying build metadata &mdash; is reported as non-canonical rather than unsupported. Each rejection prints one of three messages, followed by the same remedy line:
+                </p>
+
+                {% call chrome.faux_window('stderr', outer_class='mb-6') %}{% filter highlight('text') %}
+[netsuke::manifest::schema_version] The manifest must declare 'netsuke_version'.
+
+[netsuke::manifest::schema_version] 'netsuke_version' must be a semantic-version release in MAJOR.MINOR.0 form.
+
+[netsuke::manifest::schema_version] Netsukefile declares manifest schema 1.1, but this Netsuke supports schema 1.0.
+
+Declare the exact supported schema release in MAJOR.MINOR.0 form, without prerelease or build metadata.
+{% endfilter %}{% endcall %}
+
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Recognizing a schema failure</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">
+                            Every schema-version rejection carries the <code>netsuke::manifest::schema_version</code> code. In human output the diagnostic header shows it, and the report keeps the <code>Failed to load manifest at &lt;path&gt;.</code> context line, because the schema message names the schemas but never the file. In <code>--json</code> output the top-level <code>code</code> is <code>netsuke::manifest::parse</code>; the bracketed schema message appears as an entry in the <code>causes</code> array, so match that text instead.
+                        </p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Changing the declaration</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">
+                            Only an unsupported version names both the declared and the supported schema, each as <code>MAJOR.MINOR</code>. Before changing <code>netsuke_version</code>, check that the manifest uses only features of the schema you declare: editing the declaration alone does not migrate unsupported syntax.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Top-level fields table -->
             <section id="common-attributes" class="mb-16">
                 <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
-                    Common Attributes
+                    Top-level fields
                 </h2>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    These fields show up frequently across rules, targets, and actions. They define identity, reuse, and execution behaviour.
+                    These keys make up the manifest mapping. Any other key is an error.
                 </p>
 
                 <div tabindex="0" class="bg-white rounded-lg border border-base-300 shadow-xs overflow-x-auto [contain:inline-size]">
                     <table class="min-w-full hm-rows prop-table">
                         <thead class="bg-base-100">
                             <tr>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Attribute</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Field</th>
                                 <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Type</th>
                                 <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Description</th>
                             </tr>
@@ -101,54 +150,118 @@ defaults:
                                 <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">String</td>
                                 <td class="px-6 py-4 text-sm text-charcoal-mid">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-accent/10 text-accent mb-1">Required</span><br>
-                                    Declares which manifest schema version the file follows.
+                                    The manifest schema version. Exactly <code class="bg-stone-light/30 px-1 rounded">"1.0.0"</code>; see <a href="#schema-version" class="hm-link">Declare the schema version</a>.
                                 </td>
                             </tr>
                             <tr>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">vars</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Mapping</td>
                                 <td class="px-6 py-4 text-sm text-charcoal-mid">
-                                    Global strings, numbers, booleans, or lists available to Jinja. Keys named <code class="bg-stone-light/30 px-1 rounded">env</code> or <code class="bg-stone-light/30 px-1 rounded">glob</code> are rejected at parse time because they would shadow the built-in helpers.
+                                    Global strings, numbers, booleans, or lists available to Jinja. Keys named <code class="bg-stone-light/30 px-1 rounded">env</code> or <code class="bg-stone-light/30 px-1 rounded">glob</code> are rejected at parse time, with an error naming the key, because they would shadow the built-in helpers.
                                 </td>
                             </tr>
                             <tr>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">macros[]</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">macros</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">List of Mapping</td>
                                 <td class="px-6 py-4 text-sm text-charcoal-mid">
                                     Named Jinja macros, each with a <code class="bg-stone-light/30 px-1 rounded">signature</code> and a <code class="bg-stone-light/30 px-1 rounded">body</code>, registered before other fields render.
                                 </td>
                             </tr>
                             <tr>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">rules[].name</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">String</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">rules</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">List of Mapping</td>
                                 <td class="px-6 py-4 text-sm text-charcoal-mid">
-                                    Names a reusable command or script template that targets can reference.
+                                    Reusable recipes that targets and actions select by name. See <a href="#rule-fields" class="hm-link">Rule fields</a>.
                                 </td>
                             </tr>
                             <tr>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">targets[].sources</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">String or List</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">actions</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">List of Mapping</td>
                                 <td class="px-6 py-4 text-sm text-charcoal-mid">
-                                    Lists the input files or previously generated outputs required by a target.
+                                    Operations such as <code class="bg-stone-light/30 px-1 rounded">test</code> or <code class="bg-stone-light/30 px-1 rounded">lint</code>. They take the same fields as targets and are implicitly <a href="/netsuke/docs/rules-and-targets/#phony-and-always" class="hm-link">phony</a>: the name is not a file, so the recipe runs whenever the action is reached, even when a file or directory of that name exists.
                                 </td>
                             </tr>
                             <tr>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">description</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">String</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">targets</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">List of Mapping</td>
                                 <td class="px-6 py-4 text-sm text-charcoal-mid">
-                                    On a rule, the text Ninja shows in its progress display. On a target or action, discovery metadata surfaced by <code class="bg-stone-light/30 px-1 rounded">netsuke help targets</code>.
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-accent/10 text-accent mb-1">Required</span><br>
+                                    File-producing or logical build nodes. An empty list is valid for an action-only manifest. See <a href="/netsuke/docs/rules-and-targets/#target-patterns" class="hm-link">Target fields</a>.
                                 </td>
                             </tr>
                             <tr>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">defaults</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">List of String</td>
                                 <td class="px-6 py-4 text-sm text-charcoal-mid">
-                                    Lists the target or action names built when <code class="bg-stone-light/30 px-1 rounded">netsuke</code> runs without explicit targets. Entries are literal names; Jinja expressions are not rendered in this field.
+                                    The target or action names built when <code class="bg-stone-light/30 px-1 rounded">netsuke build</code> receives no explicit targets. Entries are literal names; Jinja expressions are not rendered in this field.
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
+            </section>
+
+            <!-- Rule fields table -->
+            <section id="rule-fields" class="mb-16">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center">
+                    Rule fields
+                </h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    A rule must provide exactly one executable recipe, <code class="font-mono text-sm">command</code> or <code class="font-mono text-sm">script</code>. A rule whose own recipe is <code class="font-mono text-sm">rule:</code> cannot be built: selecting it is rejected, though a rule nothing selects may exist without breaking the manifest. Rules reject <code class="font-mono text-sm">deps</code>; declare dependencies on each target or action.
+                </p>
+
+                <div tabindex="0" class="bg-white rounded-lg border border-base-300 shadow-xs overflow-x-auto [contain:inline-size] mb-6">
+                    <table class="min-w-full hm-rows prop-table">
+                        <thead class="bg-base-100">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Field</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Type</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Description</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white hm-rows">
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">name</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">String</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">
+                                    The name targets and actions use in <code class="bg-stone-light/30 px-1 rounded">rule</code>. If two rules share a name, the last declaration is the rule, recipe and description alike; give each rule a unique name rather than relying on that order.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">command</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">String or List of String</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">
+                                    One shell command, or an ordered list run fail-fast. See <a href="#command-lists" class="hm-link">Run several commands in order</a>.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">script</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">String (multiline)</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">
+                                    A multi-line script interpreted by the selected recipe shell.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">description</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">String</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">
+                                    The text Ninja shows in its progress display for every edge built from this rule. On a target or action, <code class="bg-stone-light/30 px-1 rounded">description</code> is instead discovery metadata surfaced by <code class="bg-stone-light/30 px-1 rounded">netsuke help targets</code>, and never replaces the rule's progress text.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">command_isolation</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">shared | isolated</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">
+                                    Whether the entries of a <code class="bg-stone-light/30 px-1 rounded">command</code> list share shell state. Targets that reference the rule inherit the mode. Defaults to <code class="bg-stone-light/30 px-1 rounded">shared</code>.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="text-charcoal-mid max-w-3xl">
+                    Targets and actions select a rule with <code class="font-mono text-sm">rule</code>, written as a scalar or a one-element list. <code class="font-mono text-sm">rule</code> selects one existing rule; it does not chain recipes. An empty selector, <code class="font-mono text-sm">rule: []</code>, and a selector naming two or more rules are both rejected. A multi-name rejection reports at most the eight lexically smallest names, in ascending order, with the number it left out.
+                </p>
             </section>
 
             <!-- Inline command deep dive -->
@@ -160,13 +273,13 @@ defaults:
                 </div>
 
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    Targets may define <code class="font-mono text-sm">command</code> or <code class="font-mono text-sm">script</code> inline instead of referencing a named rule. This is useful for one-off steps that are too small to deserve a shared rule. A target or action that performs work carries exactly one of <code class="font-mono text-sm">rule</code>, <code class="font-mono text-sm">command</code>, or <code class="font-mono text-sm">script</code>; one whose entire job is its non-empty <code class="font-mono text-sm">deps</code> list may omit the recipe altogether and becomes a native Ninja phony node. Since v0.1.0-beta3 that dependency-only form is preferred over a no-op such as <code class="font-mono text-sm">command: ":"</code>.
+                    Targets and actions may define <code class="font-mono text-sm">command</code> or <code class="font-mono text-sm">script</code> inline instead of referencing a named rule. This is useful for one-off steps that are too small to deserve a shared rule. A target or action that performs work carries exactly one of <code class="font-mono text-sm">rule</code>, <code class="font-mono text-sm">command</code>, or <code class="font-mono text-sm">script</code>; giving both <code class="font-mono text-sm">rule</code> and <code class="font-mono text-sm">command</code> is a field conflict. One whose entire job is its non-empty <code class="font-mono text-sm">deps</code> list may omit the recipe altogether and becomes a native Ninja phony node. Prefer that dependency-only form over a no-op such as <code class="font-mono text-sm">command: ":"</code>.
                 </p>
 
                 <div class="grid lg:grid-cols-2 gap-8 mb-8">
                     <!-- Example -->
                     <div>
-                        <h4 class="font-serif font-bold text-base-content mb-4">Basic Usage</h4>
+                        <h3 class="font-serif font-bold text-base-content mb-4">Basic Usage</h3>
                         <div class="bg-base-content rounded-lg border border-charcoal-mid shadow-lg p-5 font-mono text-sm overflow-x-auto text-stone-light">
 {% filter highlight('netsuke') %}{% raw %}
 targets:
@@ -179,48 +292,48 @@ targets:
 {% endraw %}{% endfilter %}
                         </div>
                         <div class="mt-4 p-4 bg-base-100 border border-base-300 rounded-lg">
-                            <h5 class="text-sm font-bold text-base-content mb-2">Common placeholders</h5>
+                            <h4 class="text-base font-bold text-base-content mb-2">Common placeholders</h4>
                             <ul class="text-sm text-charcoal-mid space-y-2">
 {% raw %}                                <li class="flex items-start"><code class="font-mono text-primary w-24 shrink-0 whitespace-nowrap">{{ ins }}</code> <span>Space-separated list of quoted input paths</span></li>
                                 <li class="flex items-start"><code class="font-mono text-primary w-24 shrink-0 whitespace-nowrap">{{ outs }}</code> <span>Space-separated list of quoted output paths</span></li>
-{% endraw %}                                <li class="flex items-start"><code class="font-mono text-primary w-24 shrink-0 whitespace-nowrap">vars</code> <span>Global and target-local values exposed to Jinja rendering</span></li>
-                                <li class="flex items-start"><code class="font-mono text-primary w-24 shrink-0 whitespace-nowrap">$PATH</code> <span>Shell dollars are written normally; Netsuke escapes them for Ninja. <code>$in</code>/<code>$out</code> are not Netsuke placeholders &mdash; use the markers above.</span></li>
+{% endraw %}                                <li class="flex items-start"><code class="font-mono text-primary w-24 shrink-0 whitespace-nowrap">vars</code> <span>Global and target-local values exposed to Jinja rendering. They are not shell-quoted; encode one with <code>shell_quote</code> or a list with <code>shell_join</code>.</span></li>
+                                <li class="flex items-start"><code class="font-mono text-primary w-24 shrink-0 whitespace-nowrap">$PATH</code> <span>Shell dollars are written normally; Netsuke escapes them as <code>$$</code> only in the generated Ninja. <code>$in</code>, <code>$out</code>, <code>$ins</code>, and <code>$outs</code> are literal shell variables, not Netsuke placeholders &mdash; use the markers above.</span></li>
                             </ul>
-                            <p class="text-xs text-charcoal-light mt-3">On POSIX and Bash routes a marker may sit unquoted, single-quoted, or double-quoted, but not inside a command substitution or backticks. In PowerShell, use markers unquoted; quoted and command-substitution marker sites are rejected rather than risking a context escape.</p>
+                            <p class="text-sm text-charcoal-light mt-3 leading-relaxed">On POSIX and Bash routes a marker may sit unquoted, single-quoted, or double-quoted. It is rejected inside a command substitution or backticks, inside a Bash ANSI-C string (<code>$'…'</code>), and directly after an unpaired backslash. The full marker rules, and the PowerShell route's, are in the <a href="/netsuke/docs/security/" class="hm-link">Security Model</a>.</p>
                         </div>
                     </div>
 
                     <!-- Attributes -->
                     <div>
-                        <h4 class="font-serif font-bold text-base-content mb-4">Specific Attributes</h4>
+                        <h3 class="font-serif font-bold text-base-content mb-4">Specific Attributes</h3>
                         <div class="space-y-4">
                             <div class="border-l-2 border-primary pl-4 py-1">
                                 <div class="flex items-baseline justify-between">
                                     <code class="font-mono font-bold text-primary">name</code>
                                     <span class="text-xs text-charcoal-light font-mono text-right">String (single-output) or<br>List of String (multi-output)</span>
                                 </div>
-                                <p class="text-sm text-charcoal-mid mt-1">Primary output path for this target. For single-output targets, use a String. For multi-output targets, use a List of Strings; all listed paths are produced by the same target and share a single identity in the build graph. Dependencies and <code class="bg-stone-light/30 px-1 rounded">sources</code> entries refer to the target as a whole, not to individual output paths.</p>
+                                <p class="text-sm text-charcoal-mid mt-1">Output path for this target. For multi-output targets, use a List of Strings: every listed path identifies the same build step, so a dependency on any one of them reaches that step.</p>
                             </div>
                             <div class="border-l-2 border-primary pl-4 py-1">
                                 <div class="flex items-baseline justify-between">
                                     <code class="font-mono font-bold text-primary">sources</code>
                                     <span class="text-xs text-charcoal-light font-mono">String or List</span>
                                 </div>
-                                <p class="text-sm text-charcoal-mid mt-1">Input file path(s) required to build this target. If a <code>sources</code> entry matches another target's <code>name</code>, an implicit dependency on that target is created. For multi-output targets (where <code>name</code> is a List of Strings), the lookup checks each string in the list; a match on any of them creates a dependency on the target as a whole. To depend on a specific output of a multi-output target, reference the exact output path as it appears in the target's <code>name</code> list.</p>
-                            </div>
+{% raw %}                                <p class="text-sm text-charcoal-mid mt-1">Explicit inputs. They affect freshness and become <code>{{ ins }}</code>. An entry that names another target's output makes this target wait for that build step; for a multi-output target, a match on any of its paths does so. A path no target produces is treated as an existing file.</p>
+{% endraw %}                            </div>
                             <div class="border-l-2 border-primary pl-4 py-1">
                                 <div class="flex items-baseline justify-between">
                                     <code class="font-mono font-bold text-primary">command</code>
                                     <span class="text-xs text-charcoal-light font-mono">String or List of String</span>
                                 </div>
-{% raw %}                                <p class="text-sm text-charcoal-mid mt-1">One shell command string, or an ordered list of commands run in declaration order and stopped at the first non-zero exit &mdash; the fail-fast behaviour of a handwritten <code>&amp;&amp;</code> chain. Each entry sees the same Jinja context; use <code>{{ ins }}</code> for quoted inputs and <code>{{ outs }}</code> for quoted outputs. An empty command list is rejected at parse time.</p>
+{% raw %}                                <p class="text-sm text-charcoal-mid mt-1">One shell command string, or an ordered list of commands run in declaration order and stopped at the first non-zero exit. Each entry sees the same Jinja context; use <code>{{ ins }}</code> for quoted inputs and <code>{{ outs }}</code> for quoted outputs. An empty command list is rejected at parse time. <code>command_isolation</code> sits beside a list; see <a href="#command-lists" class="hm-link">Run several commands in order</a>.</p>
 {% endraw %}                            </div>
                             <div class="border-l-2 border-primary pl-4 py-1">
                                 <div class="flex items-baseline justify-between">
                                     <code class="font-mono font-bold text-primary">script</code>
                                     <span class="text-xs text-charcoal-light font-mono">String (multiline)</span>
                                 </div>
-                                <p class="text-sm text-charcoal-mid mt-1">A multi-line script interpreted by the selected recipe shell: <code>/bin/sh -e</code> on Unix, so any line failing aborts the step, and Windows PowerShell on Windows unless <code>NETSUKE_WINDOWS_SHELL=bash</code> selects the Bash compatibility route. Mutually exclusive with <code>command</code> and <code>rule</code>.</p>
+                                <p class="text-sm text-charcoal-mid mt-1">A multi-line script interpreted by the selected recipe shell. On Unix and the explicit Windows Bash route it reaches <code>/bin/sh -e</code> byte for byte, so write POSIX script text on both; a carriage return or NUL in the script is rejected before Ninja is written. On Windows the default recipe shell is PowerShell; see the <a href="/netsuke/docs/security/" class="hm-link">Security Model</a> for that route. Mutually exclusive with <code>command</code> and <code>rule</code>.</p>
                             </div>
                             <div class="border-l-2 border-primary pl-4 py-1">
                                 <div class="flex items-baseline justify-between">
@@ -231,6 +344,162 @@ targets:
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <p class="text-sm text-charcoal-mid max-w-3xl">
+                    The full list of target and action fields, including <code class="font-mono text-xs">phony</code>, <code class="font-mono text-xs">always</code>, <code class="font-mono text-xs">console</code>, and <code class="font-mono text-xs">dependency_order</code>, is on <a href="/netsuke/docs/rules-and-targets/#target-patterns" class="hm-link">Rules &amp; Targets</a>.
+                </p>
+            </section>
+
+            <!-- Command lists -->
+            <section id="command-lists" class="mb-16">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6">Run several commands in order</h2>
+
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    A <code class="font-mono text-sm">command</code> list runs its entries in declaration order and stops at the first non-zero exit, the fail-fast behaviour of a handwritten <code class="font-mono text-sm">&amp;&amp;</code> chain. The list form works the same on rules, direct targets, and actions. Prefer a list for a short sequence of distinct commands, and <code class="font-mono text-sm">script</code> when the logic needs loops, conditionals, or variable assignment.
+                </p>
+
+                {% call chrome.faux_window('Netsukefile', outer_class='mb-8') %}{% filter highlight('netsuke') %}
+netsuke_version: "1.0.0"
+
+rules:
+  - name: comprehensive-check
+    description: Run the required checks sequentially
+    command:
+      - echo "check-fmt"
+      - echo "lint"
+      - echo "test"
+
+targets:
+  - name: done
+    rule: comprehensive-check
+{% endfilter %}{% endcall %}
+
+                <div class="grid md:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                        <h3 class="font-bold text-base-content mb-3 text-base"><code>command_isolation: shared</code> (default)</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">
+                            Entries share one shell. A <code>cd</code>, an environment assignment, or a shell variable set by one entry reaches the entries after it in that action. Omitting the key gives the same behaviour.
+                        </p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
+                        <h3 class="font-bold text-base-content mb-3 text-base"><code>command_isolation: isolated</code></h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">
+                            Every entry starts from the action's working directory and environment. POSIX and Bash run each entry in a subshell, so a successful <code>exit</code> or <code>exec</code> ends only that entry; PowerShell runs each in a child process. Entries stay ordered and fail fast.
+                        </p>
+                    </div>
+                </div>
+
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    <code class="font-mono text-sm">command_isolation</code> is literal schema data, not a Jinja expression, and belongs beside <code class="font-mono text-sm">command</code>. It is rejected without a recipe or beside <code class="font-mono text-sm">script</code> or <code class="font-mono text-sm">rule</code>, and <code class="font-mono text-sm">isolated</code> is rejected for a scalar command; a scalar may still write <code class="font-mono text-sm">shared</code>.
+                </p>
+
+                <div class="bg-base-100 border-l-4 border-primary p-6 rounded-r-lg mb-8">
+                    <div class="flex">
+                        <div class="shrink-0">
+                            <span class="iconify text-primary mt-1" data-icon="carbon:flow" aria-hidden="true"></span>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="text-base font-bold text-base-content">What a static reader may rely on</h3>
+                            <ul class="mt-2 text-sm text-charcoal-mid space-y-2 list-disc pl-5">
+                                <li>Isolated entries start with the action's working directory and environment on every shell route.</li>
+                                <li>In shared mode, state changed by <code>cd</code>, <code>Set-Location</code>, assignments, or shell variables reaches later entries in that action.</li>
+                                <li>State never crosses action or target boundaries.</li>
+                                <li>Recipe text remains dialect-specific, and POSIX <code>${VAR:-default}</code> expansion is unavailable on the default Windows PowerShell route.</li>
+                            </ul>
+                            <p class="mt-3 text-sm text-charcoal-mid">Quality gates that need each entry's command and directory to be auditable on their own should use <code>command_isolation: isolated</code> and avoid shell-specific defaults in recipes that may run on different routes.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="text-charcoal-mid mb-4 max-w-3xl">
+                    On Unix and the explicit Bash route, a failed entry stops the chain and the diagnostic names the generated action and the one-based entry position, followed by the target when exactly one resolves:
+                </p>
+
+                {% call chrome.faux_window('stderr') %}{% filter highlight('text') %}
+netsuke command-list failure: action HASH, entry 2 (target "check-fmt")
+{% endfilter %}{% endcall %}
+            </section>
+
+            <!-- Validation errors -->
+            <section id="validation-errors" class="mb-16">
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6">Validation errors</h2>
+                <p class="text-charcoal-mid mb-6 max-w-3xl">
+                    Netsuke fails closed: a manifest it cannot read exactly is rejected rather than built from a guess. These are the documented rejections a manifest author is most likely to meet. Each one stops the command before Ninja starts.
+                </p>
+
+                <div tabindex="0" class="bg-white rounded-lg border border-base-300 shadow-xs overflow-x-auto [contain:inline-size]">
+                    <table class="min-w-full hm-rows prop-table">
+                        <thead class="bg-base-100">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Rejected</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">When</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-base-content uppercase tracking-wider">Fix</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white hm-rows">
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">A missing, malformed, non-canonical, or unsupported <code>netsuke_version</code></td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">After YAML parsing, before Jinja</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Declare <code>netsuke_version: "1.0.0"</code>.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">An unknown field or a duplicate mapping key</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Manifest load</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Remove or rename the key.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">A <code>vars</code> key named <code>env</code> or <code>glob</code>, globally or on a target</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Manifest load</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Rename the variable; the error names it.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">An empty <code>command</code> list</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Manifest load</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Give a command string or a non-empty list.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">A target or action with no recipe and no non-empty <code>deps</code>, or with more than one recipe field</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Manifest load</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Supply exactly one of <code>rule</code>, <code>command</code>, or <code>script</code>, or make <code>deps</code> the whole operation.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid"><code>rule: []</code>, a selector naming several rules, or a selected rule whose own recipe is <code>rule:</code></td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Graph construction</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Select one rule that has a <code>command</code> or <code>script</code>.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid"><code>command_isolation</code> without a recipe or beside <code>script</code> or <code>rule</code>; <code>isolated</code> on a scalar command</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Manifest load</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Use it only beside a <code>command</code> list.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid"><code>console: true</code> on a dependency-only aggregate</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Manifest load</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Set <code>console</code> on the executable entries instead.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">A dependency cycle through <code>sources</code>, <code>deps</code>, or <code>order_only_deps</code>, including in targets nobody requested</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Graph construction</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Break the cycle; see <a href="/netsuke/docs/rules-and-targets/#dependency-cycles" class="hm-link">Dependency cycles</a>.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">A manifest path in <code>.netsuke/serial</code>, <code>.netsuke/dyndep</code>, or <code>.netsuke/phony</code>, in any ASCII case or foldable spelling</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Ninja generation</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Move the path out of Netsuke's reserved generated state.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">A build or default-target path containing <code>|</code>, a control character, <code>$</code>, or a colon</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Ninja generation</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Rename the path. A space is fine: Netsuke escapes it for Ninja.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">A carriage return or NUL in <code>script</code> text, or a path marker in a position Netsuke cannot quote safely</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-charcoal-mid">Lowering</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">See the <a href="/netsuke/docs/security/" class="hm-link">Security Model</a> for the recipe rules.</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </section>
 
@@ -249,7 +518,7 @@ targets:
                             <h3 class="font-bold text-base-content">Granularity is Key</h3>
                         </div>
                         <p class="text-sm text-charcoal-mid leading-relaxed">
-                            Keep targets small. Instead of one huge <code class="font-mono text-xs bg-stone-light/30 px-1 rounded">compile_all</code> rule, break your project into smaller libraries. This maximizes parallelism and cache hits.
+                            Keep targets small. Instead of one huge <code class="font-mono text-xs bg-stone-light/30 px-1 rounded">compile_all</code> rule, break your project into smaller libraries. This maximizes parallelism and lets incremental builds skip more work.
                         </p>
                     </div>
 
@@ -258,10 +527,10 @@ targets:
                             <div class="w-8 h-8 rounded-full bg-success flex items-center justify-center text-white mr-3">
                                 <span class="iconify text-sm" data-icon="carbon:checkmark" aria-hidden="true"></span>
                             </div>
-                            <h3 class="font-bold text-base-content">Use Globs Wisely</h3>
+                            <h3 class="font-bold text-base-content">Explicit lists vs. <code>glob()</code></h3>
                         </div>
                         <p class="text-sm text-charcoal-mid leading-relaxed">
-                            <code class="font-mono text-xs bg-stone-light/30 px-1 rounded">glob()</code> is convenient but can be brittle. Explicitly listing sources is often safer for critical libraries, as it prevents accidental inclusion of unwanted files.
+                            <code class="font-mono text-xs bg-stone-light/30 px-1 rounded">glob()</code> tracks the filesystem automatically, which suits growing asset directories. Explicit source lists control membership directly and prevent stray workspace files from entering a build.
                         </p>
                     </div>
 
@@ -273,7 +542,7 @@ targets:
                             <h3 class="font-bold text-base-content">Avoid Non-Determinism</h3>
                         </div>
                         <p class="text-sm text-charcoal-mid leading-relaxed">
-                            Don't use timestamps, random numbers, or absolute paths in your build commands. These break caching and make builds unreproducible.
+                            Netsuke's byte-for-byte guarantee holds for a fixed rendered graph. A recipe that renders the clock through <code class="font-mono text-xs bg-stone-light/30 px-1 rounded">now()</code>, or otherwise reads host state, produces a different graph on each run. See <a href="/netsuke/docs/rules-and-targets/#determinism" class="hm-link">Outputs &amp; Determinism</a>.
                         </p>
                     </div>
 
@@ -285,7 +554,7 @@ targets:
                             <h3 class="font-bold text-base-content">No Circular Dependencies</h3>
                         </div>
                         <p class="text-sm text-charcoal-mid leading-relaxed">
-                            Netsuke enforces a Directed Acyclic Graph (DAG). If package A depends on B, B cannot depend on A. Refactor common code into a third package C.
+                            The build graph must be acyclic across <code class="font-mono text-xs bg-stone-light/30 px-1 rounded">sources</code>, <code class="font-mono text-xs bg-stone-light/30 px-1 rounded">deps</code>, and <code class="font-mono text-xs bg-stone-light/30 px-1 rounded">order_only_deps</code> alike, and Netsuke checks the whole manifest, not only the targets you ask for. If A waits for B, B cannot wait for A; move the shared work into a third target.
                         </p>
                     </div>
                 </div>
@@ -297,7 +566,7 @@ targets:
                 <div class="grid md:grid-cols-3 gap-6">
                     <a href="/netsuke/docs/rules-and-targets/" class="block p-6 bg-base-100 rounded-xl border border-base-300 shadow-xs hover:shadow-paper hover:border-primary transition-all group">
                         <h3 class="font-bold text-base-content mb-2 group-hover:text-primary transition-colors">Rules &amp; Targets</h3>
-                        <p class="text-sm text-charcoal-mid mb-4">Learn how to define custom macros and rules for your specific needs.</p>
+                        <p class="text-sm text-charcoal-mid mb-4">How rules, targets, and actions form the build graph, and when phony, always, console, and serial work runs.</p>
                         <span class="text-primary text-xs font-mono font-medium">Read more &rarr;</span>
                     </a>
 

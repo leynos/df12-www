@@ -9,7 +9,7 @@
     <div class="site-container pt-16 grow flex">
 
         {{ docsnav.sidebar(sections=[
-            {'title': 'On this page', 'sub': true, 'links': [{'href': '#compiler', 'label': 'A build-system compiler'}, {'href': '#pipeline', 'label': 'The six-stage pipeline'}, {'href': '#static-graph', 'label': 'The static graph mandate'}, {'href': '#ir', 'label': 'The intermediate representation'}, {'href': '#execution', 'label': 'Handing off to Ninja'}, {'href': '#errors', 'label': 'When it breaks'}, {'href': '#crate', 'label': 'Inside the crate'}]},
+            {'title': 'On this page', 'sub': true, 'links': [{'href': '#compiler', 'label': 'Separating planning from execution'}, {'href': '#pipeline', 'label': 'The six-stage pipeline'}, {'href': '#static-graph', 'label': 'The static graph mandate'}, {'href': '#ir', 'label': 'The intermediate representation'}, {'href': '#execution', 'label': 'Handing off to Ninja'}, {'href': '#errors', 'label': 'When it breaks'}, {'href': '#crate', 'label': 'Inside the crate'}]},
             {'title': 'Helpful links', 'links': [{'href': 'https://github.com/leynos/netsuke/blob/main/docs/netsuke-design.md', 'label': 'Full design document'}, {'href': 'https://github.com/leynos/netsuke/blob/main/docs/repository-layout.md', 'label': 'Repository layout'}, {'href': '/netsuke/docs/manifest-reference/', 'label': 'Manifest Reference'}, {'href': '/netsuke/docs/security/', 'label': 'Security Model'}]},
         ], search=false) }}
 
@@ -24,12 +24,12 @@
 
             <!-- A build-system compiler -->
             <section id="compiler" class="mb-16">
-                <h2 class="font-serif text-2xl font-bold text-base-content mb-6">A build-system compiler</h2>
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6">Separating planning from execution</h2>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    Ninja describes itself as an assembler for build systems: deliberately constrained, no string manipulation, no conditionals, built to run builds as fast as possible. That constraint creates a job opening for a higher-level generator. Netsuke fills it.
+                    Build systems have two distinct jobs: figuring out <em>which</em> targets, flags, and dependencies exist, and running the resulting commands incrementally in parallel. Doing both at once makes plans harder to inspect and slows down no-op rebuilds.
                 </p>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    The manifest describes the <em>what</em> and <em>why</em> of a build &mdash; the project's structure, its logical rules, its configurable parameters. Netsuke compiles that description into a low-level execution plan that Ninja understands. Netsuke manages build logic; Ninja manages execution. Every other design decision follows from that separation.
+                    Ninja deliberately leaves planning out &mdash; it describes itself as an assembler for build systems, with no string manipulation or conditionals. Netsuke handles the planning half: it reads a YAML manifest, resolves variables and templates up front, validates the dependency graph, and emits a static <code>build.ninja</code> file for Ninja to run.
                 </p>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
@@ -38,7 +38,7 @@
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
                         <h3 class="font-bold text-base-content mb-2 flex items-center"><span class="iconify text-accent mr-2" data-icon="carbon:lightning" aria-hidden="true"></span> Ninja: the assembler</h3>
-                        <p class="text-sm text-charcoal-mid">Executes a pre-computed static graph with maximum parallelism. No runtime queries, no surprises. All the running happens here.</p>
+                        <p class="text-sm text-charcoal-mid">Executes the pre-computed static graph in parallel without runtime template evaluation. All execution and incremental tracking live here.</p>
                     </div>
                 </div>
             </section>
@@ -61,7 +61,7 @@
                         <div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm mr-4 shrink-0">2</div>
                         <div>
                             <h3 class="font-bold text-base-content mb-1">Initial YAML parsing</h3>
-                            <p class="text-sm text-charcoal-mid">The raw string is parsed with <code>serde_saphyr</code> into an untyped value. The manifest must be valid YAML before any templating takes place &mdash; template errors never masquerade as syntax errors.</p>
+                            <p class="text-sm text-charcoal-mid">The raw string is parsed with <code>serde_saphyr</code> into an untyped value. The manifest must be valid YAML before any templating takes place &mdash; template errors never masquerade as syntax errors. The schema declaration is checked straight after the parse: v{{ netsuke_version }} admits exactly <code>netsuke_version: "1.0.0"</code>, and a missing, malformed, or unsupported declaration is rejected before any variable, macro, <code>foreach</code>, <code>when</code>, or template helper runs, so a manifest Netsuke cannot read never evaluates <code>env()</code>, reads a file, or runs a command on the way to its own rejection.</p>
                         </div>
                     </div>
                     <div class="bg-white p-5 rounded-xl border border-base-300 shadow-xs flex items-start">
@@ -82,7 +82,7 @@
                         <div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm mr-4 shrink-0">5</div>
                         <div>
                             <h3 class="font-bold text-base-content mb-1">IR generation and validation</h3>
-                            <p class="text-sm text-charcoal-mid">The typed manifest becomes a canonical intermediate representation: a static dependency graph with every path, command, and dependency explicit. Validation happens here &mdash; referenced rules must exist, each rule carries exactly one of <code>command</code> or <code>script</code>, every target names exactly one recipe, and circular dependencies and missing inputs are rejected.</p>
+                            <p class="text-sm text-charcoal-mid">The typed manifest becomes a canonical intermediate representation: a static dependency graph with every path, command, and dependency explicit. Validation happens here &mdash; referenced rules must exist, a rule selector names exactly one rule, each rule carries exactly one of <code>command</code> or <code>script</code>, and every target or action names exactly one recipe unless a non-empty <code>deps</code> list makes it a dependency-only aggregate. Missing inputs are rejected, and so are dependency cycles through <code>sources</code>, <code>deps</code>, or <code>order_only_deps</code> anywhere in the manifest, including targets the current invocation does not request.</p>
                         </div>
                     </div>
                     <div class="bg-white p-5 rounded-xl border border-base-300 shadow-xs flex items-start">
@@ -90,12 +90,13 @@
                         <div>
                             <h3 class="font-bold text-base-content mb-1">Ninja synthesis and execution</h3>
                             <p class="text-sm text-charcoal-mid">A code generator traverses the validated IR and writes <code>build.ninja</code>, translating nodes and edges into Ninja rule and build statements. Netsuke then invokes <code>ninja</code> as a subprocess and hands over dependency checking and command execution.</p>
+                            <p class="text-sm text-charcoal-mid mt-2">Two flags get special lowering here. An executable target marked <code>phony</code>, and every executable action, runs against a hidden output under <code>.netsuke/phony</code>, with its declared name published as a native Ninja <code>phony</code> alias over it, so a file or directory of the same name neither suppresses the recipe nor is removed by <code>netsuke clean</code>. A non-phony <code>always</code> target keeps its real output and gains a shared, permanently dirty prerequisite, <code>.netsuke/phony/force</code>, so its recipe runs whenever the build reaches it while an unchanged output still prunes downstream work.</p>
                         </div>
                     </div>
                 </div>
                 <div class="mt-8 p-4 bg-base-100 border border-base-300 rounded-lg flex items-start">
                     <span class="iconify text-success mt-1 mr-3 shrink-0" data-icon="carbon:checkmark-outline" aria-hidden="true"></span>
-                    <p class="text-sm text-charcoal-mid"><strong class="text-base-content">Deterministic by construction.</strong> Given the same <code>Netsukefile</code> and environment variables, the generated <code>build.ninja</code> is byte-for-byte identical &mdash; so long as the manifest avoids impure helpers such as <code>fetch()</code> and <code>shell()</code>, which observe the host at evaluation time, or explicitly declares their outputs as inputs. Under that discipline, reproducible builds fall out for free, and the output is safe to cache or commit.</p>
+                    <p class="text-sm text-charcoal-mid"><strong class="text-base-content">Deterministic by construction.</strong> Given the same rendered graph, environment, platform, recipe-shell selection, and Netsuke version, the generated <code>build.ninja</code> and its dyndep sidecars are byte-for-byte identical. The promise starts from the rendered graph rather than the manifest text, because rendering may observe the host: a helper such as <code>now()</code>, <code>fetch()</code>, or <code>shell()</code> can render different command text on two runs of one manifest, which is a different graph by design. Byte stability is not promised across Netsuke versions, platforms, or recipe shells. Within those bounds the output is safe to cache or commit.</p>
                 </div>
             </section>
 
@@ -109,7 +110,7 @@
                     Netsuke's answer: all dynamic logic is fully evaluated <em>before</em> Ninja is ever invoked. Templating, iteration, and conditionals belong to the compile phase; the execution phase sees only literal paths and literal commands. The transition point is the intermediate representation &mdash; a static snapshot of the build plan after every Jinja decision has been made.
                 </p>
                 <p class="text-charcoal-mid max-w-3xl">
-                    This is why the pipeline has six stages rather than two. The mandate draws a clean boundary between the user-facing logic layer and the machine-facing execution layer, and everything on the user's side of that line stays inspectable: run <code>netsuke generate</code> and read the plan before anything executes.
+                    This is why the pipeline has six stages rather than two. The mandate draws a clean boundary between the user-facing logic layer and the machine-facing execution layer: run <code>netsuke generate</code> and inspect the plan before Ninja runs any build recipe. (Manifest evaluation still runs any template helpers the file calls &mdash; such as <code>fetch()</code>, <code>shell()</code>, or <code>env()</code> &mdash; under their configured policies, so review untrusted manifests before generating a plan.)
                 </p>
             </section>
 
@@ -117,7 +118,7 @@
             <section id="ir" class="mb-16 pt-10 border-t border-stone-light">
                 <h2 class="font-serif text-2xl font-bold text-base-content mb-6">The intermediate representation</h2>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    The IR is the build graph with nothing left to decide: fully resolved, validated, and canonical. It is also a deliberate decoupling layer between the YAML front-end and the Ninja back-end &mdash; the object code of the Netsuke compiler.
+                    Between reading YAML and writing <code>build.ninja</code>, Netsuke builds a single in-memory snapshot of the resolved build graph &mdash; an intermediate representation (IR) with every path, command, and dependency already decided and validated. Keeping that layer independent of both YAML and Ninja syntax decouples the two halves of the tool.
                 </p>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
@@ -130,7 +131,7 @@
                     </div>
                 </div>
                 <p class="text-charcoal-mid max-w-3xl">
-                    The IR contains no Ninja-isms. Placeholders such as <code>$in</code> and <code>$out</code> belong to the synthesis stage, not the graph. What the IR stores is the build's meaning; how a backend spells it is the backend's problem.
+                    The IR contains no Ninja-isms. The <code>{% raw %}{{ ins }}{% endraw %}</code> and <code>{% raw %}{{ outs }}{% endraw %}</code> markers are resolved to plain lists of file paths, and Ninja's own syntax belongs to the synthesis stage, not the graph. What the IR stores is the build's meaning; how a backend spells it is the backend's problem.
                 </p>
             </section>
 
@@ -143,8 +144,10 @@
                 <ul class="space-y-3 mb-6 max-w-3xl">
                     <li class="flex items-start"><span class="iconify text-success mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span><span class="text-charcoal-mid text-sm">Directory changes via <code>-C</code> are canonicalized and applied to the child process's working directory rather than forwarded as flags.</span></li>
                     <li class="flex items-start"><span class="iconify text-success mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span><span class="text-charcoal-mid text-sm">The <code>{% raw %}{{ ins }}{% endraw %}</code> and <code>{% raw %}{{ outs }}{% endraw %}</code> path markers are shell-quoted for the selected recipe shell, so a filename with a space stays one argument. Every other value a template renders is ordinary command text and is <em>not</em> quoted; that remains the manifest author's job.</span></li>
+                    <li class="flex items-start"><span class="iconify text-success mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span><span class="text-charcoal-mid text-sm">Path markers are also refused where Netsuke cannot prove which shell context they land in. v{{ netsuke_version }} rejects a marker directly after an unpaired backslash or inside a Bash ANSI-C <code>$'&hellip;'</code> string, a <code>)</code> immediately followed by <code>#</code>, and <code>case</code>, heredoc, and backtick constructs whose boundaries it cannot place. A rejection fails closed rather than building from a guess.</span></li>
+                    <li class="flex items-start"><span class="iconify text-success mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span><span class="text-charcoal-mid text-sm">Recipe interpreters are bound to trusted absolute paths. On Windows, PowerShell recipes invoke the system <code>powershell.exe</code> resolved through the Known Folder API, so a workspace copy first on <code>PATH</code> is never selected, and the opt-in Bash route writes the resolved <code>bash.exe</code> path at <code>generate</code> time, failing with no plan when none is found.</span></li>
                     <li class="flex items-start"><span class="iconify text-success mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span><span class="text-charcoal-mid text-sm">Since v0.1.0-beta4, Netsuke ends its own Ninja options with a literal <code>--</code> before the selected targets, so a target named <code>-f</code> or <code>-C</code> cannot change how Ninja runs.</span></li>
-                    <li class="flex items-start"><span class="iconify text-success mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span><span class="text-charcoal-mid text-sm">Network access from templating (<code>fetch()</code>) is governed by an auditable policy &mdash; HTTPS only by default, widened or narrowed by explicit flags. Since v0.1.0-beta4 every redirect hop is rechecked against it, and a project's own configuration can only narrow it. <code>env()</code> answers to a similar allow and block list, and manifest evaluation runs under fixed budgets.</span></li>
+                    <li class="flex items-start"><span class="iconify text-success mt-1 mr-3 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span><span class="text-charcoal-mid text-sm">Network access from templating (<code>fetch()</code>) is governed by an auditable policy &mdash; HTTPS only by default, widened or narrowed by explicit flags. Since v0.1.0-beta4 every redirect hop is rechecked against it, and a project's own configuration can only narrow it unless an operator opts in with <code>trust_project_fetch_policy</code> (where project allow entries append and the last present project <code>fetch_default_deny</code> value applies directly, while blocklists still win). <code>env()</code> answers to a similar allow and block list, manifest evaluation runs under fixed budgets, and the file-reading filters (<code>contents</code>, <code>linecount</code>, <code>hash</code>, <code>digest</code>) are confined to the workspace.</span></li>
                 </ul>
                 <a href="/netsuke/docs/security/" class="inline-flex items-center text-primary font-medium hover:text-accent transition-colors text-sm">
                     Read the full security model <span class="iconify ml-2 text-xs" data-icon="carbon:arrow-right" aria-hidden="true"></span>
@@ -173,6 +176,9 @@
                 </div>
                 <p class="text-charcoal-mid max-w-3xl">
                     Because each pipeline stage validates its own concern, failures surface at the stage that understands them: syntax errors from parsing, unknown-rule errors from IR validation, command failures from execution. The stage that found the problem is the stage best placed to explain it.
+                </p>
+                <p class="text-charcoal-mid mt-6 max-w-3xl">
+                    Rejection covers what Netsuke can prove wrong. The band between &ldquo;lowers cleanly&rdquo; and &ldquo;provably wrong&rdquo; &mdash; recipes that defeat change detection, non-portable shell constructs, stale escaping workarounds, unused declarations &mdash; belongs to <code>netsuke check</code>, the manifest linter. It analyses the compiler's own artefacts rather than the YAML text: the authored source with its spans, the expanded manifest, and the lowered build graph. Findings are the command's result, not its failure; <code>--fail-on</code> sets the severity that fails it. In v{{ netsuke_version }} the linter is built only with the off-by-default <code>lint</code> Cargo feature and is absent from release binaries; it is planned to become standard in v0.2.0.
                 </p>
             </section>
 
@@ -204,8 +210,12 @@
                                 <td class="px-6 py-4 text-sm text-charcoal-mid">Intermediate representation generation, interpolation, graph, and cycle logic &mdash; stage five.</td>
                             </tr>
                             <tr>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">src/ninja_gen/</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Ninja rendering and staged-dyndep bundle generation &mdash; the synthesis half of stage six.</td>
+                            </tr>
+                            <tr>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">src/runner/</td>
-                                <td class="px-6 py-4 text-sm text-charcoal-mid">Process execution, path handling, runner errors, and command orchestration &mdash; stage six.</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">Process execution, path handling, runner errors, and command orchestration &mdash; the execution half of stage six.</td>
                             </tr>
                             <tr>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">src/stdlib/</td>
@@ -214,6 +224,10 @@
                             <tr>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">src/localization/</td>
                                 <td class="px-6 py-4 text-sm text-charcoal-mid">Fluent-backed localization for user-facing messages.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-primary">src/lint/</td>
+                                <td class="px-6 py-4 text-sm text-charcoal-mid">The rule registry, suppression scanning, and policy resolution behind <code>netsuke check</code>, compiled only when the <code>lint</code> feature is enabled.</td>
                             </tr>
                         </tbody>
                     </table>

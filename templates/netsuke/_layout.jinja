@@ -54,11 +54,11 @@
                 </div>
 
                 <div class="flex items-center gap-x-4">
-                    <a href="https://github.com/leynos/netsuke" class="hm-button hm-button--ghost hm-navbar-action hidden md:inline-flex items-center px-4 py-1.5 text-sm">
-                        <span class="iconify mr-2" data-icon="carbon:logo-github" aria-hidden="true"></span><span class="hm-navbar-action__label">GitHub</span>
+                    <a href="https://github.com/leynos/netsuke" class="hm-button hm-button--ghost hm-navbar-action hidden md:inline-flex items-center text-sm">
+                        <span class="iconify" data-icon="carbon:logo-github" aria-hidden="true"></span><span class="hm-navbar-action__label">GitHub</span>
                     </a>
-                    {% block navbar_action %}<a href="/netsuke/install/" class="hm-button hm-button--primary hm-navbar-action hidden md:inline-flex items-center px-4 py-1.5 text-sm"{% if active_nav == 'install' %} aria-current="page"{% endif %}>
-                        <span class="iconify mr-2" data-icon="carbon:download" aria-hidden="true"></span><span class="hm-navbar-action__label">Install</span>
+                    {% block navbar_action %}<a href="/netsuke/install/" class="hm-button hm-button--primary hm-navbar-action hidden md:inline-flex items-center text-sm"{% if active_nav == 'install' %} aria-current="page"{% endif %}>
+                        <span class="iconify" data-icon="carbon:download" aria-hidden="true"></span><span class="hm-navbar-action__label">Install</span>
                     </a>{% endblock %}
                     <button id="navbar-mobile-toggle" data-mobile-nav-toggle type="button" class="hm-hamburger md:hidden" aria-expanded="false" aria-controls="navbar-mobile-menu" aria-label="Open menu">
                         <span class="iconify hm-hamburger__open" data-icon="carbon:menu" aria-hidden="true"></span>
@@ -95,7 +95,7 @@
                         <span class="font-serif font-bold text-xl tracking-tight text-white">Netsuke</span>
                     </div>
                     <p class="text-sm text-charcoal-light leading-relaxed mb-6">
-                        Netsuke is free, open-source, and written in Rust. It aims to bring the power of large-scale build systems to projects of any size.
+                        Netsuke is free, open-source, and written in Rust. It compiles YAML and Jinja manifests into static Ninja build plans.
                     </p>
                     <div class="flex space-x-4">
                         <a href="https://github.com/leynos/netsuke" class="hm-footer-icon" aria-label="Netsuke on GitHub"><span class="iconify" data-icon="carbon:logo-github" aria-hidden="true"></span></a>

@@ -35,7 +35,7 @@
             {{ ui.kicker('Get Started · v' ~ netsuke_version, 'mb-6', icon='carbon:download', icon_class='text-primary') }}
             <h1 class="font-serif text-5xl lg:text-6xl font-bold text-base-content mb-6">Install Netsuke</h1>
             <p class="text-xl text-charcoal-mid font-light leading-relaxed mb-8">
-                Install the CLI, make sure <code>ninja</code> is available, and start with a small <code>Netsukefile</code>. Netsuke works best when the first build is boring.
+                Install the CLI, ensure <code>ninja</code> is on <code>PATH</code>, and start with a minimal <code>Netsukefile</code>.
             </p>
             <div class="flex justify-center space-x-6 text-sm text-charcoal-mid">
                 <span class="flex items-center"><span  class="iconify mr-2 text-lg" data-icon="carbon:apple" aria-hidden="true"></span> macOS</span>
@@ -48,18 +48,18 @@
         <section id="install-widget" class="max-w-4xl mx-auto mb-20">
             <div class="hm-card overflow-hidden">
                 <!-- OS Tabs -->
-                <div class="flex border-b border-base-300 bg-base-100/50 overflow-x-auto" role="tablist" aria-label="Installation methods">
-                    <button type="button" id="install-tab-cargo" class="tab-btn active px-6 py-4 text-sm font-bold text-base-content border-r border-base-300 hover:bg-base-100 transition-colors flex items-center whitespace-nowrap" data-install-tab="cargo" role="tab" aria-selected="true" aria-controls="install-panel-cargo" tabindex="0">
+                <div class="hm-install-tabs" role="tablist" aria-label="Installation methods">
+                    <button type="button" id="install-tab-cargo" class="tab-btn active py-4 text-sm font-bold text-base-content hover:bg-base-100 transition-colors flex items-center whitespace-nowrap" data-install-tab="cargo" role="tab" aria-selected="true" aria-controls="install-panel-cargo" tabindex="0">
                         <span  class="iconify mr-2" data-icon="carbon:development" aria-hidden="true"></span> Cargo
                     </button>
-                    <button type="button" id="install-tab-linux" class="tab-btn px-6 py-4 text-sm font-medium text-charcoal-mid border-r border-base-300 hover:bg-base-100 transition-colors flex items-center whitespace-nowrap" data-install-tab="linux" role="tab" aria-selected="false" aria-controls="install-panel-linux" tabindex="-1">
+                    <button type="button" id="install-tab-linux" class="tab-btn py-4 text-sm font-medium text-charcoal-mid hover:bg-base-100 transition-colors flex items-center whitespace-nowrap" data-install-tab="linux" role="tab" aria-selected="false" aria-controls="install-panel-linux" tabindex="-1">
                         <span  class="iconify mr-2" data-icon="carbon:linux" aria-hidden="true"></span> Linux
                     </button>
-                    <button type="button" id="install-tab-macos" class="tab-btn px-6 py-4 text-sm font-medium text-charcoal-mid border-r border-base-300 hover:bg-base-100 transition-colors flex items-center whitespace-nowrap" data-install-tab="macos" role="tab" aria-selected="false" aria-controls="install-panel-macos" tabindex="-1">
+                    <button type="button" id="install-tab-macos" class="tab-btn py-4 text-sm font-medium text-charcoal-mid hover:bg-base-100 transition-colors flex items-center whitespace-nowrap" data-install-tab="macos" role="tab" aria-selected="false" aria-controls="install-panel-macos" tabindex="-1">
                         <span  class="iconify mr-2" data-icon="carbon:apple" aria-hidden="true"></span> macOS
                     </button>
-                    <button type="button" id="install-tab-windows" class="tab-btn px-6 py-4 text-sm font-medium text-charcoal-mid hover:bg-base-100 transition-colors flex items-center whitespace-nowrap" data-install-tab="windows" role="tab" aria-selected="false" aria-controls="install-panel-windows" tabindex="-1">
-                        <span  class="iconify mr-2" data-icon="carbon:windows" aria-hidden="true"></span> Windows
+                    <button type="button" id="install-tab-windows" class="tab-btn py-4 text-sm font-medium text-charcoal-mid hover:bg-base-100 transition-colors flex items-center whitespace-nowrap" data-install-tab="windows" role="tab" aria-selected="false" aria-controls="install-panel-windows" tabindex="-1">
+                        <span  class="iconify mr-2" data-icon="carbon:window-base" aria-hidden="true"></span> Windows
                     </button>
                 </div>
 
@@ -67,26 +67,26 @@
                 <div class="p-8 lg:p-10" id="install-panel-cargo" data-install-panel="cargo" role="tabpanel" aria-labelledby="install-tab-cargo">
                     <div class="mb-8">
                         <h3 class="font-serif text-2xl font-bold text-base-content mb-2">Install with Cargo</h3>
-                        <p class="text-charcoal-mid text-sm">Netsuke <span class="font-semibold">v{{ netsuke_version }}</span> is published on crates.io as the <code>netsuke-build</code> crate; the installed binary is named <code>netsuke</code>. Where <a href="https://github.com/cargo-bins/cargo-binstall" class="hm-link"><code>cargo binstall</code></a> is available, prefer it: it fetches a prebuilt release binary and avoids the nightly toolchain requirement below. <code>ninja</code> must be installed separately.</p>
+                        <p class="text-charcoal-mid text-sm">Netsuke <span class="font-semibold">v{{ netsuke_version }}</span> is published on <a href="https://crates.io/crates/netsuke-build" class="hm-link">crates.io</a> as the <code>netsuke-build</code> crate; the installed binary is named <code>netsuke</code>. Where <a href="https://github.com/cargo-bins/cargo-binstall" class="hm-link"><code>cargo binstall</code></a> is available, prefer it: it fetches a prebuilt release binary and avoids the nightly toolchain requirement below. <code>ninja</code> must be installed separately. Pin <code>netsuke-build@{{ netsuke_version }}</code> in automated workflows.</p>
                     </div>
                     <div class="bg-base-content rounded-lg p-6 code-block-wrapper">
                         {% filter highlight('netsuke-console') %}
-$ cargo binstall netsuke-build@{{ netsuke_version }}
+$ cargo binstall netsuke-build
                         {% endfilter %}
                     </div>
                     <div class="mt-6 mb-2">
-                        <h4 class="font-bold text-sm text-base-content mb-2">Build from crates.io instead</h4>
-                        <p class="text-charcoal-mid text-xs mb-3">Netsuke builds with the Polonius borrow checker, which recent nightlies enable by default. A registry build runs outside a repository checkout, so it must select the dated Rust nightly toolchain explicitly:</p>
+                        <h4 class="font-bold text-base text-base-content mb-2">Build from crates.io instead</h4>
+                        <p class="text-charcoal-mid text-sm mb-3 leading-relaxed">Netsuke builds with the Polonius borrow checker, which recent nightlies enable by default. A registry build runs outside a repository checkout, so it must select the dated Rust nightly toolchain explicitly:</p>
                     </div>
                     <div class="bg-base-content rounded-lg p-6 code-block-wrapper">
                         {% filter highlight('netsuke-console') %}
 $ rustup toolchain install {{ netsuke_rust_nightly }}
-$ cargo +{{ netsuke_rust_nightly }} install netsuke-build@{{ netsuke_version }}
+$ cargo +{{ netsuke_rust_nightly }} install netsuke-build
                         {% endfilter %}
                     </div>
                     <div class="mt-8 grid md:grid-cols-2 gap-6">
                         <div class="bg-base-100 p-4 rounded-lg border border-base-300 min-w-0">
-                            <h4 class="font-bold text-sm text-base-content mb-2 flex items-center">
+                            <h4 class="font-bold text-base text-base-content mb-2 flex items-center">
                                 <span  class="iconify mr-2 text-warning" data-icon="carbon:chemistry" aria-hidden="true"></span> Build from a source checkout
                             </h4>
                             <div class="bg-white p-3 rounded border border-base-300 font-mono text-xs text-charcoal-mid whitespace-nowrap overflow-x-auto [contain:inline-size]" tabindex="0">
@@ -96,11 +96,12 @@ $ cargo +{{ netsuke_rust_nightly }} install netsuke-build@{{ netsuke_version }}
                                 export PATH="$HOME/.local/bin:$PATH"<br>
                                 cargo install --path .
                             </div>
-                            <p class="mt-2 text-xs text-charcoal-mid">The checkout's <code>rust-toolchain.toml</code> selects the pinned nightly automatically, so no toolchain argument is passed here.</p>
-                            <p class="mt-2 text-xs text-charcoal-mid"><span class="font-mono text-warning-text">Since v0.1.0-beta4:</span> a checkout build also inherits the repository's build standard, which on Linux links with <code>mold</code>. Run <code>make install-build-tools</code> first; it unpacks the pinned <code>mold</code> (2.41.0) into <code>~/.local/bin</code> without touching a shell profile, so add that directory to <code>PATH</code> before <code>cargo install</code>. A distribution <code>mold</code> on <code>PATH</code> also works. Without one the link fails rather than falling back. macOS, Windows, and registry installs do not need <code>mold</code>.</p>
+                            <p class="mt-2 text-sm text-charcoal-mid leading-relaxed">The checkout's <code>rust-toolchain.toml</code> selects the pinned nightly automatically, so no toolchain argument is passed here.</p>
+                            <p class="mt-2 text-sm text-charcoal-mid leading-relaxed">A checkout build also inherits the repository's build standard, which on Linux links with <code>mold</code>. Run <code>make install-build-tools</code> first; it unpacks the pinned <code>mold</code> (2.41.0) into <code>~/.local/bin</code> without touching a shell profile, so add that directory to <code>PATH</code> before <code>cargo install</code>. A distribution <code>mold</code> on <code>PATH</code> also works. Without one the link fails rather than falling back. macOS, Windows, and registry installs do not need <code>mold</code>.</p>
+                            <p class="mt-2 text-sm text-charcoal-mid leading-relaxed">The <code>netsuke check</code> linter is compiled only with the off-by-default <code>lint</code> feature: add <code>--features lint</code> to either <code>cargo install</code> command to try it. It is <a href="/netsuke/forthcoming/linter/" class="hm-link">planned to become standard in v0.2.0</a>.</p>
                         </div>
                         <div class="bg-base-100 p-4 rounded-lg border border-base-300">
-                            <h4 class="font-bold text-sm text-base-content mb-2 flex items-center">
+                            <h4 class="font-bold text-base text-base-content mb-2 flex items-center">
                                 <span  class="iconify mr-2 text-primary" data-icon="carbon:cube" aria-hidden="true"></span> Verify
                             </h4>
                             <div class="bg-white p-3 rounded border border-base-300 font-mono text-xs text-charcoal-mid">
@@ -125,14 +126,14 @@ $ sudo apt install ./PACKAGE.deb
 $ sudo dnf install ./PACKAGE.rpm
 {% endfilter %}
                     </div>
-                    <p class="mt-6 text-xs text-charcoal-mid">Replace <code>PACKAGE</code> with the downloaded filename for your architecture. Standalone binaries with SHA-256 checksum sidecars are also published, and each standalone release archive stages shell completions for Bash, Elvish, Fish, PowerShell, and Zsh under <code>completions/&lt;shell&gt;/</code> &mdash; the installer packages do not install completion files. The installer packages themselves do not have checksum sidecars in v{{ netsuke_version }}.</p>
+                    <p class="mt-6 text-sm text-charcoal-mid leading-relaxed">Replace <code>PACKAGE</code> with the downloaded filename for your architecture. Both packages also install shell completions for Bash, Zsh, and Fish under <code>/usr/share</code>: Bash in <code>bash-completion/completions/netsuke</code>, Fish in <code>fish/vendor_completions.d/netsuke.fish</code>, and Zsh in <code>zsh/vendor-completions/_netsuke</code> (Debian) or <code>zsh/site-functions/_netsuke</code> (RPM). The distribution's own shells search those directories; start a new shell to pick them up. The installer packages have no checksum sidecars; only the <code>.tar.gz</code> archives that <code>cargo binstall</code> downloads carry a <code>.sha256</code> file.</p>
                 </div>
 
                 <!-- macOS panel -->
                 <div class="p-8 lg:p-10 hidden" id="install-panel-macos" data-install-panel="macos" role="tabpanel" aria-labelledby="install-tab-macos">
                     <div class="mb-8">
                         <h3 class="font-serif text-2xl font-bold text-base-content mb-2">macOS installer package</h3>
-                        <p class="text-charcoal-mid text-sm">The <a href="https://github.com/leynos/netsuke/releases/tag/v{{ netsuke_version }}" class="hm-link">v{{ netsuke_version }} release</a> ships installer packages (<code>.pkg</code>) for Intel x86-64 and Apple silicon Arm64. They install the binary under <code>/usr/local/bin</code> along with the manual page and licence. Ninja must be installed separately.</p>
+                        <p class="text-charcoal-mid text-sm">The <a href="https://github.com/leynos/netsuke/releases/tag/v{{ netsuke_version }}" class="hm-link">v{{ netsuke_version }} release</a> ships installer packages (<code>.pkg</code>) for Intel x86-64 and Apple silicon Arm64. They install the binary under <code>/usr/local/bin</code> along with the manual page, the licence, and shell completions for Bash, Zsh, and Fish. Ninja must be installed separately.</p>
                     </div>
                     <div class="bg-base-content rounded-lg p-6 code-block-wrapper font-mono text-sm text-stone-light">
 {% filter highlight('netsuke-console') %}
@@ -143,35 +144,76 @@ $ sudo installer -pkg ./PACKAGE.pkg -target /
 $ brew install ninja
 {% endfilter %}
                     </div>
-                    <p class="mt-6 text-xs text-charcoal-mid">Replace <code>PACKAGE</code> with the downloaded filename for your architecture (for example <code>netsuke-{{ netsuke_version }}-macos-arm64.pkg</code>).</p>
+                    <p class="mt-6 text-sm text-charcoal-mid leading-relaxed">Replace <code>PACKAGE</code> with the downloaded filename for your architecture (for example <code>netsuke-{{ netsuke_version }}-macos-arm64.pkg</code>). The completions follow the RPM layout under <code>/usr/local/share</code>. A shell installed elsewhere, such as a Homebrew shell, may not search that prefix; source the script from its start-up file instead.</p>
                 </div>
 
                 <!-- Windows panel -->
                 <div class="p-8 lg:p-10 hidden" id="install-panel-windows" data-install-panel="windows" role="tabpanel" aria-labelledby="install-tab-windows">
                     <div class="mb-8">
                         <h3 class="font-serif text-2xl font-bold text-base-content mb-2">Windows installer</h3>
-                        <p class="text-charcoal-mid text-sm">The <a href="https://github.com/leynos/netsuke/releases/tag/v{{ netsuke_version }}" class="hm-link">v{{ netsuke_version }} release</a> ships Windows Installer (<code>.msi</code>) packages for x64 and Arm64. The MSI installs to <code>C:\Program Files\netsuke</code> and does <strong>not</strong> update <code>PATH</code>. Ninja must be installed separately. PowerShell help files are published beside each MSI as sidecar artefacts. On Windows, recipes run in Windows PowerShell by default; set <code>NETSUKE_WINDOWS_SHELL=bash</code> to keep POSIX recipes running through Git Bash or MSYS2 (see the <a href="/netsuke/docs/security/#recipe-shells" class="hm-link">recipe shell contract</a>). An MSI product version cannot carry a pre-release suffix, so every beta in the 0.1.0 series, and the final 0.1.0, shares the numeric version <code>0.1.0</code>. Since v0.1.0-beta4, installing a later beta or the final release MSI replaces the existing installation rather than sitting alongside it.</p>
+                        <p class="text-charcoal-mid text-sm">The <a href="https://github.com/leynos/netsuke/releases/tag/v{{ netsuke_version }}" class="hm-link">v{{ netsuke_version }} release</a> ships Windows Installer (<code>.msi</code>) packages for x64 and Arm64. The MSI installs to <code>C:\Program Files\netsuke</code>, includes the PowerShell help module and completion script, and does <strong>not</strong> update <code>PATH</code>. Ninja must be installed separately. On Windows, recipes run in Windows PowerShell by default; set <code>NETSUKE_WINDOWS_SHELL=bash</code> to keep POSIX recipes running through Git Bash or MSYS2, with <code>bash.exe</code> on <code>PATH</code> (see the <a href="/netsuke/docs/security/#recipe-shells" class="hm-link">recipe shell contract</a>).</p>
                     </div>
-                    <div class="bg-base-content rounded-lg p-6 code-block-wrapper font-mono text-sm text-stone-light overflow-x-auto">
+                    <div class="bg-base-content rounded-lg p-6 code-block-wrapper font-mono text-sm text-stone-light overflow-x-auto" tabindex="0">
 {% filter highlight('powershell') %}
 # Install the downloaded package
 msiexec.exe /i PACKAGE.msi
 
-# Add the install directory to the current user's PATH
-$dir = Join-Path $env:ProgramFiles 'netsuke'
-[Environment]::SetEnvironmentVariable('Path',
-  "$([Environment]::GetEnvironmentVariable('Path', 'User'));$dir", 'User')
-$env:Path = "$env:Path;$dir"
-
+# Add the install directory to the current user's PATH, preserving REG_EXPAND_SZ
+$programFiles = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+$netsukeDirectory = Join-Path $programFiles 'netsuke'
+$netsukeExecutable = Join-Path $netsukeDirectory 'netsuke.exe'
+if (-not (Test-Path -LiteralPath $netsukeExecutable -PathType Leaf)) {
+    throw "Netsuke is not installed at $netsukeExecutable."
+}
+$environmentKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+if ($null -eq $environmentKey) {
+    throw 'User environment registry key not found.'
+}
+$userPathKind = if ($environmentKey.GetValueNames() -contains 'Path') {
+    $environmentKey.GetValueKind('Path')
+} else {
+    [Microsoft.Win32.RegistryValueKind]::ExpandString
+}
+$userPath = [string]$environmentKey.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+$userEntries = @($userPath -split ';' | Where-Object { $_ })
+if ($userEntries -notcontains $netsukeDirectory) {
+    $newUserPath = (($userEntries + $netsukeDirectory) -join ';')
+    $environmentKey.SetValue('Path', $newUserPath, $userPathKind)
+    # Broadcast WM_SETTINGCHANGE so Explorer and new shells refresh user PATH
+    Add-Type -Namespace 'NetsukeWin32' -Name 'NativeMethods' -MemberDefinition @'
+[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+public static extern IntPtr SendMessageTimeout(
+    IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam,
+    uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
+'@
+    $result = [UIntPtr]::Zero
+    [void][NetsukeWin32.NativeMethods]::SendMessageTimeout(
+        [IntPtr]0xffff, 0x001A, [UIntPtr]::Zero, 'Environment',
+        0x0002, 5000, [ref]$result)
+}
+$environmentKey.Dispose()
+if (($env:Path -split ';') -notcontains $netsukeDirectory) {
+    $env:Path = "$env:Path;$netsukeDirectory"
+}
 netsuke --version
 {% endfilter %}
                     </div>
-                    <p class="mt-6 text-xs text-charcoal-mid">See the <a href="https://github.com/leynos/netsuke/blob/main/docs/users-guide.md#complete-windows-setup" class="hm-link">complete Windows setup</a> for the idempotent PATH script and the PowerShell help module install.</p>
+                    <p class="mt-6 text-sm text-charcoal-mid leading-relaxed">To load help and completion in PowerShell 7, point <code>ORTHOHELP_BIN_DIR</code> at the install directory and import the module once per session, or from your profile. Run <code>Get-Help about_Netsuke</code> for the overview and <code>Get-Help Netsuke -Full</code> for full command help:</p>
+                    <div class="mt-3 bg-base-content rounded-lg p-6 code-block-wrapper font-mono text-sm text-stone-light overflow-x-auto" tabindex="0">
+{% filter highlight('powershell') %}
+$programFiles = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+$env:ORTHOHELP_BIN_DIR = Join-Path $programFiles 'netsuke'
+Import-Module (Join-Path $env:ORTHOHELP_BIN_DIR 'Netsuke\Netsuke.psd1') -Force
+Get-Help about_Netsuke
+Get-Help Netsuke -Full
+{% endfilter %}
+                    </div>
+                    <p class="mt-6 text-sm text-charcoal-mid leading-relaxed"><strong>Upgrading an earlier MSI.</strong> The v{{ netsuke_version }} MSI upgrades a v0.1.0-beta4 installation in place and moves it out of <code>C:\Program Files (x86)\netsuke</code>; remove any <code>PATH</code> entry that still names the old directory. The beta2 and beta3 MSIs carry a different upgrade identity, so uninstall those from Installed apps by hand first. The <a href="https://github.com/leynos/netsuke/blob/v{{ netsuke_version }}/docs/users-guide.md#complete-windows-setup" class="hm-link">complete Windows setup</a> also verifies that <code>netsuke</code> resolves to the installed binary.</p>
                 </div>
 
                 <div class="px-8 lg:px-10 pb-8 pt-2 border-t border-stone-light flex items-start gap-3">
                     <span  class="iconify text-primary mt-3" data-icon="carbon:information-filled" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid pt-2.5">
+                    <p class="text-sm text-charcoal-mid pt-2.5 leading-relaxed">
                         <strong>Note:</strong> Netsuke delegates execution to <code>ninja</code>; make sure it is on your <code>PATH</code>. You may need to restart your terminal after installation for the <code>netsuke</code> command to be recognized.
                     </p>
                 </div>
@@ -222,7 +264,7 @@ defaults: ["hello.txt"]
                         <div class="bg-base-content rounded-lg p-4 font-mono text-sm text-stone-light shadow-inner border border-charcoal-mid">
                             {% filter highlight('netsuke-console') %}
 $ netsuke build
-[1/1] printf 'hello\n' > hello.txt
+[1/1] Building hello.txt
                             {% endfilter %}
                         </div>
 
@@ -243,16 +285,16 @@ $ netsuke build
                         </h3>
                         <div class="space-y-4">
                             <div class="p-3 bg-white rounded border border-base-300">
-                                <h4 class="font-bold text-sm text-base-content mb-1">Command not found?</h4>
-                                <p class="text-xs text-charcoal-mid">Ensure <code>~/.cargo/bin</code> or <code>/usr/local/bin</code> is in your PATH environment variable.</p>
+                                <h4 class="font-bold text-base text-base-content mb-1">Command not found?</h4>
+                                <p class="text-sm text-charcoal-mid leading-relaxed">Ensure <code>~/.cargo/bin</code>, <code>/usr/local/bin</code>, or <code>C:\Program Files\netsuke</code> (Windows MSI) is on <code>PATH</code>.</p>
                             </div>
                             <div class="p-3 bg-white rounded border border-base-300">
-                                <h4 class="font-bold text-sm text-base-content mb-1">`ninja` missing?</h4>
-                                <p class="text-xs text-charcoal-mid">Install Ninja separately and make sure it is on your <code>PATH</code>. Netsuke delegates execution to it.</p>
+                                <h4 class="font-bold text-base text-base-content mb-1"><code>ninja</code> missing?</h4>
+                                <p class="text-sm text-charcoal-mid leading-relaxed">Install Ninja separately and make sure it is on <code>PATH</code>. Netsuke delegates execution to it.</p>
                             </div>
                             <div class="p-3 bg-white rounded border border-base-300">
-                                <h4 class="font-bold text-sm text-base-content mb-1">Manifest errors?</h4>
-                                <p class="text-xs text-charcoal-mid">Start by checking YAML structure first. Netsuke validates YAML before any Jinja rendering happens.</p>
+                                <h4 class="font-bold text-base text-base-content mb-1">Manifest errors?</h4>
+                                <p class="text-sm text-charcoal-mid leading-relaxed">Check that the manifest declares <code>netsuke_version: "1.0.0"</code>, the one schema version v{{ netsuke_version }} reads, then check the YAML structure. Netsuke validates YAML before any Jinja rendering happens.</p>
                             </div>
                         </div>
                         <div class="mt-4 pt-4 border-t border-stone-light text-center">
@@ -264,7 +306,7 @@ $ netsuke build
                          <h3 class="font-serif text-lg font-bold text-base-content mb-4">
                             Manual Download
                         </h3>
-                        <p class="text-xs text-charcoal-mid mb-4">The v{{ netsuke_version }} release ships installers: Debian and RPM packages for Linux (x86-64 and Arm64), a macOS installer package, and a Windows MSI. Ninja must be installed separately on macOS and Windows.</p>
+                        <p class="text-sm text-charcoal-mid mb-4 leading-relaxed">The v{{ netsuke_version }} release ships installers: Debian and RPM packages for Linux (x86-64 and Arm64), a macOS installer package, and a Windows MSI. Ninja must be installed separately on macOS and Windows. <code>cargo binstall</code> and <code>cargo install</code> place only the executable; for completions, take the scripts under <code>completions/</code> in the matching <code>.tar.gz</code> release archive after checking its <code>.sha256</code> sidecar.</p>
 
                         <div class="mt-4 text-center">
                              <a href="https://github.com/leynos/netsuke/releases" class="hm-button hm-button--ghost inline-flex items-center px-5 py-2.5 text-sm">
@@ -299,14 +341,14 @@ $ netsuke build
                 <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
                     <h3 class="font-bold text-base-content text-lg mb-2">Can I install a specific version?</h3>
                     <p class="text-charcoal-mid leading-relaxed">
-                        Yes. Use Cargo with the pinned nightly and a semantic version number: <code>cargo +{{ netsuke_rust_nightly }} install netsuke-build --version &lt;VERSION&gt;</code>. The version must be a number without a leading <code>v</code> (for example <code>{{ netsuke_version }}</code>, not <code>v{{ netsuke_version }}</code>). Pre-release versions such as <code>{{ netsuke_version }}</code> must be requested explicitly; Cargo does not select them by default. Check <a href="https://crates.io/crates/netsuke-build" class="hm-link">crates.io</a> for available versions.
+                        Yes. Use Cargo with the pinned nightly and a semantic version number: <code>cargo +{{ netsuke_rust_nightly }} install netsuke-build --version &lt;VERSION&gt;</code>. The version must be a number without a leading <code>v</code> (for example <code>{{ netsuke_version }}</code>, not <code>v{{ netsuke_version }}</code>). A pre-release such as <code>0.1.0-beta4</code> must be named exactly; Cargo does not select pre-releases by default. Check <a href="https://crates.io/crates/netsuke-build" class="hm-link">crates.io</a> for available versions.
                     </p>
                 </div>
 
                 <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
                     <h3 class="font-bold text-base-content text-lg mb-2">How do I update Netsuke?</h3>
                     <p class="text-charcoal-mid leading-relaxed">
-                        Re-run <code>cargo binstall netsuke-build@&lt;VERSION&gt;</code> with the new version to fetch its prebuilt release, or run <code>cargo +{{ netsuke_rust_nightly }} install netsuke-build --force</code> to rebuild from crates.io with the pinned nightly shown above. Either way the existing <code>netsuke</code> binary is replaced.
+                        Re-run <code>cargo binstall netsuke-build@&lt;VERSION&gt;</code> with the new version to fetch its prebuilt release, or run <code>cargo +{{ netsuke_rust_nightly }} install netsuke-build --force</code> to rebuild from crates.io with the pinned nightly shown above. Either way the existing <code>netsuke</code> binary is replaced. Coming from a v0.1.0 beta? The <a href="https://github.com/leynos/netsuke/blob/v{{ netsuke_version }}/docs/v0-1-0-migration-guide.md" class="hm-link">migration guide</a> lists what to change, sorted by the beta you are upgrading from; the <a href="/netsuke/roadmap/#upgrading" class="hm-link">roadmap</a> summarizes it.
                     </p>
                 </div>
 

@@ -67,6 +67,23 @@ def test_every_page_has_the_site_chrome(built_site: Path, page: str) -> None:
     assert hrefs == [STYLESHEET_HREF]
 
 
+def _local_reference_resolves(raw: str, page: str) -> bool:
+    """Return True when a local href or src resolves to a file and fragment."""
+    url = urlsplit(raw)
+    if url.scheme or url.netloc:
+        return True
+    path = url.path or f"/pgtestkit/{page}/"
+    target = PUBLIC / unquote(path).lstrip("/")
+    if target.is_dir():
+        target = target / "index.html"
+    if not target.is_file():
+        return False
+    if not url.fragment:
+        return True
+    html = BeautifulSoup(target.read_text(encoding="utf-8"), "html.parser")
+    return html.find(id=url.fragment) is not None
+
+
 @pytest.mark.parametrize("page", PAGES)
 def test_local_links_and_fragments_resolve(built_site: Path, page: str) -> None:
     """Every local href and src is published, and every fragment names an id.
@@ -76,21 +93,11 @@ def test_local_links_and_fragments_resolve(built_site: Path, page: str) -> None:
     nothing.
     """
     assert built_site.is_dir()
-    broken = []
-    for tag in _soup(page).select("[href], [src]"):
-        raw = str(tag.get("href") or tag.get("src"))
-        url = urlsplit(raw)
-        if url.scheme or url.netloc:
-            continue
-        path = url.path or f"/pgtestkit/{page}/"
-        target = PUBLIC / unquote(path).lstrip("/")
-        target = target / "index.html" if target.is_dir() else target
-        if not target.is_file():
-            broken.append(raw)
-        elif url.fragment:
-            html = BeautifulSoup(target.read_text(encoding="utf-8"), "html.parser")
-            if html.find(id=url.fragment) is None:
-                broken.append(raw)
+    refs = (
+        str(tag.get("href") or tag.get("src"))
+        for tag in _soup(page).select("[href], [src]")
+    )
+    broken = [raw for raw in refs if not _local_reference_resolves(raw, page)]
     assert not broken, f"/pgtestkit/{page} links to nothing at: {broken}"
 
 

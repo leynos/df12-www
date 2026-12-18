@@ -527,12 +527,12 @@ pages:
     filename_prefix: docs-netsuke-
     footer_note: "Built with Netsuke."
     description: >
-      YAML-powered build system that fuses the minimalism of Ninja with the
-      templating nous of Jinja. Write once, build anywhere—reproducible,
-      declarative, and just opinionated enough to keep you honest.
+      Build-system compiler that turns a YAML and Jinja manifest into a
+      static Ninja plan. Dynamic planning runs up front; validation and
+      incremental execution stay separate and inspectable.
     theme:
       hero_eyebrow: Netsuke Documentation
-      hero_tagline: Declarative build tooling for ambitious teams
+      hero_tagline: YAML and Jinja in, static Ninja plans out
     layouts:
       getting-started:
         device: numbered_steps
@@ -1315,12 +1315,12 @@ sites:
       # date its release notes carry, and the nightly toolchain that
       # rust-toolchain.toml pins for source builds.
       netsuke_version: "0.1.0"
-      netsuke_release_date: "14 December 2026"
+      netsuke_release_date: "18 December 2026"
       netsuke_rust_nightly: "nightly-2026-11-10"
     theme:
       site_name: Netsuke
       hero_eyebrow: Netsuke Documentation
-      hero_tagline: Declarative build tooling for ambitious teams
+      hero_tagline: YAML and Jinja in, static Ninja plans out
     parent_link:
       label: "← Back to df12 Productions"
       href: /

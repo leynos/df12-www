@@ -24,7 +24,7 @@
       </div>
       <div class="grid lg:grid-cols-2 gap-16 items-center">
         <div class="space-y-8">
-          {{ ui.kicker('v1.0.0 Release') }}
+          {{ ui.kicker('Himotoshi Design System') }}
           <h1
             class="font-serif text-5xl lg:text-7xl font-bold text-base-content leading-[1.1] lg:leading-none tracking-tight">
             Warmth,<br>
@@ -88,12 +88,12 @@
         <div class="mb-16"><span
             class="text-accent font-mono text-sm font-semibold tracking-wider uppercase mb-2 block">01
             — Visual Design</span>
-          <h2 class="font-serif text-4xl font-bold text-base-content mb-6">Color
+          <h2 class="font-serif text-4xl font-bold text-base-content mb-6">Colour
             Palette</h2>
           <p class="text-lg text-charcoal-mid max-w-2xl">
-            Our palette is grounded in natural materials—charcoal, indigo dye,
-            vermillion lacquer, and boxwood. These colors provide high contrast
-            while maintaining a warm, organic feel accessible under WCAG 2.1 AA
+            The palette is grounded in natural materials &ndash; charcoal, indigo dye,
+            vermillion lacquer, and boxwood. These colours provide high contrast
+            while maintaining a warm, organic feel accessible under WCAG 2.2 AA
             standards.
           </p>
         </div>
@@ -339,7 +339,7 @@
                   metadata labels.</p>
                 <div class="flex flex-wrap gap-3"><span
                     class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-boxwood text-base-content font-mono border border-base-300">
-                    v2.0.1
+                    v{{ netsuke_version }}
                   </span><span
                     class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary font-mono border border-primary/20">
                     docs
@@ -437,7 +437,7 @@
                       class="text-base-300"> font: </span><span
                       class="text-success-text">"Fraunces"</span></div>
                   <div class="flex text-accent-text mt-1"><span
-                      class="w-8 select-none"></span><span> ^ expected hex color
+                      class="w-8 select-none"></span><span> ^ expected hex colour
                       format like #RRGGBB</span></div>
                 </div>
               </div>
@@ -465,9 +465,9 @@
                 All tokens are prefixed with
                 <code class="bg-white px-1 py-0.5 rounded border border-base-300 text-accent">--netsuke-</code>
                 to avoid conflicts.
-              </p><button
-                class="text-primary text-sm font-medium hover:text-secondary flex items-center">
-                Download JSON <span  class="iconify ml-2" data-icon="carbon:download" aria-hidden="true"></span></button>
+              </p><a href="/netsuke/assets/himotoshi-tokens.json" download
+                class="text-primary text-sm font-medium hover:text-secondary inline-flex items-center">
+                Download JSON <span  class="iconify ml-2" data-icon="carbon:download" aria-hidden="true"></span></a>
             </div>
           </div>
           <div class="lg:col-span-2">

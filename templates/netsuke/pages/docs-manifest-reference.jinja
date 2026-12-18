@@ -112,13 +112,13 @@ Declare the exact supported schema release in MAJOR.MINOR.0 form, without prerel
 
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Recognizing a schema failure</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">Recognizing a schema failure</h3>
                         <p class="text-sm text-charcoal-mid leading-relaxed">
                             Every schema-version rejection carries the <code>netsuke::manifest::schema_version</code> code. In human output the diagnostic header shows it, and the report keeps the <code>Failed to load manifest at &lt;path&gt;.</code> context line, because the schema message names the schemas but never the file. In <code>--json</code> output the top-level <code>code</code> is <code>netsuke::manifest::parse</code>; the bracketed schema message appears as an entry in the <code>causes</code> array, so match that text instead.
                         </p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Changing the declaration</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">Changing the declaration</h3>
                         <p class="text-sm text-charcoal-mid leading-relaxed">
                             Only an unsupported version names both the declared and the supported schema, each as <code>MAJOR.MINOR</code>. Before changing <code>netsuke_version</code>, check that the manifest uses only features of the schema you declare: editing the declaration alone does not migrate unsupported syntax.
                         </p>
@@ -292,14 +292,14 @@ targets:
 {% endraw %}{% endfilter %}
                         </div>
                         <div class="mt-4 p-4 bg-base-100 border border-base-300 rounded-lg">
-                            <h4 class="text-sm font-bold text-base-content mb-2">Common placeholders</h4>
+                            <h4 class="text-base font-bold text-base-content mb-2">Common placeholders</h4>
                             <ul class="text-sm text-charcoal-mid space-y-2">
 {% raw %}                                <li class="flex items-start"><code class="font-mono text-primary w-24 shrink-0 whitespace-nowrap">{{ ins }}</code> <span>Space-separated list of quoted input paths</span></li>
                                 <li class="flex items-start"><code class="font-mono text-primary w-24 shrink-0 whitespace-nowrap">{{ outs }}</code> <span>Space-separated list of quoted output paths</span></li>
 {% endraw %}                                <li class="flex items-start"><code class="font-mono text-primary w-24 shrink-0 whitespace-nowrap">vars</code> <span>Global and target-local values exposed to Jinja rendering. They are not shell-quoted; encode one with <code>shell_quote</code> or a list with <code>shell_join</code>.</span></li>
                                 <li class="flex items-start"><code class="font-mono text-primary w-24 shrink-0 whitespace-nowrap">$PATH</code> <span>Shell dollars are written normally; Netsuke escapes them as <code>$$</code> only in the generated Ninja. <code>$in</code>, <code>$out</code>, <code>$ins</code>, and <code>$outs</code> are literal shell variables, not Netsuke placeholders &mdash; use the markers above.</span></li>
                             </ul>
-                            <p class="text-xs text-charcoal-light mt-3">On POSIX and Bash routes a marker may sit unquoted, single-quoted, or double-quoted. It is rejected inside a command substitution or backticks, inside a Bash ANSI-C string (<code>$'…'</code>), and directly after an unpaired backslash. The full marker rules, and the PowerShell route's, are in the <a href="/netsuke/docs/security/" class="hm-link">Security Model</a>.</p>
+                            <p class="text-sm text-charcoal-light mt-3 leading-relaxed">On POSIX and Bash routes a marker may sit unquoted, single-quoted, or double-quoted. It is rejected inside a command substitution or backticks, inside a Bash ANSI-C string (<code>$'…'</code>), and directly after an unpaired backslash. The full marker rules, and the PowerShell route's, are in the <a href="/netsuke/docs/security/" class="hm-link">Security Model</a>.</p>
                         </div>
                     </div>
 
@@ -377,13 +377,13 @@ targets:
 
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm"><code>command_isolation: shared</code> (default)</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base"><code>command_isolation: shared</code> (default)</h3>
                         <p class="text-sm text-charcoal-mid leading-relaxed">
                             Entries share one shell. A <code>cd</code>, an environment assignment, or a shell variable set by one entry reaches the entries after it in that action. Omitting the key gives the same behaviour.
                         </p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm"><code>command_isolation: isolated</code></h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base"><code>command_isolation: isolated</code></h3>
                         <p class="text-sm text-charcoal-mid leading-relaxed">
                             Every entry starts from the action's working directory and environment. POSIX and Bash run each entry in a subshell, so a successful <code>exit</code> or <code>exec</code> ends only that entry; PowerShell runs each in a child process. Entries stay ordered and fail fast.
                         </p>
@@ -400,7 +400,7 @@ targets:
                             <span class="iconify text-primary mt-1" data-icon="carbon:flow" aria-hidden="true"></span>
                         </div>
                         <div class="ml-4">
-                            <h3 class="text-sm font-bold text-base-content">What a static reader may rely on</h3>
+                            <h3 class="text-base font-bold text-base-content">What a static reader may rely on</h3>
                             <ul class="mt-2 text-sm text-charcoal-mid space-y-2 list-disc pl-5">
                                 <li>Isolated entries start with the action's working directory and environment on every shell route.</li>
                                 <li>In shared mode, state changed by <code>cd</code>, <code>Set-Location</code>, assignments, or shell variables reaches later entries in that action.</li>
@@ -527,10 +527,10 @@ netsuke command-list failure: action HASH, entry 2 (target "check-fmt")
                             <div class="w-8 h-8 rounded-full bg-success flex items-center justify-center text-white mr-3">
                                 <span class="iconify text-sm" data-icon="carbon:checkmark" aria-hidden="true"></span>
                             </div>
-                            <h3 class="font-bold text-base-content">Use Globs Wisely</h3>
+                            <h3 class="font-bold text-base-content">Explicit lists vs. <code>glob()</code></h3>
                         </div>
                         <p class="text-sm text-charcoal-mid leading-relaxed">
-                            <code class="font-mono text-xs bg-stone-light/30 px-1 rounded">glob()</code> is convenient but can be brittle. Explicitly listing sources is often safer for critical libraries, as it prevents accidental inclusion of unwanted files.
+                            <code class="font-mono text-xs bg-stone-light/30 px-1 rounded">glob()</code> tracks the filesystem automatically, which suits growing asset directories. Explicit source lists control membership directly and prevent stray workspace files from entering a build.
                         </p>
                     </div>
 

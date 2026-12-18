@@ -58,7 +58,7 @@
                         </div>
                         <div class="flex flex-col justify-center space-y-4">
                             <p class="text-charcoal-mid">
-                                This project consists of a single executable <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">main.c</code> that depends on a utility library defined by <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">utils.c</code> and <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">utils.h</code>.
+                                This project compiles <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">src/main.c</code> and <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">src/utils.c</code> into object files and links them into <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">app</code>. When source files include a shared header such as <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">src/utils.h</code>, declare that header explicitly in <code class="bg-base-100 px-1.5 py-0.5 rounded border border-base-300 text-xs">deps</code> so header edits trigger rebuilds (see note 4 below).
                             </p>
                             <div class="text-sm border-l-2 border-primary pl-4 py-1">
                                 <p class="text-primary font-medium mb-1">Key Concept</p>
@@ -75,7 +75,7 @@
                         <h2 class="font-serif text-2xl font-bold text-base-content flex items-center">
                             <span  class="iconify text-accent mr-3 text-lg" data-icon="carbon:code" aria-hidden="true"></span> Annotated Manifest
                         </h2>
-                        <span class="text-xs font-mono text-base-300 bg-base-content px-2 py-1 rounded">Netsukefile</span>
+                        <span class="text-xs font-mono text-base-300 bg-base-content px-2 py-1 rounded">examples/basic_c.yml</span>
                     </div>
 
                     <div class="relative group">
@@ -93,22 +93,59 @@
                         <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300">
                             <div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">1</div>
                             <div class="ml-4">
-                                <h4 class="font-bold text-base-content text-sm mb-1">Schema version</h4>
+                                <h4 class="font-bold text-base-content text-base mb-1">Schema version</h4>
                                 <p class="text-sm text-charcoal-mid">Every manifest starts with <code class="font-mono text-xs">netsuke_version</code>. It names the manifest schema, not the Netsuke release: v{{ netsuke_version }} admits exactly <code class="font-mono text-xs">"1.0.0"</code> and refuses any other declaration before templating runs.</p>
                             </div>
                         </div>
                         <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300">
                             <div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">2</div>
                             <div class="ml-4">
-                                <h4 class="font-bold text-base-content text-sm mb-1">Reusable rules</h4>
+                                <h4 class="font-bold text-base-content text-base mb-1">Reusable rules</h4>
                                 <p class="text-sm text-charcoal-mid">A rule holds the shared command template. Targets point at that rule instead of duplicating the command line.</p>
                             </div>
                         </div>
                         <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300">
                             <div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">3</div>
                             <div class="ml-4">
-                                <h4 class="font-bold text-base-content text-sm mb-1">Explicit graph edges</h4>
+                                <h4 class="font-bold text-base-content text-base mb-1">Explicit graph edges</h4>
                                 <p class="text-sm text-charcoal-mid">The executable target lists the object files it needs in <code class="font-mono text-xs">sources</code>. Netsuke turns that static graph into Ninja build statements.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start p-4 rounded-lg bg-warning/5 border border-warning/30">
+                            <div class="shrink-0 w-6 h-6 rounded-full bg-warning text-white text-sm font-bold flex items-center justify-center mt-0.5">4</div>
+                            <div class="ml-4 min-w-0">
+                                <h4 class="font-bold text-base-content text-base mb-1">Header dependencies in v{{ netsuke_version }}</h4>
+                                <p class="text-sm text-charcoal-mid mb-3">The shipped <code class="font-mono text-xs">examples/basic_c.yml</code> above is kept minimal and lists only <code class="font-mono text-xs">.c</code> files. Because compiler-generated dependency discovery (GCC depfiles) is planned rather than shipped in v{{ netsuke_version }}, editing <code class="font-mono text-xs">src/utils.h</code> will not rebuild an object file unless the header is declared explicitly with <code class="font-mono text-xs">deps</code>:</p>
+                                <div class="bg-base-content rounded-lg p-3 overflow-x-auto [contain:inline-size]" tabindex="0">
+{% filter highlight('netsuke') %}
+  - name: main.o
+    rule: compile
+    sources: src/main.c
+    deps: src/utils.h
+{% endfilter %}
+                                </div>
+                                <p class="text-sm text-charcoal-mid mt-2 leading-relaxed">Using <code class="font-mono text-xs">deps</code> (rather than <code class="font-mono text-xs">sources</code>) tracks timestamp changes on <code class="font-mono text-xs">src/utils.h</code> without passing the header path to <code class="font-mono text-xs">gcc -c</code> through {% raw %}<code class="font-mono text-xs">{{ ins }}</code>{% endraw %}.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300">
+                            <div class="shrink-0 w-6 h-6 rounded-full bg-primary text-white text-sm font-bold flex items-center justify-center mt-0.5">5</div>
+                            <div class="ml-4 min-w-0">
+                                <h4 class="font-bold text-base-content text-base mb-1">Scaling object targets with <code>foreach</code></h4>
+                                <p class="text-sm text-charcoal-mid mb-3">This beginner example spells out <code class="font-mono text-xs">main.o</code> and <code class="font-mono text-xs">utils.o</code> explicitly so it teaches rules without introducing templating. Once a C project has more than a handful of translation units, collapse the object targets into a single <code class="font-mono text-xs">foreach</code> entry:</p>
+                                <div class="bg-base-content rounded-lg p-3 overflow-x-auto [contain:inline-size]" tabindex="0">
+{% filter highlight('netsuke') %}{% raw %}
+vars:
+  modules: [main, utils]
+
+targets:
+  - foreach: modules
+    name: "{{ item }}.o"
+    rule: compile
+    sources: "src/{{ item }}.c"
+    deps: src/utils.h
+{% endraw %}{% endfilter %}
+                                </div>
+                                <p class="text-sm text-charcoal-mid mt-2 leading-relaxed">See <a href="/netsuke/docs/templating/#foreach" class="hm-link">Templating with <code>foreach</code></a> and the <a href="/netsuke/examples/static-site-pipeline/" class="hm-link">Static Site Pipeline</a> example for full manifests using <code>foreach</code>.</p>
                             </div>
                         </div>
                     </div>
@@ -139,19 +176,24 @@ Hello from C!
                         <!-- Simple CSS Nodes Graph -->
                         <div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(#8A8279 1px, transparent 1px); background-size: 20px 20px;"></div>
 
-                        <div class="relative z-10 flex flex-col items-center gap-8">
+                        <div class="relative z-10 flex flex-col items-center gap-6">
                             <!-- Main App Node -->
                             <div class="flex flex-col items-center">
                                 <div class="w-32 h-12 bg-primary text-white rounded-md shadow-lg flex items-center justify-center font-mono text-sm border-2 border-white">
                                     app
                                 </div>
-                                <div class="h-8 w-0.5 bg-stone-light"></div>
-                                <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] border-t-stone-light"></div>
+                                <div class="h-6 w-0.5 bg-stone-light"></div>
+                                <div class="w-36 h-0.5 bg-stone-light"></div>
                             </div>
 
-                            <!-- Utils Node -->
-                            <div class="w-32 h-12 bg-white text-base-content rounded-md shadow-xs border border-base-300 flex items-center justify-center font-mono text-sm">
-                                utils.o
+                            <!-- Object File Nodes -->
+                            <div class="flex items-center gap-6">
+                                <div class="w-28 h-12 bg-white text-base-content rounded-md shadow-xs border border-base-300 flex items-center justify-center font-mono text-sm">
+                                    main.o
+                                </div>
+                                <div class="w-28 h-12 bg-white text-base-content rounded-md shadow-xs border border-base-300 flex items-center justify-center font-mono text-sm">
+                                    utils.o
+                                </div>
                             </div>
                         </div>
 
@@ -161,7 +203,7 @@ Hello from C!
                                 <div class="w-3 h-3 bg-primary rounded mr-2"></div> Binary
                             </div>
                             <div class="flex items-center">
-                                <div class="w-3 h-3 bg-white border border-base-300 rounded mr-2"></div> Library
+                                <div class="w-3 h-3 bg-white border border-base-300 rounded mr-2"></div> Object file
                             </div>
                         </div>
                     </div>

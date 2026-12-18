@@ -28,7 +28,7 @@
                         <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:document" aria-hidden="true"></span> <span><strong>Proposed.</strong> <a href="https://github.com/leynos/netsuke/blob/main/docs/rfcs/rfc-0023-artefact-ownership-and-scoped-cleanup.md" class="hm-link">RFC 0023</a> has status Proposed, created 19 September 2026, and landed in the documentation-only <a href="https://github.com/leynos/netsuke/commit/54837e9" class="hm-link">commit 54837e9</a>.</span></li>
                         <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Schema accepted.</strong> <a href="https://github.com/leynos/netsuke/blob/main/docs/adrs/adr-0079-artefact-ownership-schema.md" class="hm-link">ADR-079</a>, accepted on 9 November 2026 under progressive-enhancement task 20.1.1, fixes the model: ownership is an explicit, exact-path author assertion; ownership roots must not overlap; and <code>clean_owned</code>, selected with <code>--artefact NAME</code>, cleans only the named roots.</span></li>
                         <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs" data-icon="carbon:task" aria-hidden="true"></span> <span><strong>Planned as phase 24.</strong> The <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap-progressive-enhancement.md#24-owned-artefacts-and-bounded-cleanup" class="hm-link">progressive-enhancement roadmap</a> splits the work into six tasks; none is ticked.</span></li>
-                        <li class="flex items-start"><span class="iconify text-primary mt-1 mr-2 text-xs" data-icon="carbon:tag" aria-hidden="true"></span> <span><strong>No release named.</strong> ADR-079 leaves named decisions to their roadmap tasks: supported-platform deletion primitives (24.2.1), resource-lease identity (20.2.1), and the initial numeric bounds (24.1.2).</span></li>
+                        <li class="flex items-start"><span class="iconify text-primary mt-1 mr-2 text-xs" data-icon="carbon:tag" aria-hidden="true"></span> <span><strong>Preview targeted at v0.3.0.</strong> ADR-079 leaves named decisions to their roadmap tasks: supported-platform deletion primitives (24.2.1), resource-lease identity (20.2.1), and the initial numeric bounds (24.1.2).</span></li>
                     </ul>
                 </div>
             </section>
@@ -45,16 +45,16 @@
                 </p>
                 <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Different retention decisions</h3>
-                        <p class="text-xs text-charcoal-mid">A report, a shared tool cache, a temporary directory, and a prepared environment should not share one blunt deletion rule.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Different retention decisions</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A report, a shared tool cache, a temporary directory, and a prepared environment should not share one blunt deletion rule.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Existing owners stay put</h3>
-                        <p class="text-xs text-charcoal-mid">Ninja keeps ordinary output cleaning, the runtime keeps its dyndep sidecars, and RFC 0010 keeps command-local temporary directories. Nothing infers ownership from command text.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Existing owners stay put</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Ninja keeps ordinary output cleaning, the runtime keeps its dyndep sidecars, and RFC 0010 keeps command-local temporary directories. Nothing infers ownership from command text.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">An assertion, not a proof</h3>
-                        <p class="text-xs text-charcoal-mid">&ldquo;Ownership is an assertion by the manifest author, not proof that a directory contains no valuable files.&rdquo; The design makes scope inspectable and enforces its bounds without claiming to sandbox recipes.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">An assertion, not a proof</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">&ldquo;Ownership is an assertion by the manifest author, not proof that a directory contains no valuable files.&rdquo; The design makes scope inspectable and enforces its bounds without claiming to sandbox recipes.</p>
                     </div>
                 </div>
             </section>
@@ -110,16 +110,16 @@ actions:
                 </p>
                 <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Exact paths</h3>
-                        <p class="text-xs text-charcoal-mid"><code>path</code> names exactly one workspace-relative object. <code>kind</code> defaults to <code>file</code>; recursive ownership needs an explicit <code>directory</code>. No globs in the first version.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Exact paths</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed"><code>path</code> names exactly one workspace-relative object. <code>kind</code> defaults to <code>file</code>; recursive ownership needs an explicit <code>directory</code>. No globs in the first version.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">A directory claims its subtree</h3>
-                        <p class="text-xs text-charcoal-mid">Including children created later. The preview must say so plainly, and the claim is unsuitable for a directory shared with source files or another owner's mutable state.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">A directory claims its subtree</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Including children created later. The preview must say so plainly, and the claim is unsuitable for a directory shared with source files or another owner's mutable state.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">One owner, one producer</h3>
-                        <p class="text-xs text-charcoal-mid">Overlapping or case-equivalent roots are rejected, as are multiple producers. Roles &mdash; <code>generated</code> (default), <code>report</code>, <code>cache</code>, <code>environment</code> &mdash; describe intent, not a deletion or caching rule.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">One owner, one producer</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Overlapping or case-equivalent roots are rejected, as are multiple producers. Roles &mdash; <code>generated</code> (default), <code>report</code>, <code>cache</code>, <code>environment</code> &mdash; describe intent, not a deletion or caching rule.</p>
                     </div>
                 </div>
             </section>
@@ -143,25 +143,25 @@ $ netsuke clean --artefact build-output --force --no-input
                 </div>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Preview</h3>
-                        <p class="text-xs text-charcoal-mid">A dry-run lists normalized roots, recursive ownership, existing and missing objects, retained siblings, and any rejected scope. It is &ldquo;a read-only plan, not a reusable authorization token&rdquo;: execution resolves and validates again. A plan that exceeds its bounds fails rather than truncating.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Preview</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A dry-run lists normalized roots, recursive ownership, existing and missing objects, retained siblings, and any rejected scope. It is &ldquo;a read-only plan, not a reusable authorization token&rdquo;: execution resolves and validates again. A plan that exceeds its bounds fails rather than truncating.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Consent</h3>
-                        <p class="text-xs text-charcoal-mid">The existing <code>--dry-run</code>, <code>--force</code>, and <code>--no-input</code> flags; no cleanup-specific confirmation framework. A noninteractive destructive run without explicit consent fails before deleting. &ldquo;<code>--force</code> skips confirmation, not validation, ownership conflicts, or bounds.&rdquo;</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Consent</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">The existing <code>--dry-run</code>, <code>--force</code>, and <code>--no-input</code> flags; no cleanup-specific confirmation framework. A noninteractive destructive run without explicit consent fails before deleting. &ldquo;<code>--force</code> skips confirmation, not validation, ownership conflicts, or bounds.&rdquo;</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Protected scope</h3>
-                        <p class="text-xs text-charcoal-mid">Paths anchor at the workspace capability. Absolute paths, empty paths, the workspace root, parent traversal, and platform escape forms are rejected. The manifest, loaded configuration, known runtime scripts, declared sources, <code>.git</code>, and Netsuke's runtime directories are protected; a directory claim containing one is invalid.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Protected scope</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Paths anchor at the workspace capability. Absolute paths, empty paths, the workspace root, parent traversal, and platform escape forms are rejected. The manifest, loaded configuration, known runtime scripts, declared sources, <code>.git</code>, and Netsuke's runtime directories are protected; a directory claim containing one is invalid.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Filesystem safety</h3>
-                        <p class="text-xs text-charcoal-mid">Never follow a symlink or Windows reparse point during traversal; no lexical <code>starts_with</code> checks and no ambient <code>rm -rf</code>. Removing a hard link never truncates the shared file. Exceeding a bound in the admission pass causes zero deletions.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Filesystem safety</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Never follow a symlink or Windows reparse point during traversal; no lexical <code>starts_with</code> checks and no ambient <code>rm -rf</code>. Removing a hard link never truncates the shared file. Exceeding a bound in the admission pass causes zero deletions.</p>
                     </div>
                 </div>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:information" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed">
                         <strong>Plain <code>clean</code> is unchanged.</strong> Without <code>--artefact</code>, <code>netsuke clean</code> keeps its Ninja-output
                         behaviour. With it, only the selected roots are cleaned: no Ninja outputs, environments, caches, or runtime directories join
                         implicitly. Roadmap: <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap-progressive-enhancement.md#242-delete-only-validated-scope-through-one-implementation" class="hm-link">24.2</a>.
@@ -195,15 +195,15 @@ $ netsuke clean --artefact build-output --force --no-input
                 </div>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Migrating Cuprum</h3>
-                        <p class="text-xs text-charcoal-mid">Declare disjoint output roots first, and keep unmatched wildcard cleanup as an ordinary command until a separate safe file-selection contract exists. Unrestricted glob deletion is explicitly not added just to reproduce a long shell command.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Migrating Cuprum</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Declare disjoint output roots first, and keep unmatched wildcard cleanup as an ordinary command until a separate safe file-selection contract exists. Unrestricted glob deletion is explicitly not added just to reproduce a long shell command.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Not delivery</h3>
-                        <p class="text-xs text-charcoal-mid">No remote delivery, content-addressed store, or provenance attestation. The main roadmap's <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#54-delivery-and-feedback" class="hm-link">delivery task 5.4.2</a> waits for ownership to be modelled; this RFC models it and stops there.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Not delivery</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">No remote delivery, content-addressed store, or provenance attestation. The main roadmap's <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#54-delivery-and-feedback" class="hm-link">delivery task 5.4.2</a> waits for ownership to be modelled; this RFC models it and stops there.</p>
                     </div>
                 </div>
-                <p class="text-xs text-charcoal-mid mt-6">Roadmap: <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap-progressive-enhancement.md#243-integrate-lifecycle-invalidation-and-staged-migration" class="hm-link">24.3, lifecycle invalidation and staged migration</a>.</p>
+                <p class="text-sm text-charcoal-mid mt-6 leading-relaxed">Roadmap: <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap-progressive-enhancement.md#243-integrate-lifecycle-invalidation-and-staged-migration" class="hm-link">24.3, lifecycle invalidation and staged migration</a>.</p>
             </section>
 
             <section id="shallow-end" class="mb-16 pt-10 border-t border-stone-light">
@@ -241,7 +241,7 @@ $ netsuke clean --artefact build-output --force --no-input
                         </ol>
                     </div>
                 </div>
-                <p class="text-xs text-charcoal-mid">Roadmap <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap-progressive-enhancement.md#241-establish-ownership-before-permitting-deletion" class="hm-link">24.1</a> establishes ownership before any deletion is permitted, and task 24.3.2 must &ldquo;demonstrate that the one-directory feature works without state syntax.&rdquo;</p>
+                <p class="text-sm text-charcoal-mid leading-relaxed">Roadmap <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap-progressive-enhancement.md#241-establish-ownership-before-permitting-deletion" class="hm-link">24.1</a> establishes ownership before any deletion is permitted, and task 24.3.2 must &ldquo;demonstrate that the one-directory feature works without state syntax.&rdquo;</p>
             </section>
 
             <section id="confidence" class="mb-16 pt-10 border-t border-stone-light">
@@ -253,16 +253,16 @@ $ netsuke clean --artefact build-output --force --no-input
                 </p>
                 <div class="grid md:grid-cols-3 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Properties</h3>
-                        <p class="text-xs text-charcoal-mid">Canonical-path uniqueness, scope normalization, protected roots, and duplicate selection.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Properties</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Canonical-path uniqueness, scope normalization, protected roots, and duplicate selection.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Adversarial end to end</h3>
-                        <p class="text-xs text-charcoal-mid">Symlinks, reparse points, root replacement, hard links, permission errors, case collisions, interrupted partial deletion, entry-budget overflow, and missing paths. External sentinel files must remain unchanged.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Adversarial end to end</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Symlinks, reparse points, root replacement, hard links, permission errors, case collisions, interrupted partial deletion, entry-budget overflow, and missing paths. External sentinel files must remain unchanged.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Previews that write nothing</h3>
-                        <p class="text-xs text-charcoal-mid">Zero filesystem writes in dry-run, including no preparation or probe execution; refusal without consent; fresh validation on replay; and bounds that <code>--force</code> cannot bypass.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Previews that write nothing</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Zero filesystem writes in dry-run, including no preparation or probe execution; refusal without consent; fresh validation on replay; and bounds that <code>--force</code> cannot bypass.</p>
                     </div>
                 </div>
                 <p class="text-sm text-charcoal-mid max-w-3xl">
@@ -290,7 +290,7 @@ $ netsuke clean --artefact build-output --force --no-input
                     <li class="flex items-start"><span class="iconify text-primary mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Command and recipe forms return the same structured results, so machine-readable output does not depend on which door was used.</span></li>
                     <li class="flex items-start"><span class="iconify text-primary mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><a href="https://github.com/leynos/netsuke/blob/main/docs/rfcs/rfc-0025-progressive-enhancement-and-maturity-policies.md#8-evaluation-and-diagnostics" class="hm-link">RFC 0025 &sect;8</a> tells maturity diagnostics, including <code>owned-cleanup</code> findings, to &ldquo;Reuse Fluent localization&rdquo;, the machinery behind Netsuke's existing <a href="/netsuke/docs/cli/#localization" class="hm-link">locale catalogues</a>.</span></li>
                 </ul>
-                <p class="text-xs text-charcoal-mid max-w-3xl">Task 24.3.2 documents ownership assertions, recursive scope, retained caches, preview limitations, and external-command boundaries. RFC 0023 does not discuss accessibility beyond these requirements.</p>
+                <p class="text-sm text-charcoal-mid max-w-3xl leading-relaxed">Task 24.3.2 documents ownership assertions, recursive scope, retained caches, preview limitations, and external-command boundaries. RFC 0023 does not discuss accessibility beyond these requirements.</p>
             </section>
 
 {{ fc.footer('artefacts') }}

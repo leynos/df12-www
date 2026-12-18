@@ -24,10 +24,10 @@
                             <div class="hm-file-tree-item"><span class="iconify text-accent" data-icon="carbon:cube" aria-hidden="true"></span><span class="font-bold text-base-content">Netsukefile</span></div>
                         </div>
                         <div class="flex flex-col justify-center space-y-4">
-                            <p class="text-charcoal-mid">The manifest declares the photo set once, writes converted JPEGs into `processed/`, then rebuilds `processed/gallery.html` from the converted outputs.</p>
+                            <p class="text-charcoal-mid">The manifest declares the photo set once, writes converted JPEGs into <code>processed/</code>, then rebuilds <code>processed/gallery.html</code> from the converted outputs.</p>
                             <div class="text-sm border-l-2 border-primary pl-4 py-1">
                                 <p class="text-primary font-medium mb-1">Why it matters</p>
-                                <p class="text-charcoal-light">`foreach` stamps out one target per entry, so a growing photo set stays a one-line change while still compiling to a static Ninja graph. Use `glob('raw_photos/*.CR2')` instead when the set should track the filesystem.</p>
+                                <p class="text-charcoal-light"><code>foreach</code> stamps out one target per entry, so a growing photo set stays a one-line change while still compiling to a static Ninja graph. Use <code>glob('raw_photos/*.CR2')</code> instead when the set should track the filesystem.</p>
                             </div>
                         </div>
                     </div>
@@ -42,9 +42,9 @@
 {% filter highlight('netsuke') %}{{ exdata.snippet_batch_photo }}{% endfilter %}
                     </div>
                     <div class="grid gap-4 mt-6">
-                        <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300"><div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">1</div><div class="ml-4"><h4 class="font-bold text-base-content text-sm mb-1">One target template, many outputs</h4><p class="text-sm text-charcoal-mid">`foreach` walks the `photos` list and stamps out one JPEG target per input.</p></div></div>
-                        <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300"><div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">2</div><div class="ml-4"><h4 class="font-bold text-base-content text-sm mb-1">The gallery target is marked `always`</h4><p class="text-sm text-charcoal-mid">The HTML page should always refresh when invoked, even if the output file already exists.</p></div></div>
-                        <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300"><div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">3</div><div class="ml-4"><h4 class="font-bold text-base-content text-sm mb-1">Actions stay outside the default graph</h4><p class="text-sm text-charcoal-mid">`preview` is useful, but it is not part of the build product. Actions let the manifest describe both.</p></div></div>
+                        <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300"><div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">1</div><div class="ml-4"><h4 class="font-bold text-base-content text-base mb-1">One target template, many outputs</h4><p class="text-sm text-charcoal-mid"><code>foreach</code> walks the <code>photos</code> list and stamps out one JPEG target per input.</p></div></div>
+                        <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300"><div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">2</div><div class="ml-4"><h4 class="font-bold text-base-content text-base mb-1">The gallery target is marked <code>always</code></h4><p class="text-sm text-charcoal-mid">The HTML page should always refresh when invoked, even if the output file already exists.</p></div></div>
+                        <div class="flex items-start p-4 rounded-lg bg-base-100 border border-base-300"><div class="shrink-0 w-6 h-6 rounded-full bg-accent text-white text-sm font-bold flex items-center justify-center mt-0.5">3</div><div class="ml-4"><h4 class="font-bold text-base-content text-base mb-1">Actions stay outside the default graph</h4><p class="text-sm text-charcoal-mid"><code>preview</code> is useful, but it is not part of the build product. Actions let the manifest describe both.</p></div></div>
                     </div>
                 </section>
 
@@ -62,10 +62,10 @@ $ netsuke build processed/gallery.html
                 <section id="build-flow" class="bg-white rounded-xl border border-base-300 shadow-xs p-6 lg:p-8">
                     <h2 class="font-serif text-2xl font-bold text-base-content mb-6 flex items-center"><span class="iconify text-accent mr-3 text-lg" data-icon="carbon:flow-stream" aria-hidden="true"></span> Build Flow</h2>
                     <div class="grid md:grid-cols-4 gap-4 text-sm">
-                        <div class="rounded-lg border border-base-300 bg-base-100 p-4"><p class="font-bold text-base-content mb-1">1. Declare</p><p class="text-charcoal-mid">List the photo names once in `vars.photos`.</p></div>
-                        <div class="rounded-lg border border-base-300 bg-white p-4"><p class="font-bold text-base-content mb-1">2. Convert</p><p class="text-charcoal-mid">Run `darktable-cli` once per source file.</p></div>
+                        <div class="rounded-lg border border-base-300 bg-base-100 p-4"><p class="font-bold text-base-content mb-1">1. Declare</p><p class="text-charcoal-mid">List the photo names once in <code>vars.photos</code>.</p></div>
+                        <div class="rounded-lg border border-base-300 bg-white p-4"><p class="font-bold text-base-content mb-1">2. Convert</p><p class="text-charcoal-mid">Run <code>darktable-cli</code> once per source file.</p></div>
                         <div class="rounded-lg border border-base-300 bg-white p-4"><p class="font-bold text-base-content mb-1">3. Gather</p><p class="text-charcoal-mid">The gallery target lists the converted JPEGs as sources.</p></div>
-                        <div class="rounded-lg border border-base-300 bg-base-100 p-4"><p class="font-bold text-base-content mb-1">4. Publish</p><p class="text-charcoal-mid">Write `processed/gallery.html` from the output set.</p></div>
+                        <div class="rounded-lg border border-base-300 bg-base-100 p-4"><p class="font-bold text-base-content mb-1">4. Publish</p><p class="text-charcoal-mid">Write <code>processed/gallery.html</code> from the output set.</p></div>
                     </div>
                 </section>
             </div>
@@ -83,8 +83,8 @@ $ netsuke build processed/gallery.html
                     <div class="mt-8 pt-6 border-t border-stone-light">
                         <h3 class="font-serif text-lg font-bold text-base-content mb-4">Related Documentation</h3>
                         <ul class="space-y-3">
-                            <li><a href="/netsuke/docs/templating/" class="flex items-start group"><span class="iconify text-base-300 mt-1 mr-2 group-hover:text-primary transition-colors" data-icon="carbon:template" aria-hidden="true"></span><div><span class="block text-sm font-medium text-base-content group-hover:text-primary transition-colors">Templating</span><span class="text-xs text-charcoal-light">Helpers such as `glob`, `basename`, and `replace`</span></div></a></li>
-                            <li><a href="/netsuke/docs/rules-and-targets/" class="flex items-start group"><span class="iconify text-base-300 mt-1 mr-2 group-hover:text-primary transition-colors" data-icon="carbon:book" aria-hidden="true"></span><div><span class="block text-sm font-medium text-base-content group-hover:text-primary transition-colors">Rules &amp; Targets</span><span class="text-xs text-charcoal-light">`always`, actions, and reusable commands</span></div></a></li>
+                            <li><a href="/netsuke/docs/templating/" class="flex items-start group"><span class="iconify text-base-300 mt-1 mr-2 group-hover:text-primary transition-colors" data-icon="carbon:template" aria-hidden="true"></span><div><span class="block text-sm font-medium text-base-content group-hover:text-primary transition-colors">Templating</span><span class="text-xs text-charcoal-light">Helpers such as <code>glob</code>, <code>basename</code>, and <code>replace</code></span></div></a></li>
+                            <li><a href="/netsuke/docs/rules-and-targets/" class="flex items-start group"><span class="iconify text-base-300 mt-1 mr-2 group-hover:text-primary transition-colors" data-icon="carbon:book" aria-hidden="true"></span><div><span class="block text-sm font-medium text-base-content group-hover:text-primary transition-colors">Rules &amp; Targets</span><span class="text-xs text-charcoal-light"><code>always</code>, actions, and reusable commands</span></div></a></li>
                             <li><a href="/netsuke/docs/cli/" class="flex items-start group"><span class="iconify text-base-300 mt-1 mr-2 group-hover:text-primary transition-colors" data-icon="carbon:terminal" aria-hidden="true"></span><div><span class="block text-sm font-medium text-base-content group-hover:text-primary transition-colors">CLI Reference</span><span class="text-xs text-charcoal-light">Run the default build or a named target</span></div></a></li>
                         </ul>
                     </div>

@@ -236,16 +236,16 @@ defaults:
     'key': 'hello-world',
     'title': 'Hello World',
     'href': '/netsuke/examples/hello-world/',
-    'github': 'https://github.com/leynos/netsuke/tree/main/examples/hello-world',
+    'github': 'https://github.com/leynos/netsuke/tree/v' ~ netsuke_version ~ '/examples/hello-world',
     'category': 'Basics',
     'cat_icon': 'carbon:play-filled',
     'cat_colour': 'text-warning',
     'image': '/netsuke/assets/example-card-photo-1551288049.jpg',
-    'description': 'The smallest useful Netsuke manifest in this repository. Demonstrates `vars`, inline target commands, source files, and default outputs without any reusable rule machinery.',
+    'description': 'The smallest useful Netsuke manifest in the Netsuke repository. Demonstrates <code>vars</code>, inline target commands, source files, and default outputs without reusable rule blocks.',
     'chips': ['vars', 'defaults', 'inline commands'],
     'cat_chip': 'warning',
     'level': 'Beginner',
-    'lede': 'The smallest useful Netsuke manifest in this repository. One target transforms `input.txt`, another writes a greeting from a variable, and `defaults` tell the CLI what to build when you just run `netsuke`.',
+    'lede': 'The smallest useful Netsuke manifest in the Netsuke repository. One target transforms <code>input.txt</code>, another writes a greeting from a variable, and <code>defaults</code> select what <code>netsuke</code> builds with no target argument.',
     'actions': [
       {'href': '/netsuke/examples/', 'icon': 'carbon:arrow-left', 'label': 'Back to Examples'},
       {'href': '/netsuke/docs/getting-started/', 'icon': 'carbon:book', 'label': 'Getting Started'},
@@ -256,16 +256,16 @@ defaults:
     'key': 'static-site-pipeline',
     'title': 'Static Site Pipeline',
     'href': '/netsuke/examples/static-site-pipeline/',
-    'github': 'https://github.com/leynos/netsuke/blob/main/examples/website.yml',
+    'github': 'https://github.com/leynos/netsuke/blob/v' ~ netsuke_version ~ '/examples/website.yml',
     'category': 'Web',
     'cat_icon': 'carbon:application-web',
     'cat_colour': 'text-warning',
     'image': '/netsuke/assets/example-card-photo-1507238691740.jpg',
-    'description': 'Compile Markdown pages with Pandoc, then assemble a shared index page from the same sources. Shows `foreach`, `order_only_deps`, and reusable rules in one small manifest.',
+    'description': 'Compile Markdown pages with Pandoc, then assemble a shared index page from the same sources. Shows <code>foreach</code>, <code>order_only_deps</code>, and reusable rules in one small manifest.',
     'chips': ['pandoc', 'foreach', 'order_only_deps'],
     'cat_chip': 'brand',
     'level': 'Intermediate',
-    'lede': 'Compile each Markdown page into HTML, then rebuild a shared index from the generated output. This example is small on purpose: it shows `foreach`, `order_only_deps`, and reusable rules without hiding the graph.',
+    'lede': 'Compile each Markdown page into HTML, then rebuild a shared index from the generated output. This example stays small on purpose: it shows <code>foreach</code>, <code>order_only_deps</code>, and reusable rules with every edge visible.',
     'actions': [
       {'href': '/netsuke/examples/', 'icon': 'carbon:arrow-left', 'label': 'Back to Examples'},
       {'href': '/netsuke/docs/rules-and-targets/', 'icon': 'carbon:book', 'label': 'Rules & Targets'},
@@ -276,12 +276,12 @@ defaults:
     'key': 'batch-photo-processing',
     'title': 'Batch Photo Processing',
     'href': '/netsuke/examples/batch-photo-processing/',
-    'github': 'https://github.com/leynos/netsuke/blob/main/examples/photo_edit.yml',
+    'github': 'https://github.com/leynos/netsuke/blob/v' ~ netsuke_version ~ '/examples/photo_edit.yml',
     'category': 'Media',
     'cat_icon': 'carbon:image',
     'cat_colour': 'text-success',
     'image': '/netsuke/assets/example-card-photo-1633525287515.jpg',
-    'description': 'Convert RAW photos into JPEG output, then regenerate a gallery page from the converted files. Shows `foreach`, `always`, and a preview action.',
+    'description': 'Convert RAW photos into JPEG output, then regenerate a gallery page from the converted files. Shows <code>foreach</code>, <code>always</code>, and a preview action.',
     'chips': ['darktable-cli', 'always', 'actions'],
     'cat_chip': 'success',
     'level': 'Intermediate',
@@ -296,16 +296,16 @@ defaults:
     'key': 'visual-design-assets',
     'title': 'Visual Design Assets',
     'href': '/netsuke/examples/visual-design-assets/',
-    'github': 'https://github.com/leynos/netsuke/blob/main/examples/visual_design.yml',
+    'github': 'https://github.com/leynos/netsuke/blob/v' ~ netsuke_version ~ '/examples/visual_design.yml',
     'category': 'Design',
     'cat_icon': 'carbon:pen-fountain',
     'cat_colour': 'text-accent',
     'image': '/netsuke/assets/example-card-photo-1618005182384.jpg',
-    'description': 'Rasterise listed SVG designs from `design/svg/` into PNG output with Inkscape. Shows variable-driven tooling, templated output names, and a clean action without hiding the graph in helper scripts.',
+    'description': 'Rasterize listed SVG designs from <code>design/svg/</code> into PNG output with Inkscape. Shows variable-driven tooling, templated output names, and a dedicated clean action in one manifest.',
     'chips': ['inkscape', 'foreach', 'order_only_deps'],
     'cat_chip': 'accent',
     'level': 'Intermediate',
-    'lede': 'Rasterise a list of SVG designs into PNG output with Inkscape. The manifest keeps the Inkscape command configurable through a plain `inkscape` variable, alongside `foreach` and a dedicated clean action, without turning a small asset pipeline into a custom script.',
+    'lede': 'Rasterize a list of SVG designs into PNG output with Inkscape. The manifest keeps the Inkscape command configurable through a plain <code>inkscape</code> variable, alongside <code>foreach</code> and a dedicated clean action.',
     'actions': [
       {'href': '/netsuke/examples/', 'icon': 'carbon:arrow-left', 'label': 'Back to Examples'},
       {'href': '/netsuke/docs/templating/', 'icon': 'carbon:template', 'label': 'Templating Guide'},
@@ -316,7 +316,7 @@ defaults:
     'key': 'basic-c-application',
     'title': 'Basic C Application',
     'href': '/netsuke/examples/basic-c-application/',
-    'github': 'https://github.com/leynos/netsuke/blob/main/examples/basic_c.yml',
+    'github': 'https://github.com/leynos/netsuke/blob/v' ~ netsuke_version ~ '/examples/basic_c.yml',
     'category': 'C / C++',
     'cat_icon': 'carbon:terminal',
     'cat_colour': 'text-warning',
@@ -325,10 +325,10 @@ defaults:
     'chips': ['gcc', 'rules', 'actions'],
     'cat_chip': 'brand',
     'level': 'Beginner',
-    'lede': 'A foundational example demonstrating how to compile two C sources and link them into one executable. The point is the manifest language, not a rule loader.',
+    'lede': 'A foundational example demonstrating how to compile two C sources and link them into one executable using shared rules and explicit object-file edges.',
     'actions': [
-      {'href': 'https://github.com/leynos/netsuke/archive/refs/heads/main.zip', 'icon': 'carbon:download', 'label': 'Download Repository Source'},
-      {'href': 'https://github.com/leynos/netsuke/blob/main/examples/basic_c.yml', 'icon': 'carbon:logo-github', 'label': 'View on GitHub'},
+      {'href': 'https://github.com/leynos/netsuke/archive/refs/tags/v' ~ netsuke_version ~ '.zip', 'icon': 'carbon:download', 'label': 'Download Release Source'},
+      {'href': 'https://github.com/leynos/netsuke/blob/v' ~ netsuke_version ~ '/examples/basic_c.yml', 'icon': 'carbon:logo-github', 'label': 'View on GitHub'},
     ],
     'snippet': snippet_basic_c,
   },
@@ -336,16 +336,16 @@ defaults:
     'key': 'multi-format-documentation',
     'title': 'Multi-Format Documentation',
     'href': '/netsuke/examples/multi-format-documentation/',
-    'github': 'https://github.com/leynos/netsuke/blob/main/examples/writing.yml',
+    'github': 'https://github.com/leynos/netsuke/blob/v' ~ netsuke_version ~ '/examples/writing.yml',
     'category': 'Docs',
     'cat_icon': 'carbon:book',
     'cat_colour': 'text-boxwood',
     'image': '/netsuke/assets/example-card-photo-1455390582262.jpg',
-    'description': 'Convert chapter Markdown into TeX, then assemble a PDF with `latexmk`. Shows directory targets, explicit dependencies, and ordered document assembly in one manifest.',
+    'description': 'Convert chapter Markdown into TeX, then assemble a PDF with <code>latexmk</code>. Shows directory targets, explicit dependencies, and ordered document assembly in one manifest.',
     'chips': ['pandoc', 'latexmk', 'deps'],
     'cat_chip': 'muted',
     'level': 'Intermediate',
-    'lede': 'Convert chapter Markdown into TeX, assemble a PDF with `latexmk`, and keep the build directory itself under explicit control. This example is about document pipelines, not marketing-site fluff.',
+    'lede': 'Convert chapter Markdown into TeX, assemble a PDF with <code>latexmk</code>, and keep the build directory itself under explicit control. Each intermediate chapter and output directory remains a visible graph node.',
     'actions': [
       {'href': '/netsuke/examples/', 'icon': 'carbon:arrow-left', 'label': 'Back to Examples'},
       {'href': '/netsuke/docs/rules-and-targets/', 'icon': 'carbon:book', 'label': 'Rules & Targets'},
@@ -366,7 +366,7 @@ defaults:
                     <div class="mb-4">
                         <h3 class="font-serif text-xl font-bold text-base-content mb-2">{{ ex.title }}</h3>
                         <p class="text-sm text-charcoal-mid line-clamp-3">
-                            {{ ex.description }}
+                            {{ ex.description | safe }}
                         </p>
                     </div>
 
@@ -432,7 +432,7 @@ defaults:
                 <div class="bg-primary rounded-xl p-6 text-white shadow-lg relative overflow-hidden">
                     <div class="absolute top-0 right-0 -mr-10 -mt-10 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
                     <h3 class="font-serif text-lg font-bold mb-2 relative z-10">Up Next</h3>
-                    <p class="text-indigo-100 text-sm mb-4 relative z-10">{{ ns.next.description }}</p>
+                    <p class="text-indigo-100 text-sm mb-4 relative z-10">{{ ns.next.description | safe }}</p>
                     <a href="{{ ns.next.href }}" class="block bg-white/10 backdrop-blur border border-white/20 rounded-lg p-3 hover:bg-white/20 transition-colors relative z-10">
                         <div class="flex justify-between items-center mb-1"><span class="text-xs font-mono text-boxwood">{{ ns.next.category }}</span><span class="iconify text-xs opacity-70" data-icon="carbon:arrow-right" aria-hidden="true"></span></div>
                         <div class="font-bold text-sm">{{ ns.next.title }}</div>
@@ -457,7 +457,7 @@ defaults:
                     </div>
                     <h1 class="font-serif text-4xl lg:text-5xl font-bold text-base-content mb-6">{{ ex.title }}</h1>
                     <p class="text-xl text-charcoal-mid font-light leading-relaxed">
-                        {{ ex.lede }}
+                        {{ ex.lede | safe }}
                     </p>
                 </div>
                 <div class="flex flex-col gap-3 w-full lg:w-auto shrink-0">

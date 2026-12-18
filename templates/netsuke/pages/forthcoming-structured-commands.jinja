@@ -6,7 +6,7 @@
 {% block content %}
 {#- A section's closing line of upstream roadmap links: (anchor, label) pairs. -#}
 {% macro roadmap(items) -%}
-                <p class="text-xs text-charcoal-mid mt-6 pt-4 border-t border-base-300">
+                <p class="text-sm text-charcoal-mid mt-6 pt-4 border-t border-base-300 leading-relaxed">
                     <span class="font-bold text-base-content uppercase tracking-wide mr-1">Roadmap</span>
                     {%- for anchor, label in items %}
                     <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#{{ anchor }}" class="hm-link">{{ label }}</a>{% if not loop.last %} &middot;{% endif %}
@@ -38,7 +38,7 @@
                         <li class="flex items-start"><span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span> <span><strong>Not in v{{ netsuke_version }}.</strong> Recipes are shell strings in v0.1.x. No <code>invoke</code> block parses or runs, and the README lists structured executable arguments and recipe environment mappings as not implemented yet.</span></li>
                         <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>One piece shipped in v0.1.0: operator shell definitions.</strong> An operator can declare extra shells in system or user configuration with a <code>[[shells]]</code> registry, validated as it is read (<a href="#shells" class="hm-link">below</a>). Loading a definition never runs the program it names; named-command execution is later work.</span></li>
                         <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:document" aria-hidden="true"></span> <span><strong>Designed, and the conflicts settled.</strong> <a href="https://github.com/leynos/netsuke/blob/main/docs/rfcs/rfc-0001-structured-command-blocks-and-argv-templates.md" class="hm-link">RFC 0001</a> and its three amendments &mdash; <a href="https://github.com/leynos/netsuke/blob/main/docs/rfcs/rfc-0009-structured-command-working-directories.md" class="hm-link">0009</a> (working directories), <a href="https://github.com/leynos/netsuke/blob/main/docs/rfcs/rfc-0010-runtime-bindings-and-secure-execution-contexts.md" class="hm-link">0010</a> (runtime bindings and temporary directories), and <a href="https://github.com/leynos/netsuke/blob/main/docs/rfcs/rfc-0011-allow-listed-structured-command-shells.md" class="hm-link">0011</a> (named shells) &mdash; are still <em>Proposed</em>. <a href="https://github.com/leynos/netsuke/blob/main/docs/adrs/adr-0019-select-allow-listed-structured-command-shells.md" class="hm-link">ADR-019</a>, which selects the shell allow-list, was accepted on 2 September 2026, and <a href="https://github.com/leynos/netsuke/blob/main/docs/adrs/adr-0043-consolidated-structured-command-execution-contract.md" class="hm-link">ADR-043</a> (3 October 2026, roadmap task 12.1.1) reconciled the places the RFCs disagreed: stream paths, absolute <code>cwd</code>, and the two capture and temporary-directory spellings.</span></li>
-                        <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs" data-icon="carbon:branch" aria-hidden="true"></span> <span><strong>Four tasks ticked of 42.</strong> Roadmap phases 11 to 15 carry the work. Done: 11.1.1, the paper contract for named shells; 11.2.1, the shell-name vocabulary; 11.2.2, the trusted shell definitions; and 12.1.1, the consolidated contract. Resolving a name to an executable (11.2.3) and everything that executes a structured command remain open.</span></li>
+                        <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs" data-icon="carbon:branch" aria-hidden="true"></span> <span><strong>Five tasks ticked of 42.</strong> Roadmap phases 11 to 15 carry the work. Done: 11.1.1, the paper contract for named shells; 11.2.1, the shell-name vocabulary; 11.2.2, the trusted shell definitions; 11.2.3, resolving a shell name into an execution value; and 12.1.1, the consolidated contract. Verification of resolution edge cases (11.2.4) and everything that executes a structured command remain open.</span></li>
                         <li class="flex items-start"><span class="iconify text-primary mt-1 mr-2 text-xs" data-icon="carbon:tag" aria-hidden="true"></span> <span><strong>Planned for v0.2.0.</strong> The users&rsquo; guide and the v0.1.0 migration guide name v0.2.0, and say structured commands will not be backported by quietly changing legacy recipes.</span></li>
                     </ul>
                 </div>
@@ -73,16 +73,16 @@ actions:
                 </div>
                 <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Not render, then tokenize</h3>
-                        <p class="text-xs text-charcoal-mid">Splitting the text after rendering is too late: an interpolated semicolon, redirection, quote, or run of whitespace has already become syntax or moved an argument boundary. The rule is to parse structure first, evaluate interpolation second, and never parse an interpolated value again.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Not render, then tokenize</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Splitting the text after rendering is too late: an interpolated semicolon, redirection, quote, or run of whitespace has already become syntax or moved an argument boundary. The rule is to parse structure first, evaluate interpolation second, and never parse an interpolated value again.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Not a YAML argv list</h3>
-                        <p class="text-xs text-charcoal-mid">An explicit list is safe and hostile to write: a six-word command becomes a tall stack of list items. The RFC rejects it in favour of an ergonomic string that Netsuke parses under its own small grammar, not POSIX shell or PowerShell rules.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Not a YAML argv list</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">An explicit list is safe and hostile to write: a six-word command becomes a tall stack of list items. The RFC rejects it in favour of an ergonomic string that Netsuke parses under its own small grammar, not POSIX shell or PowerShell rules.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">One contract on every host</h3>
-                        <p class="text-xs text-charcoal-mid">On Windows every legacy recipe runs under Windows PowerShell (<code>powershell.exe</code>), not <code>pwsh</code>, whatever launched Netsuke. Direct invocation needs no interpreter at all, so the same <code>invoke</code> line means the same argv on Linux, macOS, and Windows.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">One contract on every host</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">On Windows every legacy recipe runs under Windows PowerShell (<code>powershell.exe</code>), not <code>pwsh</code>, whatever launched Netsuke. Direct invocation needs no interpreter at all, so the same <code>invoke</code> line means the same argv on Linux, macOS, and Windows.</p>
                     </div>
                 </div>
             </section>
@@ -150,7 +150,7 @@ command:
                 </p>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3 shrink-0" data-icon="carbon:security" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed">
                         <strong>Argv-safe is not a sandbox.</strong> Direct mode keeps each value inside its argument. It cannot stop a value
                         beginning with <code>-</code> being read as an option, a program treating an argument as code, or the executable itself
                         misbehaving. In the RFC's words, Netsuke preserves the argv boundary; it cannot validate every callee's application grammar.
@@ -210,12 +210,12 @@ command:
                 </div>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Directories stay inside the workspace</h3>
-                        <p class="text-xs text-charcoal-mid">A relative <code>cwd</code> resolves against the effective workspace after <code>-C</code>. Absolute paths and lexical or symlink escapes are rejected, and nothing is created on the author's behalf. In shell mode Netsuke applies the directory at spawn rather than lowering it to <code>cd backend &amp;&amp; …</code>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Directories stay inside the workspace</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A relative <code>cwd</code> resolves against the effective workspace after <code>-C</code>. Absolute paths and lexical or symlink escapes are rejected, and nothing is created on the author's behalf. In shell mode Netsuke applies the directory at spawn rather than lowering it to <code>cd backend &amp;&amp; …</code>.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Deliberately small, for now</h3>
-                        <p class="text-xs text-charcoal-mid">Richer operations &mdash; <code>default</code>, <code>prepend</code>, <code>append</code>, <code>unset</code> &mdash; and <code>env</code> at rule, target, or action level are deferred to decision 15.1.1. A relative stream path resolves against the block&rsquo;s resolved <code>cwd</code>, and an absent <code>cwd</code> means the effective <code>-C</code> directory: ADR-043 settled the point on which RFC 0001 and RFC 0009 disagreed.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Deliberately small, for now</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Richer operations &mdash; <code>default</code>, <code>prepend</code>, <code>append</code>, <code>unset</code> &mdash; and <code>env</code> at rule, target, or action level are deferred to decision 15.1.1. A relative stream path resolves against the block&rsquo;s resolved <code>cwd</code>, and an absent <code>cwd</code> means the effective <code>-C</code> directory: ADR-043 settled the point on which RFC 0001 and RFC 0009 disagreed.</p>
                     </div>
                 </div>
 {{ roadmap([
@@ -266,17 +266,17 @@ command:
                 </blockquote>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Capture</h3>
-                        <p class="text-xs text-charcoal-mid">A capture takes <code>env</code>, <code>chomp</code> (default <code>true</code>), and <code>max_bytes</code> (default 65,536, at most 16&nbsp;MiB). Decoding is strict UTF-8; invalid bytes or a NUL stop the commit. A binding becomes visible only after its producer succeeds, and its value is kept out of diagnostics by default. If the captured text is <code>/tmp/outside</code>, the next block fails before spawn: text carries no directory capability.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Capture</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A capture takes <code>env</code>, <code>chomp</code> (default <code>true</code>), and <code>max_bytes</code> (default 65,536, at most 16&nbsp;MiB). Decoding is strict UTF-8; invalid bytes or a NUL stop the commit. A binding becomes visible only after its producer succeeds, and its value is kept out of diagnostics by default. If the captured text is <code>/tmp/outside</code>, the next block fails before spawn: text carries no directory capability.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Temporary directories</h3>
-                        <p class="text-xs text-charcoal-mid">Names are unpredictable, and the directory is owner-only (<code>0700</code> on Unix, a restricted ACL on Windows) before the child sees it &mdash; never created open and tightened afterwards. Cleanup runs after success, failure, cancellation, timeout, signal, spawn error, and pipeline setup failure, and does not follow symlinks. Failed directories are not kept for debugging.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Temporary directories</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Names are unpredictable, and the directory is owner-only (<code>0700</code> on Unix, a restricted ACL on Windows) before the child sees it &mdash; never created open and tightened afterwards. Cleanup runs after success, failure, cancellation, timeout, signal, spawn error, and pipeline setup failure, and does not follow symlinks. Failed directories are not kept for debugging.</p>
                     </div>
                 </div>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start mt-6">
                     <span class="iconify text-primary mt-1 mr-3 shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed">
                         <strong>Two facilities each, by decision.</strong> RFC 0001 also proposes a per-stage <code>temp_dir: true</code> that binds
                         <code>TMPDIR</code>, <code>TMP</code>, and <code>TEMP</code>; RFC 0010&rsquo;s <code>cwd: { tempdir }</code> does not rewrite those
                         variables. ADR-043 keeps both, and they combine: the process runs in the secure directory while the conventional variables
@@ -327,12 +327,12 @@ command:
                 </div>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Strict pipefail, without the shell</h3>
-                        <p class="text-xs text-charcoal-mid">A pipeline succeeds only when every stage exits successfully, every stream opens, and every relay or tee completes &mdash; the effect of <code>pipefail</code>, derived from child statuses rather than shell configuration. On failure, started stages are terminated and reaped and every relay is joined. Units run in declaration order and the first failure stops the sequence. <code>pipe: stderr</code> is not <code>2&gt;&amp;1</code>: merged streams are out of scope and still need explicit shell mode.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Strict pipefail, without the shell</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A pipeline succeeds only when every stage exits successfully, every stream opens, and every relay or tee completes &mdash; the effect of <code>pipefail</code>, derived from child statuses rather than shell configuration. On failure, started stages are terminated and reaped and every relay is joined. Units run in declaration order and the first failure stops the sequence. <code>pipe: stderr</code> is not <code>2&gt;&amp;1</code>: merged streams are out of scope and still need explicit shell mode.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Where legacy state stops</h3>
-                        <p class="text-xs text-charcoal-mid mb-3">Pipelines never cross a rule, script, or legacy-string boundary, and a structured item ends the current legacy shell group:</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Where legacy state stops</h3>
+                        <p class="text-sm text-charcoal-mid mb-3 leading-relaxed">Pipelines never cross a rule, script, or legacy-string boundary, and a structured item ends the current legacy shell group:</p>
                         <div class="bg-base-content rounded-lg p-4 overflow-x-auto min-w-0 [contain:inline-size]" tabindex="0">
                             {% filter highlight('netsuke') %}
 command:
@@ -397,12 +397,12 @@ command:
                 </div>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">The manifest cannot add a shell</h3>
-                        <p class="text-xs text-charcoal-mid">Further shells, such as <code>dash</code>, come only from trusted operator configuration. When named shells run, a bare name will resolve against the host <code>PATH</code> captured before the block&rsquo;s <code>env</code> overlay, rejecting relative <code>PATH</code> entries, so a manifest-supplied <code>PATH</code> or a repository-local executable cannot stand in for an allow-listed shell (task 11.2.3).</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">The manifest cannot add a shell</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Further shells, such as <code>dash</code>, come only from trusted operator configuration. When named shells run, a bare name will resolve against the host <code>PATH</code> captured before the block&rsquo;s <code>env</code> overlay, rejecting relative <code>PATH</code> entries, so a manifest-supplied <code>PATH</code> or a repository-local executable cannot stand in for an allow-listed shell (task 11.2.3).</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Today versus planned</h3>
-                        <p class="text-xs text-charcoal-mid">Today's Windows route for every legacy recipe is Windows PowerShell 5.1 (<code>powershell.exe</code>); the <a href="/netsuke/docs/security/#recipe-shells" class="hm-link">security page</a> documents it. The planned <code>pwsh</code> and <code>powershell</code> names are separate, per-block choices and change nothing for legacy recipes. An ADR-019 addendum reserves the eight YAML 1.1 Boolean words (<code>yes</code>, <code>on</code>, and the rest) as shell names, in manifests and configured definitions alike, so a quoted <code>"on"</code> cannot name a shell that the unquoted word would not select.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Today versus planned</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Today's Windows route for every legacy recipe is Windows PowerShell 5.1 (<code>powershell.exe</code>); the <a href="/netsuke/docs/security/#recipe-shells" class="hm-link">security page</a> documents it. The planned <code>pwsh</code> and <code>powershell</code> names are separate, per-block choices and change nothing for legacy recipes. An ADR-019 addendum reserves the eight YAML 1.1 Boolean words (<code>yes</code>, <code>on</code>, and the rest) as shell names, in manifests and configured definitions alike, so a quoted <code>"on"</code> cannot name a shell that the unquoted word would not select.</p>
                     </div>
                 </div>
                 <div class="grid lg:grid-cols-2 gap-6 mt-6">
@@ -416,8 +416,8 @@ args = ["-c"]
 {% endfilter %}
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">What v0.1.0 already enforces</h3>
-                        <ul class="space-y-2 text-xs text-charcoal-mid list-disc pl-4">
+                        <h3 class="font-bold text-base-content mb-2 text-base">What v0.1.0 already enforces</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid list-disc pl-4">
                             <li>Only a system or user operator file may declare <code>shells</code>. A project <code>.netsuke.toml</code>, a file chosen with <code>--config</code> or <code>NETSUKE_CONFIG</code>, and the environment are rejected, including a declaration inherited through a project <code>extends</code> chain, before any manifest compiles.</li>
                             <li>Layers concatenate in merge order; nothing is replaced. A built-in name (<code>sh</code>, <code>bash</code>, <code>pwsh</code>, <code>powershell</code>) or a repeated name rejects the whole registry.</li>
                             <li><code>name</code> matches <code>[a-z][a-z0-9_-]{0,62}</code>; <code>executable</code> is a bare program name or an absolute path; <code>args</code> has 1 to 16 elements and at most 4096 bytes. The <code>args</code> prefix, followed by one rendered source argument, must reach the program&rsquo;s own evaluator; Netsuke checks structure, not that semantic property.</li>
@@ -426,7 +426,7 @@ args = ["-c"]
                 </div>
 {{ roadmap([
     ('111-settle-the-contract-before-implementation', '11.1 Contract (done)'),
-    ('112-resolve-trusted-shells-without-expanding-manifest-authority', '11.2 Trusted resolution (half done)'),
+    ('112-resolve-trusted-shells-without-expanding-manifest-authority', '11.2 Trusted resolution (3 of 4 done)'),
     ('113-carry-named-shells-through-structured-execution-boundaries', '11.3 Execution boundaries'),
 ]) }}
             </section>
@@ -444,15 +444,15 @@ args = ["-c"]
                 <ol class="grid md:grid-cols-3 gap-6 mb-8">
                     <li class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
                         <div class="font-mono text-xs text-primary mb-2">1 &middot; Leave it</div>
-                        <p class="text-xs text-charcoal-mid"><code>command: "…"</code> strings keep working unchanged. Recipes that depend on shell state should stay legacy, or use <code>shell: true</code> or a named shell.</p>
+                        <p class="text-sm text-charcoal-mid leading-relaxed"><code>command: "…"</code> strings keep working unchanged. Recipes that depend on shell state should stay legacy, or use <code>shell: true</code> or a named shell.</p>
                     </li>
                     <li class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
                         <div class="font-mono text-xs text-primary mb-2">2 &middot; Convert one item</div>
-                        <p class="text-xs text-charcoal-mid">Lists may mix strings, <code>invoke</code> blocks, <code>rule:</code>, and <code>script:</code> items, so one line can move at a time. Migrate a legacy list only when no shell state must persist between its entries.</p>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Lists may mix strings, <code>invoke</code> blocks, <code>rule:</code>, and <code>script:</code> items, so one line can move at a time. Migrate a legacy list only when no shell state must persist between its entries.</p>
                     </li>
                     <li class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
                         <div class="font-mono text-xs text-primary mb-2">3 &middot; Replace the idioms</div>
-                        <p class="text-xs text-charcoal-mid">Swap <code>cd</code> for <code>cwd</code>, command substitution for capture, and <code>2&gt;&amp;1 |</code> for <code>pipe: stderr</code> where merged output is not required. A migration guide with executed examples is task 14.3.2.</p>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Swap <code>cd</code> for <code>cwd</code>, command substitution for capture, and <code>2&gt;&amp;1 |</code> for <code>pipe: stderr</code> where merged output is not required. A migration guide with executed examples is task 14.3.2.</p>
                     </li>
                 </ol>
                 <div class="grid lg:grid-cols-2 gap-6">
@@ -504,8 +504,8 @@ command:
                 </p>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm flex items-center"><span class="iconify text-warning mr-2" data-icon="carbon:pending" aria-hidden="true"></span> Planned</h3>
-                        <ul class="space-y-2 text-xs text-charcoal-mid list-disc pl-4">
+                        <h3 class="font-bold text-base-content mb-3 text-base flex items-center"><span class="iconify text-warning mr-2" data-icon="carbon:pending" aria-hidden="true"></span> Planned</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid list-disc pl-4">
                             <li>Property tests that arbitrary scalars stay inside their original argv word and sequences splice exactly their elements; 12.1.4 makes &ldquo;hostile scalars never change the argument count&rdquo; its success criterion.</li>
                             <li>Property tests over bounded relative paths (RFC 0009), binding sequences where no text binding acquires directory capability (RFC 0010), and shell names against <code>PATH</code>/<code>PATHEXT</code> states (11.2.4).</li>
                             <li>Bounded Kani checks for command-block mutual exclusions and pipeline topology; 13.2.1 requires them over the normalization kernel, proving one selected stream per edge and at most one predecessor per input. RFC 0010 allows a harness for binding reservation, commit, failure, and cleanup.</li>
@@ -514,14 +514,14 @@ command:
                         </ul>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm flex items-center"><span class="iconify text-success mr-2" data-icon="carbon:checkmark-outline" aria-hidden="true"></span> Shipping today, for legacy recipes</h3>
-                        <p class="text-xs text-charcoal-mid mb-3"><a href="https://github.com/leynos/netsuke/blob/main/docs/adrs/adr-0027-command-placeholder-contract.md" class="hm-link">ADR-027</a> fixes the contract for <code>$in</code> and <code>$out</code> placeholders in shell-string recipes, and is careful about what it proves.</p>
-                        <ul class="space-y-2 text-xs text-charcoal-mid list-disc pl-4">
+                        <h3 class="font-bold text-base-content mb-3 text-base flex items-center"><span class="iconify text-success mr-2" data-icon="carbon:checkmark-outline" aria-hidden="true"></span> Shipping today, for legacy recipes</h3>
+                        <p class="text-sm text-charcoal-mid mb-3 leading-relaxed"><a href="https://github.com/leynos/netsuke/blob/v{{ netsuke_version }}/docs/adrs/adr-0027-command-placeholder-contract.md" class="hm-link">ADR-027</a> fixes the contract for {% raw %}<code>{{ ins }}</code> and <code>{{ outs }}</code>{% endraw %} path markers in shell-string recipes, and is careful about what it proves.</p>
+                        <ul class="space-y-2 text-sm text-charcoal-mid list-disc pl-4">
                             <li>The placeholder marker recognizer is covered by Kani proofs.</li>
                             <li>The backtick and <code>shlex</code> behaviour is covered by proptest, not by proof.</li>
                             <li>The <code>shlex</code> guard is documented as not an injection check. Argv-safety is exactly what legacy recipes do not have, and why this design exists.</li>
                         </ul>
-                        <p class="text-xs text-charcoal-mid mt-3">The publication gate, 14.3.3, requires formatting, lint, documentation, unit, behavioural, property, and bounded-proof gates on the supported target matrix, plus at least two downstream canaries.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">The publication gate, 14.3.3, requires formatting, lint, documentation, unit, behavioural, property, and bounded-proof gates on the supported target matrix, plus at least two downstream canaries.</p>
                     </div>
                 </div>
             </section>
@@ -532,16 +532,16 @@ command:
                 </h2>
                 <div class="grid md:grid-cols-3 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Localized diagnostics</h3>
-                        <p class="text-xs text-charcoal-mid">Shell-resolution failures keep a typed classification that is converted into a localized, user-facing diagnostic at one application boundary, so behaviour never depends on message text. Diagnostics name the action, the one-based item, the pipeline stage, and the exit status.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Localized diagnostics</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Shell-resolution failures keep a typed classification that is converted into a localized, user-facing diagnostic at one application boundary, so behaviour never depends on message text. Diagnostics name the action, the one-based item, the pipeline stage, and the exit status.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Redaction</h3>
-                        <p class="text-xs text-charcoal-mid">Diagnostics never print whole environment mappings, since argv and environments may hold credentials. Captured values stay hidden by default, complete <code>PATH</code> values are not printed, and absolute host paths are omitted or redacted where a relative path will do. The shipped <code>[[shells]]</code> diagnostics already work this way: they name the failing key, such as <code>shells[0].executable</code>, never print an argument vector, and cap each previewed value at 64 bytes.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Redaction</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Diagnostics never print whole environment mappings, since argv and environments may hold credentials. Captured values stay hidden by default, complete <code>PATH</code> values are not printed, and absolute host paths are omitted or redacted where a relative path will do. The shipped <code>[[shells]]</code> diagnostics already work this way: they name the failing key, such as <code>shells[0].executable</code>, never print an argument vector, and cap each previewed value at 64 bytes.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Where the design is silent</h3>
-                        <p class="text-xs text-charcoal-mid">The RFCs and ADR-019 set no accessibility-specific requirements beyond Netsuke's shared output modes, such as the existing <a href="/netsuke/docs/cli/#accessible-output" class="hm-link">accessible output</a>. Nothing more is promised here, and this page does not invent it.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Where the design is silent</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">The RFCs and ADR-019 set no accessibility-specific requirements beyond Netsuke's shared output modes, such as the existing <a href="/netsuke/docs/cli/#accessible-output" class="hm-link">accessible output</a>. Nothing more is promised here, and this page does not invent it.</p>
                     </div>
                 </div>
             </section>

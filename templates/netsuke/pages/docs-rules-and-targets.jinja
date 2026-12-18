@@ -234,7 +234,7 @@ targets:
                             <span class="iconify text-primary mt-1" data-icon="carbon:terminal" aria-hidden="true"></span>
                         </div>
                         <div class="ml-4">
-                            <h3 class="text-sm font-bold text-base-content">CLI Tip: Querying Targets</h3>
+                            <h3 class="text-base font-bold text-base-content">CLI Tip: Querying Targets</h3>
                             <div class="mt-2 text-sm text-charcoal-mid">
                                 <p class="mb-2">Use <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">netsuke help targets</code> to list the catalogue of targets and actions with their descriptions, <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">netsuke --json help targets --edges</code> for a side-effect-free JSON catalogue with dependency edges, and <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">netsuke graph</code> or <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">netsuke generate</code> to inspect the plan without running a full build.</p>
                                 <div class="bg-base-content text-stone-light p-3 rounded font-mono text-xs">
@@ -294,13 +294,13 @@ targets:
 
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">How <code>always</code> prunes downstream work</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">How <code>always</code> prunes downstream work</h3>
                         <p class="text-sm text-charcoal-mid leading-relaxed">
                             A non-phony <code>always</code> edge is permanently dirty, so its recipe always runs. Afterwards Ninja's <code>restat</code> setting re-checks the output: when the recipe leaves its modification time unchanged, the output does not force its dependants, though a dependant with another changed input can still run. Rewriting the file normally updates its time and rebuilds the dependants.
                         </p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Nested outputs</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">Nested outputs</h3>
                         <p class="text-sm text-charcoal-mid leading-relaxed">
                             A phony recipe may write a nested output such as <code>build/report</code>. Because the recipe moves onto a hidden output, the generated plan creates the declared outputs' parent directories just before the recipe runs, and only for a target the build actually reaches.
                         </p>
@@ -313,7 +313,7 @@ targets:
                             <span class="iconify text-warning mt-1" data-icon="carbon:warning-alt" aria-hidden="true"></span>
                         </div>
                         <div class="ml-4">
-                            <h3 class="text-sm font-bold text-base-content">The force node and the reserved directory</h3>
+                            <h3 class="text-base font-bold text-base-content">The force node and the reserved directory</h3>
                             <div class="mt-2 text-sm text-charcoal-mid space-y-2">
                                 <p>Both lowerings depend on a shared force node, <code>.netsuke/phony/force</code>, which is dirty because it is absent from disk. <code>netsuke build</code> removes any file, directory, or symbolic link left at that path before it invokes Ninja, and warns when it does. It refuses instead when <code>.netsuke</code> or <code>.netsuke/phony</code> is a symbolic link or not a real directory, or when a declared path resolves to the node or its namespace.</p>
                                 <p><code>netsuke generate</code> never removes the node, so a generated file run by hand needs that path to be absent. Before removing it yourself, confirm that both directories are real, inspect and keep anything at that path you did not create, and check that no declared path or the selected <code>--file</code> manifest resolves to it.</p>
@@ -329,7 +329,7 @@ targets:
                             <span class="iconify text-primary mt-1" data-icon="carbon:renew" aria-hidden="true"></span>
                         </div>
                         <div class="ml-4">
-                            <h3 class="text-sm font-bold text-base-content">Upgrading from a beta</h3>
+                            <h3 class="text-base font-bold text-base-content">Upgrading from a beta</h3>
                             <div class="mt-2 text-sm text-charcoal-mid space-y-2">
                                 <p>No manifest edit is needed for these shapes. Regenerate any saved <code>netsuke generate</code> output that is still executed, and update any stored copy you compare against: the old file keeps the old edge statements.</p>
                                 <p>A recipe that used to write a file at its own declared name left that file behind, and <code>netsuke clean</code> will not remove it now. Delete only the stale files you have confirmed the recipe created, not unrelated files that merely share a target's name.</p>
@@ -360,7 +360,7 @@ targets:
 
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">What the pool does</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">What the pool does</h3>
                         <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Ninja (1.5 or newer) runs console-pool edges one at a time in an invocation.</span></li>
                             <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Only edges marked <code>console: true</code> use it. Where a shared rule's edges would inherit <code>pool = console</code>, Netsuke clears that binding on edges that did not opt in.</span></li>
@@ -368,7 +368,7 @@ targets:
                         </ul>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">What to watch for</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">What to watch for</h3>
                         <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>While a console edge runs, Ninja buffers progress and output from other edges, so the field can reduce parallel throughput.</span></li>
                             <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>The recipe sees a pipe, not a pseudo-terminal; whether output appears promptly still depends on the recipe flushing it.</span></li>
@@ -415,7 +415,7 @@ actions:
 
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">What serial ordering guarantees</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">What serial ordering guarantees</h3>
                         <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Direct <code>deps</code> run in declaration order, each starting only after the previous one succeeds.</span></li>
                             <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Repeated or shared dependencies still execute at most once in the Ninja invocation.</span></li>
@@ -424,7 +424,7 @@ actions:
                         </ul>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">What to watch for</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">What to watch for</h3>
                         <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Only the direct <code>deps</code> list is serialized &mdash; not <code>sources</code>, <code>order_only_deps</code>, or unrelated work. A dependency reachable through another path can still start there; use a dedicated aggregate action when the whole workflow must share one ordered entry point.</span></li>
                             <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Serial lists with two or more dependencies use Ninja's <code>dyndep</code> support and require Ninja 1.10 or newer.</span></li>
@@ -462,7 +462,7 @@ targets:
     deps: tool
 {% endfilter %}{% endcall %}
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Rejected before Ninja runs</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base">Rejected before Ninja runs</h3>
                         <p class="text-sm text-charcoal-mid leading-relaxed mb-3">The order-only edge closes the cycle, so <code>netsuke generate</code> reports, before it emits any Ninja text:</p>
                         <pre tabindex="0" class="bg-base-100 border border-base-300 rounded p-3 text-xs font-mono text-base-content overflow-x-auto">Circular dependency detected: ["headers.stamp", "tool", "headers.stamp"].</pre>
                         <p class="text-sm text-charcoal-mid leading-relaxed mt-3">JSON mode carries the same diagnostic structure. Before v0.1.0, cycle detection did not follow <code>order_only_deps</code>. Remove the cycle by changing the graph so that no target depends, directly or transitively, on itself.</p>
@@ -492,7 +492,7 @@ targets:
                             <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs shrink-0" data-icon="carbon:warning-alt" aria-hidden="true"></span> <span>Not for reordered path lists: each <code>sources</code>, <code>deps</code>, <code>order_only_deps</code>, or <code>name</code> list renders in declaration order, so permuting one can change the bytes.</span></li>
                         </ul>
                         <p class="text-sm text-charcoal-mid leading-relaxed mt-4">
-                            Emission is deterministic, not idempotent under hand edits: regenerating replaces an edited file. Treat <code>build.ninja</code> and its sidecars as build artefacts.
+                            Deterministic Ninja emission makes build plans inspectable and comparable under those conditions, while reproducibility of the resulting build artefacts also depends on the compilers, linkers, timestamps, external dependencies, and environment the recipes invoke. Emission is deterministic, not idempotent under hand edits: regenerating replaces an edited file. Treat <code>build.ninja</code> and its sidecars as build artefacts.
                         </p>
                     </div>
 
@@ -516,7 +516,7 @@ targets:
             <section id="performance" class="mb-16 pt-8 border-t border-stone-light">
                 <h2 class="font-serif text-2xl font-bold text-base-content mb-6">Clean and incremental builds</h2>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
-                    Netsuke does not execute the build itself. It compiles the manifest into a static plan and hands that plan to Ninja, which decides what actually needs to run. How granular the rules and targets are therefore determines how much work an incremental build can skip.
+                    Netsuke does not execute the build itself. It compiles the manifest into a static plan and hands that plan to Ninja, which decides what actually needs to run. Accurate incremental builds require the manifest to declare every relevant input (including header files): compiler-generated dependency imports such as GCC depfiles are planned but not yet supported in v{{ netsuke_version }}.
                 </p>
 
                 <div class="grid md:grid-cols-2 gap-8 mb-8">
@@ -557,7 +557,7 @@ targets:
                             <span class="iconify text-primary mt-1" data-icon="carbon:flow" aria-hidden="true"></span>
                         </div>
                         <div class="ml-4">
-                            <h3 class="text-sm font-bold text-base-content">Where the cost sits</h3>
+                            <h3 class="text-base font-bold text-base-content">Where the cost sits</h3>
                             <div class="mt-2 text-sm text-charcoal-mid space-y-2">
                                 <p>All the dynamic work happens once, at generation time. Jinja expansion, <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">foreach</code>, <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">when</code>, and glob resolution are all evaluated before <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">build.ninja</code> is written. The plan Ninja receives contains no conditionals, no string manipulation, and no filesystem discovery, so the execution phase spends its time on dependency checking and on running commands.</p>
                                 <p>Under the <a href="#determinism" class="hm-link">determinism contract</a>, an unchanged rendered graph on the same platform, shell, locale, and Netsuke version yields a byte-identical plan, and a build with nothing to do collapses to a dependency check. Actions, phony targets, and <code class="font-mono bg-white px-1 py-0.5 rounded border border-base-300">always</code> targets still run when reached.</p>

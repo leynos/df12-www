@@ -14,11 +14,11 @@
         <main id="main-content" class="hm-docs-content flex-1 min-w-0 py-12 px-4 sm:px-6 lg:px-12">
 
             {% call fc.header('linter') %}
-                    A manifest that parses, lowers, and produces a valid <code>build.ninja</code> can still be a bad manifest: it rebuilds
-                    everything every time, breaks where <code>/bin/sh</code> is not <code>bash</code>, or races on an undeclared edge.
-                    <code>netsuke check</code> polices the band between &ldquo;parses&rdquo; and &ldquo;provably wrong&rdquo; with a semantic
-                    analysis over Netsuke's own compiler stages, inspired by mbake. It is in v{{ netsuke_version }} for anyone who builds
-                    Netsuke with the <code>lint</code> Cargo feature, and is planned to be in every build from v0.2.0.
+                    A manifest that parses, lowers, and produces a valid <code>build.ninja</code> can still contain subtle defects: it may rebuild
+                    everything every time, rely on <code>bash</code> syntax where <code>/bin/sh</code> runs, or race on an undeclared edge.
+                    <code>netsuke check</code> analyses the band between &ldquo;parses&rdquo; and &ldquo;provably wrong&rdquo; across
+                    Netsuke's own compiler stages, inspired by mbake. It is in v{{ netsuke_version }} when built
+                    with the <code>lint</code> Cargo feature, and is planned to be in every build from v0.2.0.
             {% endcall %}
 
             <section id="status" class="mb-16">
@@ -48,16 +48,16 @@
                 </p>
                 <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Prior art</h3>
-                        <p class="text-xs text-charcoal-mid">mbake confirmed the formatting-versus-semantic split, and its per-rule Boolean configuration and GNU error format shaped the policy table and compact human output. hadolint contributed stable identifiers, per-rule severity, and the failure threshold; buildifier the statement-scoped disable comment; ShellCheck the per-rule URL; Clippy and Ruff the idea that category is metadata and machine output is first-class.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Prior art</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">mbake confirmed the formatting-versus-semantic split, and its per-rule Boolean configuration and GNU error format shaped the policy table and compact human output. hadolint contributed stable identifiers, per-rule severity, and the failure threshold; buildifier the statement-scoped disable comment; ShellCheck the per-rule URL; Clippy and Ruff the idea that category is metadata and structured machine output sits alongside human diagnostics.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">No new noun</h3>
-                        <p class="text-xs text-charcoal-mid"><code>check</code> was already reserved in the canonical command vocabulary and listed as unbuilt work. A separate <code>lint</code> command would be a synonym the CLI design forbids, and <code>generate --lint</code> would bury findings behind a generation flag. The linter <em>is</em> <code>netsuke check</code>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">No new noun</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed"><code>check</code> was already reserved in the canonical command vocabulary and listed as unbuilt work. A separate <code>lint</code> command would be a synonym the CLI design forbids, and <code>generate --lint</code> would bury findings behind a generation flag. The linter <em>is</em> <code>netsuke check</code>.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Constraints</h3>
-                        <p class="text-xs text-charcoal-mid">Non-interactive and deterministic: no prompts, network, clock, or terminal dependence, so two runs over the same manifest and configuration produce byte-identical findings in a fixed order. No reparsing. No duplication of a hard error. Bounded output. And findings never mutate anything: there is no <code>--fix</code>; automated rewriting of an executable manifest is a separate project.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Constraints</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Non-interactive and deterministic: no prompts, network, clock, or terminal dependence, so two runs over the same manifest and configuration produce byte-identical findings in a fixed order. No reparsing. No duplication of a hard error. Bounded output. And findings never mutate anything: there is no <code>--fix</code>; automated rewriting of an executable manifest is a separate project.</p>
                     </div>
                 </div>
             </section>
@@ -117,7 +117,7 @@ $ netsuke --json check
                 </div>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:information" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid min-w-0 wrap-anywhere">
+                    <p class="text-sm text-charcoal-mid min-w-0 wrap-anywhere leading-relaxed">
                         <strong>Exit codes.</strong> <code>0</code> when no finding reaches the threshold, <code>1</code> when one does. A failure to analyse &mdash; missing manifest, parse error, unknown rule name &mdash; is an ordinary command error and also exits <code>1</code> with a diagnostic document; the diagnostic <code>code</code> already tells the cases apart for a machine reader. Roadmap task 31.4.2 gives lint failures their own exit class once task 3.15.5 defines Netsuke&rsquo;s exit-code taxonomy.
                     </p>
                 </div>
@@ -173,7 +173,7 @@ $ netsuke --json check
                         </tbody>
                     </table>
                 </div>
-                <p class="text-xs text-charcoal-mid mb-8">Rules default to <code>off</code> only when they encode a project convention rather than a defect: building a target by name without declaring it a default is a legitimate workflow, and rule descriptions are a house style. The two migration rules catch stale workarounds. Doubling a dollar (<code>$$PATH</code>) became a bug once Netsuke escaped dollars at the Ninja writer (ADR-014): the shell now receives a literal <code>$$</code>, which expands to its process identifier; see <a href="/netsuke/docs/security/#shell-dollars" class="hm-link">markers and shell dollars</a>. <code>legacy-placeholder</code> looks only at <code>script:</code> recipes. Published beta3 substituted <code>$in</code> and <code>$out</code> there with the edge&rsquo;s paths; since beta4 they are plain shell variables in both recipe kinds (<a href="{{ gh }}adrs/adr-0034-preserve-script-in-and-out-as-shell-variables.md" class="hm-link">ADR-034</a>), so an old script reads variables that are usually unset and copies nothing instead of failing. In a <code>command:</code> recipe they were shell variables all along, so the rule leaves them alone; <code>{{ '{{' }} ins {{ '}}' }}</code> and <code>{{ '{{' }} outs {{ '}}' }}</code> are the documented markers.</p>
+                <p class="text-sm text-charcoal-mid mb-8 leading-relaxed">Rules default to <code>off</code> only when they encode a project convention rather than a defect: building a target by name without declaring it a default is a legitimate workflow, and rule descriptions are a house style. The two migration rules catch stale workarounds. Doubling a dollar (<code>$$PATH</code>) became a bug once Netsuke escaped dollars at the Ninja writer (ADR-014): the shell now receives a literal <code>$$</code>, which expands to its process identifier; see <a href="/netsuke/docs/security/#shell-dollars" class="hm-link">markers and shell dollars</a>. <code>legacy-placeholder</code> looks only at <code>script:</code> recipes. Published beta3 substituted <code>$in</code> and <code>$out</code> there with the edge&rsquo;s paths; since beta4 they are plain shell variables in both recipe kinds (<a href="{{ gh }}adrs/adr-0034-preserve-script-in-and-out-as-shell-variables.md" class="hm-link">ADR-034</a>), so an old script reads variables that are usually unset and copies nothing instead of failing. In a <code>command:</code> recipe they were shell variables all along, so the rule leaves them alone; <code>{{ '{{' }} ins {{ '}}' }}</code> and <code>{{ '{{' }} outs {{ '}}' }}</code> are the documented markers.</p>
 
                 <h3 class="font-bold text-base-content mb-4 text-sm uppercase tracking-wide">One rule, worked</h3>
                 <p class="text-sm text-charcoal-mid mb-4 max-w-3xl"><code>undeclared-target-input</code>: Ninja schedules edges concurrently unless a dependency orders them. A recipe that reads a path another target produces, without declaring it, races &mdash; it succeeds whenever the producer happened to run first. Serial local builds hide this; a parallel or clean build does not.</p>
@@ -204,10 +204,10 @@ targets:
                         </div>
                     </div>
                 </div>
-                <p class="text-xs text-charcoal-mid mt-3 mb-6">Remediation, as the rule reference states it: declare the path under <code>sources</code> if the recipe reads it, or under <code>deps</code> if it only needs it to exist.</p>
+                <p class="text-sm text-charcoal-mid mt-3 mb-6 leading-relaxed">Remediation, as the rule reference states it: declare the path under <code>sources</code> if the recipe reads it, or under <code>deps</code> if it only needs it to exist.</p>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3 shrink-0" data-icon="carbon:information" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid min-w-0 wrap-anywhere">
+                    <p class="text-sm text-charcoal-mid min-w-0 wrap-anywhere leading-relaxed">
                         <strong>A bounded scan.</strong> The rule analyses each distinct recipe text once and spends at most 32&nbsp;MiB of charged
                         work per <code>netsuke check</code> run matching recipes against graph outputs; the budget is not configurable from the manifest.
                         When a manifest exhausts it, the run reports one manifest-wide finding &mdash; &ldquo;recipe analysis stopped at the lint scan
@@ -252,12 +252,12 @@ targets:
                     </div>
                 </div>
                 <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                    <h3 class="font-bold text-base-content mb-3 text-sm">Directive grammar</h3>
+                    <h3 class="font-bold text-base-content mb-3 text-base">Directive grammar</h3>
                     <ul class="space-y-2 text-xs text-charcoal-mid font-mono">
                         <li><code># netsuke-lint: allow &lt;rule&gt;[, &lt;rule&gt;…] -- &lt;reason&gt;</code> <span class="font-sans">suppresses the named rules within one declaration.</span></li>
                         <li><code># netsuke-lint-file: allow &lt;rule&gt;[, &lt;rule&gt;…] -- &lt;reason&gt;</code> <span class="font-sans">suppresses them for the whole manifest, for findings that cannot be resolved to a source position.</span></li>
                     </ul>
-                    <p class="text-xs text-charcoal-mid mt-3 font-sans">A <code>#</code> inside a quoted or block scalar is content, not a directive: the scanner consults the span index, which is why shell comments inside <code>script: |</code> blocks cannot accidentally disable rules. A declaration-scoped directive never silences a manifest-wide finding. Three rules police the directives themselves &mdash; <code>unknown-suppression</code>, <code>suppression-without-reason</code>, and <code>unused-suppression</code> &mdash; so a suppression cannot rot silently after the underlying problem is fixed. <code>unused-suppression</code> can itself be allowed file-wide, because a manifest shared across platforms can carry a directive that is inert on the current host.</p>
+                    <p class="text-sm text-charcoal-mid mt-3 font-sans leading-relaxed">A <code>#</code> inside a quoted or block scalar is content, not a directive: the scanner consults the span index, which is why shell comments inside <code>script: |</code> blocks cannot accidentally disable rules. A declaration-scoped directive never silences a manifest-wide finding. Three rules validate the directives themselves &mdash; <code>unknown-suppression</code>, <code>suppression-without-reason</code>, and <code>unused-suppression</code> &mdash; so a suppression cannot rot silently after the underlying problem is fixed. <code>unused-suppression</code> can itself be allowed file-wide, because a manifest shared across platforms can carry a directive that is inert on the current host.</p>
                 </div>
             </section>
 
@@ -323,7 +323,7 @@ targets:
 {% endraw %}{% endfilter %}
                     </div>
                 </div>
-                <p class="text-xs text-charcoal-mid mt-3 max-w-3xl">Both arrays are bounded by <code>--limit</code>. A passing document states truncation in <code>result.truncated</code>; a failing one states it through the threshold message, whose counts span the whole run. <code>netsuke --json check --explain</code> emits a result document whose <code>result.command</code> is <code>check-explain</code>.</p>
+                <p class="text-sm text-charcoal-mid mt-3 max-w-3xl leading-relaxed">Both arrays are bounded by <code>--limit</code>. A passing document states truncation in <code>result.truncated</code>; a failing one states it through the threshold message, whose counts span the whole run. <code>netsuke --json check --explain</code> emits a result document whose <code>result.command</code> is <code>check-explain</code>.</p>
             </section>
 
             <section id="shallow-end" class="mb-16 pt-10 border-t border-stone-light">
@@ -337,8 +337,8 @@ targets:
                 </p>
                 <ol class="space-y-4 mb-6 max-w-3xl">
                     <li class="bg-white p-5 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-1 text-sm">1. Build a Netsuke that has it</h3>
-                        <p class="text-xs text-charcoal-mid mb-3">In v{{ netsuke_version }} the command needs the <code>lint</code> feature. A registry build selects the pinned nightly toolchain explicitly; inside a source checkout, <code>cargo build --features lint</code> picks the toolchain up from <code>rust-toolchain.toml</code>. From v0.2.0 this step is planned to disappear.</p>
+                        <h3 class="font-bold text-base-content mb-1 text-base">1. Build a Netsuke that has it</h3>
+                        <p class="text-sm text-charcoal-mid mb-3 leading-relaxed">In v{{ netsuke_version }} the command needs the <code>lint</code> feature. A registry build selects the pinned nightly toolchain explicitly; inside a source checkout, <code>cargo build --features lint</code> picks the toolchain up from <code>rust-toolchain.toml</code>. From v0.2.0 this step is planned to disappear.</p>
                         <div class="bg-base-content rounded-lg p-4 overflow-x-auto min-w-0 [contain:inline-size]" tabindex="0">
 {% filter highlight('netsuke-console') %}
 $ rustup toolchain install {{ netsuke_rust_nightly }}
@@ -347,29 +347,29 @@ $ cargo +{{ netsuke_rust_nightly }} install netsuke-build@{{ netsuke_version }} 
                         </div>
                     </li>
                     <li class="bg-white p-5 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-1 text-sm">2. Run it and read what it says</h3>
-                        <p class="text-xs text-charcoal-mid">No rule defaults to <code>error</code> and the default threshold is <code>error</code>, so on a manifest that compiles the first run reports findings without failing. Convention rules stay quiet: <code>unreachable-target</code> and <code>rule-without-description</code> are off until a selector enables them, because they encode a house style rather than a defect.</p>
+                        <h3 class="font-bold text-base-content mb-1 text-base">2. Run it and read what it says</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">No rule defaults to <code>error</code> and the default threshold is <code>error</code>, so on a manifest that compiles the first run reports findings without failing. Convention rules stay quiet: <code>unreachable-target</code> and <code>rule-without-description</code> are off until a selector enables them, because they encode a house style rather than a defect.</p>
                     </li>
                     <li class="bg-white p-5 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-1 text-sm">3. Ask why</h3>
-                        <p class="text-xs text-charcoal-mid"><code>netsuke check --explain directory-dep-not-order-only</code> prints one rule&rsquo;s summary, rationale, and remediation; <code>--explain</code> alone lists the catalogue. The explanation ships in the binary, so it matches the rules that binary runs.</p>
+                        <h3 class="font-bold text-base-content mb-1 text-base">3. Ask why</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed"><code>netsuke check --explain directory-dep-not-order-only</code> prints one rule&rsquo;s summary, rationale, and remediation; <code>--explain</code> alone lists the catalogue. The explanation ships in the binary, so it matches the rules that binary runs.</p>
                     </li>
                     <li class="bg-white p-5 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-1 text-sm">4. Make it a gate</h3>
-                        <p class="text-xs text-charcoal-mid"><code>--fail-on warning</code> turns warnings into a failing exit code, which is the point at which the linter starts guarding a CI pipeline. <code>--fail-on never</code> goes the other way and makes findings purely informational. A CI job has to build Netsuke with the feature too until v0.2.0.</p>
+                        <h3 class="font-bold text-base-content mb-1 text-base">4. Make it a gate</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed"><code>--fail-on warning</code> turns warnings into a failing exit code, which is the point at which the linter starts guarding a CI pipeline. <code>--fail-on never</code> goes the other way and makes findings purely informational. A CI job has to build Netsuke with the feature too until v0.2.0.</p>
                     </li>
                     <li class="bg-white p-5 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-1 text-sm">5. Fix the policy once</h3>
-                        <p class="text-xs text-charcoal-mid">Category and rule selectors narrow in order, and the <code>[cmds.check]</code> table in the project&rsquo;s <code>.netsuke.toml</code> records them (see <a href="{{ fc.href('linter', 'policy') }}" class="hm-link">policy and suppression</a>). The table layers through the usual <a href="/netsuke/docs/configuration/" class="hm-link">configuration</a> precedence.</p>
+                        <h3 class="font-bold text-base-content mb-1 text-base">5. Fix the policy once</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Category and rule selectors narrow in order, and the <code>[cmds.check]</code> table in the project&rsquo;s <code>.netsuke.toml</code> records them (see <a href="{{ fc.href('linter', 'policy') }}" class="hm-link">policy and suppression</a>). The table layers through the usual <a href="/netsuke/docs/configuration/" class="hm-link">configuration</a> precedence.</p>
                     </li>
                     <li class="bg-white p-5 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-1 text-sm">6. Suppress with a reason</h3>
-                        <p class="text-xs text-charcoal-mid">Where a finding is deliberate, a <code># netsuke-lint: allow</code> directive names the rule and says why. The suppression rules keep those directives honest after the code around them changes.</p>
+                        <h3 class="font-bold text-base-content mb-1 text-base">6. Suppress with a reason</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Where a finding is deliberate, a <code># netsuke-lint: allow</code> directive names the rule and says why. The suppression rules flag stale or unreasoned directives as the manifest evolves.</p>
                     </li>
                 </ol>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:direction-fork" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid min-w-0 wrap-anywhere">
+                    <p class="text-sm text-charcoal-mid min-w-0 wrap-anywhere leading-relaxed">
                         <strong>The deep end.</strong> <code>netsuke --json check --explain</code> emits the whole registry as data: name, category,
                         stage, default severity, diagnostic code, summary, rationale, remediation, and documentation URL for every rule. The design
                         calls it the catalogue an editor or agent reads to build a rule picker without scraping prose, and judges it, with the
@@ -390,16 +390,16 @@ $ cargo +{{ netsuke_rust_nightly }} install netsuke-build@{{ netsuke_version }} 
                 </p>
                 <div class="grid md:grid-cols-3 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Framing text: localized now</h3>
-                        <p class="text-xs text-charcoal-mid">The command&rsquo;s subcommand and flag help, threshold message, summary line, and policy errors are localized as usual. Their keys sit in all 35 <a href="/netsuke/docs/cli/#localization" class="hm-link">Fluent catalogues</a> and are deliberately not feature-gated, because the build-time localization audit checks every catalogue in both directions.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Framing text: localized now</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">The command&rsquo;s subcommand and flag help, threshold message, summary line, and policy errors are localized as usual. Their keys sit in all 35 <a href="/netsuke/docs/cli/#localization" class="hm-link">Fluent catalogues</a> and are deliberately not feature-gated, because the build-time localization audit checks every catalogue in both directions.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Rule prose: English for now</h3>
-                        <p class="text-xs text-charcoal-mid">A rule&rsquo;s summary, rationale, and remediation are not localized yet. ADR-056&rsquo;s reasoning: the prototype&rsquo;s wording is expected to change, and translating prose before it settles spends the effort twice. It accepts the inconsistency for the prototype period only.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Rule prose: English for now</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A rule&rsquo;s summary, rationale, and remediation are not localized yet. ADR-056&rsquo;s reasoning: the prototype&rsquo;s wording is expected to change, and translating prose before it settles spends the effort twice. It accepts the inconsistency for the prototype period only.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Identifiers: never translated</h3>
-                        <p class="text-xs text-charcoal-mid">Rule, category, and severity names and diagnostic codes are values a user types into a configuration file or a suppression comment and a machine matches exactly. They stay untranslated permanently.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Identifiers: never translated</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Rule, category, and severity names and diagnostic codes are values a user types into a configuration file or a suppression comment and a machine matches exactly. They stay untranslated permanently.</p>
                     </div>
                 </div>
                 <p class="text-sm text-charcoal-mid max-w-3xl">
@@ -427,19 +427,19 @@ $ cargo +{{ netsuke_rust_nightly }} install netsuke-build@{{ netsuke_version }} 
                 <div class="grid md:grid-cols-4 gap-4 mb-8">
                     <div class="bg-base-100 p-5 rounded-lg border border-base-300">
                         <div class="font-mono text-xs text-primary mb-2">document</div>
-                        <p class="text-xs text-charcoal-mid">Rules over the authored source with spans: shell constructs, placeholders, unused declarations, redundant flags.</p>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Rules over the authored source with spans: shell constructs, placeholders, unused declarations, redundant flags.</p>
                     </div>
                     <div class="bg-base-100 p-5 rounded-lg border border-base-300">
                         <div class="font-mono text-xs text-primary mb-2">manifest</div>
-                        <p class="text-xs text-charcoal-mid">Rules over the expanded, rendered manifest: dependency shapes, duplicate recipes, unused rules.</p>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Rules over the expanded, rendered manifest: dependency shapes, duplicate recipes, unused rules.</p>
                     </div>
                     <div class="bg-base-100 p-5 rounded-lg border border-base-300">
                         <div class="font-mono text-xs text-primary mb-2">graph</div>
-                        <p class="text-xs text-charcoal-mid">Rules over the lowered build graph: undeclared inputs and unreachable targets.</p>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Rules over the lowered build graph: undeclared inputs and unreachable targets.</p>
                     </div>
                     <div class="bg-base-100 p-5 rounded-lg border border-base-300">
                         <div class="font-mono text-xs text-primary mb-2">directive</div>
-                        <p class="text-xs text-charcoal-mid">Rules over the suppression directives themselves, and how many findings each one silenced.</p>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Rules over the suppression directives themselves, and how many findings each one silenced.</p>
                     </div>
                 </div>
                 <p class="text-sm text-charcoal-mid max-w-3xl">
@@ -451,24 +451,24 @@ $ cargo +{{ netsuke_rust_nightly }} install netsuke-build@{{ netsuke_version }} 
                 <h3 class="font-bold text-base-content mt-8 mb-4 text-sm uppercase tracking-wide">How the design earns trust</h3>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h4 class="font-bold text-base-content mb-2 text-sm">Three tests per rule, at minimum</h4>
-                        <p class="text-xs text-charcoal-mid">A positive case that must fire, a negative case that must not, and a suppression case proving the directive silences it &mdash; and that removing the reason produces <code>suppression-without-reason</code>. Snapshot tests pin the human rendering and both JSON branches; behavioural tests drive the binary end to end; and the repository&rsquo;s own example manifests are linted by a test.</p>
+                        <h4 class="font-bold text-base-content mb-2 text-base">Three tests per rule, at minimum</h4>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A positive case that must fire, a negative case that must not, and a suppression case proving the directive silences it &mdash; and that removing the reason produces <code>suppression-without-reason</code>. Snapshot tests pin the human rendering and both JSON branches; behavioural tests drive the binary end to end; and the repository&rsquo;s own example manifests are linted by a test.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h4 class="font-bold text-base-content mb-2 text-sm">Properties over generated manifests</h4>
-                        <p class="text-xs text-charcoal-mid">Findings are ordered deterministically; a suppression never reaches outside its declaration; <code>--limit</code> never changes which findings would have been reported; and a finding&rsquo;s severity equals the policy for its rule. Two runs over the same manifest and configuration produce byte-identical findings.</p>
+                        <h4 class="font-bold text-base-content mb-2 text-base">Properties over generated manifests</h4>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Findings are ordered deterministically; a suppression never reaches outside its declaration; <code>--limit</code> never changes which findings would have been reported; and a finding&rsquo;s severity equals the policy for its rule. Two runs over the same manifest and configuration produce byte-identical findings.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h4 class="font-bold text-base-content mb-2 text-sm">Honest spans, loud typos</h4>
-                        <p class="text-xs text-charcoal-mid">A wrong span is worse than no span, so the resolver returns nothing rather than guessing; a finding on a target generated by <code>foreach</code> may arrive without source context until roadmap task 31.3.1 threads provenance through expansion. An unknown rule name in a selector is an error, so a typo in CI configuration fails loudly instead of silently disabling nothing.</p>
+                        <h4 class="font-bold text-base-content mb-2 text-base">Honest spans, loud typos</h4>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A wrong span is worse than no span, so the resolver returns nothing rather than guessing; a finding on a target generated by <code>foreach</code> may arrive without source context until roadmap task 31.3.1 threads provenance through expansion. An unknown rule name in a selector is an error, so a typo in CI configuration fails loudly instead of silently disabling nothing.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h4 class="font-bold text-base-content mb-2 text-sm">Absent from the release build, by test</h4>
-                        <p class="text-xs text-charcoal-mid">CI builds and tests both shapes: every feature enabled, and the default feature set the release binaries use. An absence test asserts that without the <code>lint</code> feature <code>check</code> is an unknown subcommand and does not appear in <code>--help</code>, so &ldquo;not in the release build&rdquo; is a tested property rather than a promise.</p>
+                        <h4 class="font-bold text-base-content mb-2 text-base">Absent from the release build, by test</h4>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">CI builds and tests both shapes: every feature enabled, and the default feature set the release binaries use. An absence test asserts that without the <code>lint</code> feature <code>check</code> is an unknown subcommand and does not appear in <code>--help</code>, so &ldquo;not in the release build&rdquo; is a tested property rather than a promise.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0 md:col-span-2">
-                        <h4 class="font-bold text-base-content mb-2 text-sm">Evidence before the freeze</h4>
-                        <p class="text-xs text-charcoal-mid">Roadmap phase 31 measures value by findings that changed a manifest, not by the number of rules registered. Its first step lints a corpus of real manifests and records each rule&rsquo;s disposition &mdash; keep, change severity, narrow, make opt-in, or withdraw &mdash; before any contract is frozen. The structural step is already done: <code>miette</code> has moved out of the lint core into an adapter, <code>netsuke check</code> reports its own runner telemetry, and <code>undeclared-target-input</code> scans each recipe once under the bounded budget described above.</p>
+                        <h4 class="font-bold text-base-content mb-2 text-base">Evidence before the freeze</h4>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Roadmap phase 31 measures value by findings that changed a manifest, not by the number of rules registered. Its first step lints a corpus of real manifests and records each rule&rsquo;s disposition &mdash; keep, change severity, narrow, make opt-in, or withdraw &mdash; before any contract is frozen. The structural step is already done: <code>miette</code> has moved out of the lint core into an adapter, <code>netsuke check</code> reports its own runner telemetry, and <code>undeclared-target-input</code> scans each recipe once under the bounded budget described above.</p>
                     </div>
                 </div>
             </section>

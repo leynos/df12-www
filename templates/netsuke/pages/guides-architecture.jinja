@@ -9,7 +9,7 @@
     <div class="site-container pt-16 grow flex">
 
         {{ docsnav.sidebar(sections=[
-            {'title': 'On this page', 'sub': true, 'links': [{'href': '#compiler', 'label': 'A build-system compiler'}, {'href': '#pipeline', 'label': 'The six-stage pipeline'}, {'href': '#static-graph', 'label': 'The static graph mandate'}, {'href': '#ir', 'label': 'The intermediate representation'}, {'href': '#execution', 'label': 'Handing off to Ninja'}, {'href': '#errors', 'label': 'When it breaks'}, {'href': '#crate', 'label': 'Inside the crate'}]},
+            {'title': 'On this page', 'sub': true, 'links': [{'href': '#compiler', 'label': 'Separating planning from execution'}, {'href': '#pipeline', 'label': 'The six-stage pipeline'}, {'href': '#static-graph', 'label': 'The static graph mandate'}, {'href': '#ir', 'label': 'The intermediate representation'}, {'href': '#execution', 'label': 'Handing off to Ninja'}, {'href': '#errors', 'label': 'When it breaks'}, {'href': '#crate', 'label': 'Inside the crate'}]},
             {'title': 'Helpful links', 'links': [{'href': 'https://github.com/leynos/netsuke/blob/main/docs/netsuke-design.md', 'label': 'Full design document'}, {'href': 'https://github.com/leynos/netsuke/blob/main/docs/repository-layout.md', 'label': 'Repository layout'}, {'href': '/netsuke/docs/manifest-reference/', 'label': 'Manifest Reference'}, {'href': '/netsuke/docs/security/', 'label': 'Security Model'}]},
         ], search=false) }}
 
@@ -24,12 +24,12 @@
 
             <!-- A build-system compiler -->
             <section id="compiler" class="mb-16">
-                <h2 class="font-serif text-2xl font-bold text-base-content mb-6">A build-system compiler</h2>
+                <h2 class="font-serif text-2xl font-bold text-base-content mb-6">Separating planning from execution</h2>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    Ninja describes itself as an assembler for build systems: deliberately constrained, no string manipulation, no conditionals, built to run builds as fast as possible. That constraint creates a job opening for a higher-level generator. Netsuke fills it.
+                    Build systems have two distinct jobs: figuring out <em>which</em> targets, flags, and dependencies exist, and running the resulting commands incrementally in parallel. Doing both at once makes plans harder to inspect and slows down no-op rebuilds.
                 </p>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    The manifest describes the <em>what</em> and <em>why</em> of a build &mdash; the project's structure, its logical rules, its configurable parameters. Netsuke compiles that description into a low-level execution plan that Ninja understands. Netsuke manages build logic; Ninja manages execution. Every other design decision follows from that separation.
+                    Ninja deliberately leaves planning out &mdash; it describes itself as an assembler for build systems, with no string manipulation or conditionals. Netsuke handles the planning half: it reads a YAML manifest, resolves variables and templates up front, validates the dependency graph, and emits a static <code>build.ninja</code> file for Ninja to run.
                 </p>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
@@ -38,7 +38,7 @@
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
                         <h3 class="font-bold text-base-content mb-2 flex items-center"><span class="iconify text-accent mr-2" data-icon="carbon:lightning" aria-hidden="true"></span> Ninja: the assembler</h3>
-                        <p class="text-sm text-charcoal-mid">Executes a pre-computed static graph with maximum parallelism. No runtime queries, no surprises. All the running happens here.</p>
+                        <p class="text-sm text-charcoal-mid">Executes the pre-computed static graph in parallel without runtime template evaluation. All execution and incremental tracking live here.</p>
                     </div>
                 </div>
             </section>
@@ -110,7 +110,7 @@
                     Netsuke's answer: all dynamic logic is fully evaluated <em>before</em> Ninja is ever invoked. Templating, iteration, and conditionals belong to the compile phase; the execution phase sees only literal paths and literal commands. The transition point is the intermediate representation &mdash; a static snapshot of the build plan after every Jinja decision has been made.
                 </p>
                 <p class="text-charcoal-mid max-w-3xl">
-                    This is why the pipeline has six stages rather than two. The mandate draws a clean boundary between the user-facing logic layer and the machine-facing execution layer, and everything on the user's side of that line stays inspectable: run <code>netsuke generate</code> and read the plan before anything executes.
+                    This is why the pipeline has six stages rather than two. The mandate draws a clean boundary between the user-facing logic layer and the machine-facing execution layer: run <code>netsuke generate</code> and inspect the plan before Ninja runs any build recipe. (Manifest evaluation still runs any template helpers the file calls &mdash; such as <code>fetch()</code>, <code>shell()</code>, or <code>env()</code> &mdash; under their configured policies, so review untrusted manifests before generating a plan.)
                 </p>
             </section>
 
@@ -118,7 +118,7 @@
             <section id="ir" class="mb-16 pt-10 border-t border-stone-light">
                 <h2 class="font-serif text-2xl font-bold text-base-content mb-6">The intermediate representation</h2>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    The IR is the build graph with nothing left to decide: fully resolved, validated, and canonical. It is also a deliberate decoupling layer between the YAML front-end and the Ninja back-end &mdash; the object code of the Netsuke compiler.
+                    Between reading YAML and writing <code>build.ninja</code>, Netsuke builds a single in-memory snapshot of the resolved build graph &mdash; an intermediate representation (IR) with every path, command, and dependency already decided and validated. Keeping that layer independent of both YAML and Ninja syntax decouples the two halves of the tool.
                 </p>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">

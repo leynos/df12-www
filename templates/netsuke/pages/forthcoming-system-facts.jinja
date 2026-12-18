@@ -28,7 +28,7 @@
                         <li class="flex items-start"><span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span> <span><strong>Not in v{{ netsuke_version }}.</strong> No template variable, global, command, or configuration key exposes host facts today. Nothing on this page is implemented.</span></li>
                         <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs" data-icon="carbon:document" aria-hidden="true"></span> <span><strong>A proposed RFC.</strong> <a href="https://github.com/leynos/netsuke/blob/main/docs/rfcs/rfc-0029-first-class-host-facts.md" class="hm-link">RFC 0029, &ldquo;First-class host facts&rdquo;</a>, created on 25 September 2026, reached <code>main</code> in <a href="https://github.com/leynos/netsuke/pull/802" class="hm-link">PR #802</a> with status <em>Proposed</em>. Merging it did not accept it: accepting it, and recording an ADR, is itself roadmap task 30.1.1. It replaces the maintainer&rsquo;s sketch this page was first written from.</span></li>
                         <li class="flex items-start"><span class="iconify text-primary mt-1 mr-2 text-xs" data-icon="carbon:task" aria-hidden="true"></span> <span><strong>Planned as roadmap phase 30.</strong> <a href="https://github.com/leynos/netsuke/blob/main/docs/roadmap.md#30-opt-in-host-facts-without-hidden-discovery" class="hm-link">&ldquo;Opt-in host facts without hidden discovery&rdquo;</a> has five steps and fifteen tasks, none ticked.</span></li>
-                        <li class="flex items-start"><span class="iconify text-primary mt-1 mr-2 text-xs" data-icon="carbon:tag" aria-hidden="true"></span> <span><strong>Intended near the front of v0.1.1.</strong> The RFC&rsquo;s release disposition is &ldquo;post-v0.1.0&rdquo; and leaves release assignment to review; phase 30 names no release and adds no v0.1.0 gate. The v0.1.1 aim is the maintainers&rsquo; stated intent, not a scheduled commitment.</span></li>
+                        <li class="flex items-start"><span class="iconify text-primary mt-1 mr-2 text-xs" data-icon="carbon:tag" aria-hidden="true"></span> <span><strong>Preview targeted at v0.2.0.</strong> The RFC&rsquo;s release disposition is &ldquo;post-v0.1.0&rdquo; and leaves release assignment to review; the v0.2.0 target is the maintainers&rsquo; current plan, not a scheduled commitment.</span></li>
                     </ul>
                 </div>
             </section>
@@ -47,16 +47,16 @@
                 </blockquote>
                 <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Ansible, with dispositions</h3>
-                        <p class="text-xs text-charcoal-mid">Ansible&rsquo;s gathered facts are the prior art: one namespace, readable in templates and conditions. The RFC keeps that and the split between choosing what to collect and filtering what to show, and rejects the rest &mdash; see <a href="#alternatives" class="hm-link">roads not taken</a>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Ansible, with dispositions</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Ansible&rsquo;s gathered facts are the prior art: one namespace, readable in templates and conditions. The RFC keeps that and the split between choosing what to collect and filtering what to show, and rejects the rest &mdash; see <a href="#alternatives" class="hm-link">roads not taken</a>.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">No hidden I/O</h3>
-                        <p class="text-xs text-charcoal-mid">&ldquo;No fact collector launches a shell, performs a network request, reads the process environment, or executes local fact files.&rdquo; The default group reads nothing at all: its values come from the running binary.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">No hidden I/O</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">&ldquo;No fact collector launches a shell, performs a network request, reads the process environment, or executes local fact files.&rdquo; The default group reads nothing at all: its values come from the running binary.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Small on purpose</h3>
-                        <p class="text-xs text-charcoal-mid">An unrestricted inventory would bring &ldquo;hidden I/O, identifying data, stale observations, graph changes caused by load, and incorrect cross-compilation decisions&rdquo;. Three groups, fifteen fields, and a closed vocabulary.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Small on purpose</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">An unrestricted inventory would bring &ldquo;hidden I/O, identifying data, stale observations, graph changes caused by load, and incorrect cross-compilation decisions&rdquo;. Three groups, fifteen fields, and a closed vocabulary.</p>
                     </div>
                 </div>
             </section>
@@ -103,7 +103,7 @@ host_facts:
     - distribution
 {% endraw %}{% endfilter %}
                         </div>
-                        <ul class="space-y-2 text-xs text-charcoal-mid">
+                        <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li><strong>Two keys only.</strong> <code>schema</code> is required; <code>gather</code> is a non-empty, duplicate-free list of literal group names that must include <code>platform</code>.</li>
                             <li><strong>Closed vocabulary.</strong> No wildcard, negation, Jinja, or environment interpolation, and no <code>all</code>, so an upgrade cannot silently broaden collection. Unknown keys, versions, and groups fail before any provider runs.</li>
                             <li><strong>A new format version.</strong> The opt-in needs an additive manifest-format version, allocated at implementation time; the examples deliberately omit a <code>netsuke_version</code>. Older Netsuke must reject the field, not ignore it.</li>
@@ -112,12 +112,12 @@ host_facts:
                 </div>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">The authority ceiling (&sect;5.2)</h3>
-                        <p class="text-xs text-charcoal-mid">&ldquo;The project requests groups; it cannot grant collection authority.&rdquo; Trusted operator configuration and explicit command-line choices set the allow-list, through the existing OrthoConfig provenance path under the proposed key <code>host_fact_policy.allowed_groups</code>. The default grant is <code>platform</code> alone. Asking for <code>distribution</code> or <code>kernel</code> without a grant fails before any I/O, naming the denied group and the fix. Operators may deny <code>platform</code> too, denials outrank requests, and no environment variable is assigned that could spoof a value.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">The authority ceiling (&sect;5.2)</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">&ldquo;The project requests groups; it cannot grant collection authority.&rdquo; Trusted operator configuration and explicit command-line choices set the allow-list, through the existing OrthoConfig provenance path under the proposed key <code>host_fact_policy.allowed_groups</code>. The default grant is <code>platform</code> alone. Asking for <code>distribution</code> or <code>kernel</code> without a grant fails before any I/O, naming the denied group and the fix. Operators may deny <code>platform</code> too, denials outrank requests, and no environment variable is assigned that could spoof a value.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">An immutable namespace (&sect;5.3)</h3>
-                        <p class="text-xs text-charcoal-mid">Once opted in, <code>host</code> is reserved throughout evaluation. Root and per-entry variables, loop bindings, macro parameters, imports, and local Jinja assignments may not shadow it &mdash; validation covers every binding site, not only <code>vars.host</code> &mdash; and item or attribute mutation is rejected. Without the opt-in there is no warning and no migration, and the unchanged quickstart is an acceptance fixture.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">An immutable namespace (&sect;5.3)</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Once opted in, <code>host</code> is reserved throughout evaluation. Root and per-entry variables, loop bindings, macro parameters, imports, and local Jinja assignments may not shadow it &mdash; validation covers every binding site, not only <code>vars.host</code> &mdash; and item or attribute mutation is rejected. Without the opt-in there is no warning and no migration, and the unchanged quickstart is an acceptance fixture.</p>
                     </div>
                 </div>
             </section>
@@ -157,14 +157,14 @@ host_facts:
                 </div>
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Distribution: opt-in, granted (&sect;6.2)</h3>
-                        <p class="text-xs text-charcoal-mid mb-2"><code>host.distribution.id</code>, <code>.id_like</code>, <code>.version_id</code>, and <code>.name</code>, each nullable, from Linux <code>os-release</code>: <code>/etc/os-release</code> first, <code>/usr/lib/os-release</code> only if that is missing, never merged, never sourced in a shell.</p>
-                        <p class="text-xs text-charcoal-mid">Bounded throughout: 64&nbsp;KiB read, 256-byte strings, 16 <code>id_like</code> entries, at most eight symlink hops. The file is opened non-blocking and type-checked on the open handle, so a FIFO fails as <code>host_fact_source_invalid</code> instead of stalling. Off Linux the group is <code>unsupported</code>: no registry crawl, no <code>lsb_release</code>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Distribution: opt-in, granted (&sect;6.2)</h3>
+                        <p class="text-sm text-charcoal-mid mb-2 leading-relaxed"><code>host.distribution.id</code>, <code>.id_like</code>, <code>.version_id</code>, and <code>.name</code>, each nullable, from Linux <code>os-release</code>: <code>/etc/os-release</code> first, <code>/usr/lib/os-release</code> only if that is missing, never merged, never sourced in a shell.</p>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Bounded throughout: 64&nbsp;KiB read, 256-byte strings, 16 <code>id_like</code> entries, at most eight symlink hops. The file is opened non-blocking and type-checked on the open handle, so a FIFO fails as <code>host_fact_source_invalid</code> instead of stalling. Off Linux the group is <code>unsupported</code>: no registry crawl, no <code>lsb_release</code>.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Kernel: opt-in, granted (&sect;6.3)</h3>
-                        <p class="text-xs text-charcoal-mid mb-2"><code>host.kernel.name</code>, <code>.release</code>, and <code>.native_arch</code>, each a string or null, read through OS-native APIs without executing <code>uname</code>, <code>ver</code>, or PowerShell.</p>
-                        <p class="text-xs text-charcoal-mid"><code>native_arch</code> is filled only when the adapter can establish it under translation, and is never a copy of <code>host.arch</code>. Release text is opaque: no SemVer ordering is implied. Platform, kernel, and distribution may legitimately disagree inside a container; they are never merged into one identity.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Kernel: opt-in, granted (&sect;6.3)</h3>
+                        <p class="text-sm text-charcoal-mid mb-2 leading-relaxed"><code>host.kernel.name</code>, <code>.release</code>, and <code>.native_arch</code>, each a string or null, read through OS-native APIs without executing <code>uname</code>, <code>ver</code>, or PowerShell.</p>
+                        <p class="text-sm text-charcoal-mid leading-relaxed"><code>native_arch</code> is filled only when the adapter can establish it under translation, and is never a copy of <code>host.arch</code>. Release text is opaque: no SemVer ordering is implied. Platform, kernel, and distribution may legitimately disagree inside a container; they are never merged into one identity.</p>
                     </div>
                 </div>
                 <h3 class="font-bold text-base-content mb-3 text-sm uppercase tracking-wide">Missing, denied, and invalid are different (&sect;6.4)</h3>
@@ -208,11 +208,11 @@ actions:
                         </div>
                     </div>
                 </div>
-                <p class="text-xs text-charcoal-mid mb-8 max-w-3xl">The right-hand panel applies the RFC&rsquo;s <code>when</code> pattern to the left-hand action; the action itself is this page&rsquo;s, not the RFC&rsquo;s. Where the question is a suffix rather than a branch, the RFC&rsquo;s own <code>"fixture-test{{ '{{' }} host.exe_suffix {{ '}}' }}"</code> folds two per-platform names into one.</p>
+                <p class="text-sm text-charcoal-mid mb-8 max-w-3xl leading-relaxed">The right-hand panel applies the RFC&rsquo;s <code>when</code> pattern to the left-hand action; the action itself is this page&rsquo;s, not the RFC&rsquo;s. Where the question is a suffix rather than a branch, the RFC&rsquo;s own <code>"fixture-test{{ '{{' }} host.exe_suffix {{ '}}' }}"</code> folds two per-platform names into one.</p>
                 <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Collect once (&sect;7.1)</h3>
-                        <ol class="space-y-1 text-xs text-charcoal-mid list-decimal pl-4">
+                        <h3 class="font-bold text-base-content mb-2 text-base">Collect once (&sect;7.1)</h3>
+                        <ol class="space-y-1 text-sm text-charcoal-mid list-decimal pl-4">
                             <li>Parse the literal opt-in and request.</li>
                             <li>Validate names, schema, bindings, and the operator ceiling.</li>
                             <li>Construct the selected providers.</li>
@@ -221,15 +221,15 @@ actions:
                             <li>Inject a read-only projection.</li>
                             <li>Reuse it for expansion, validation, planning, and output.</li>
                         </ol>
-                        <p class="text-xs text-charcoal-mid mt-2">Field access does no I/O. There is no mid-build refresh and no fact task in the Ninja graph.</p>
+                        <p class="text-sm text-charcoal-mid mt-2 leading-relaxed">Field access does no I/O. There is no mid-build refresh and no fact task in the Ninja graph.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Data, not trusted source (&sect;7.2)</h3>
-                        <p class="text-xs text-charcoal-mid">Facts may appear in value templates and <code>when</code> expressions, but not in an include path, bundle URL, Git ref, or any field whose own RFC requires a literal. A fact is &ldquo;never pre-quoted shell source or a filesystem capability&rdquo;: values from system files stay untrusted through rendering, and legacy shell recipes keep their quoting protections. Changing <code>cwd</code>, capturing output, or overlaying a child&rsquo;s environment cannot alter the frozen facts; there is no <code>set_fact</code> channel back.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Data, not trusted source (&sect;7.2)</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Facts may appear in value templates and <code>when</code> expressions, but not in an include path, bundle URL, Git ref, or any field whose own RFC requires a literal. A fact is &ldquo;never pre-quoted shell source or a filesystem capability&rdquo;: values from system files stay untrusted through rendering, and legacy shell recipes keep their quoting protections. Changing <code>cwd</code>, capturing output, or overlaying a child&rsquo;s environment cannot alter the frozen facts; there is no <code>set_fact</code> channel back.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Includes and bundles (&sect;7.3)</h3>
-                        <p class="text-xs text-charcoal-mid">Every local fragment shares the importing root&rsquo;s snapshot, and an included file may not request collection. A bundle may declare that it needs an already selected group, but cannot widen the request or the grant; missing required facts fail before the bundle renders. A bundle sees the importing planner, not its publisher. Both depend on the <a href="{{ fc.href('modules') }}" class="hm-link">modules</a> work.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Includes and bundles (&sect;7.3)</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Every local fragment shares the importing root&rsquo;s snapshot, and an included file may not request collection. A bundle may declare that it needs an already selected group, but cannot widen the request or the grant; missing required facts fail before the bundle renders. A bundle sees the importing planner, not its publisher. Both depend on the <a href="{{ fc.href('modules') }}" class="hm-link">modules</a> work.</p>
                     </div>
                 </div>
             </section>
@@ -240,7 +240,7 @@ actions:
                 </h2>
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
                     <div class="min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Target discovery stays non-disclosing (&sect;8.1)</h3>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Target discovery stays non-disclosing (&sect;8.1)</h3>
                         <p class="text-sm text-charcoal-mid mb-4"><code>netsuke help targets</code> collects no facts by default. If discovery meets a <code>host</code> reference in metadata or a <code>when</code>, it returns <code>host_facts_disabled_in_query</code>: it must not guess a platform, hide targets, or present an incomplete list as complete. Consent is per invocation, and a project setting cannot give it:</p>
                         <p class="text-xs font-mono uppercase tracking-wide text-primary-text mb-2">Proposed command, RFC 0029 &sect;8.1</p>
                         <div class="bg-base-content rounded-lg p-4 overflow-x-auto min-w-0 [contain:inline-size]" tabindex="0">
@@ -248,10 +248,10 @@ actions:
 $ netsuke help targets --host-facts
 {% endfilter %}
                         </div>
-                        <p class="text-xs text-charcoal-mid mt-3">With consent it gathers exactly the requested groups within the ceiling, and still renders no recipes and permits no <code>env()</code>, <code>which()</code>, command, or network helper. This differs from <code>env()</code> today, whose guarded entries are kept and marked conditional; the RFC accepts an actionable error instead of symbolic evaluation.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">With consent it gathers exactly the requested groups within the ceiling, and still renders no recipes and permits no <code>env()</code>, <code>which()</code>, command, or network helper. This differs from <code>env()</code> today, whose guarded entries are kept and marked conditional; the RFC accepts an actionable error instead of symbolic evaluation.</p>
                     </div>
                     <div class="min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Standalone inspection (&sect;8.2)</h3>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Standalone inspection (&sect;8.2)</h3>
                         <p class="text-sm text-charcoal-mid mb-4">A read-only <code>facts</code> command needs no Netsukefile and reads only trusted operator configuration. <code>--gather</code> chooses what is collected; repeated <code>--filter</code> chooses only what is shown.</p>
                         <p class="text-xs font-mono uppercase tracking-wide text-primary-text mb-2">Proposed commands, RFC 0029 &sect;8.2</p>
                         <div class="bg-base-content rounded-lg p-4 overflow-x-auto min-w-0 [contain:inline-size]" tabindex="0">
@@ -260,12 +260,12 @@ $ netsuke facts
 $ netsuke --json facts --gather platform --filter os --filter arch
 {% endfilter %}
                         </div>
-                        <p class="text-xs text-charcoal-mid mt-3">The JSON envelope carries <code>schema_version</code>, <code>scope: planner_process</code>, <code>collected_groups</code>, <code>facts</code>, group outcomes, and bounded provider identifiers. A schema-description option returns the field catalogue without collecting anything. The command and flag spellings are still open for review (&sect;14.6).</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">The JSON envelope carries <code>schema_version</code>, <code>scope: planner_process</code>, <code>collected_groups</code>, <code>facts</code>, group outcomes, and bounded provider identifiers. A schema-description option returns the field catalogue without collecting anything. The command and flag spellings are still open for review (&sect;14.6).</p>
                     </div>
                 </div>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:locked" aria-hidden="true"></span>
-                    <div class="text-xs text-charcoal-mid space-y-2">
+                    <div class="text-sm text-charcoal-mid space-y-2 leading-relaxed">
                         <p><strong>Data minimization (&sect;8.3).</strong> The catalogue excludes hostnames, addresses, network interfaces, usernames, home directories, machine IDs, serial numbers, environment dumps, SSH keys, package inventories, timestamps, uptime, and filesystem inventories. Raw provider documents never appear in diagnostics, and telemetry labels use only registered group, provider, and outcome categories.</p>
                         <p>&ldquo;Observation provenance is not attestation.&rdquo; A container image or a compromised host can report misleading data, and a hash proves equality, not truth.</p>
                     </div>
@@ -282,16 +282,16 @@ $ netsuke --json facts --gather platform --filter os --filter arch
                 </p>
                 <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">A semantic digest (&sect;9.1)</h3>
-                        <p class="text-xs text-charcoal-mid">Versioned, over the schema, selected groups, normalized values, and group outcomes; keys sorted, sequence order kept, null distinct from empty. Timestamps, durations, source paths, localization, and diagnostic text are excluded. Every selected group is fingerprinted, used or not: conservative, and not dependent on a textual scan for <code>host</code>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">A semantic digest (&sect;9.1)</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Versioned, over the schema, selected groups, normalized values, and group outcomes; keys sorted, sequence order kept, null distinct from empty. Timestamps, durations, source paths, localization, and diagnostic text are excluded. Every selected group is fingerprinted, used or not: conservative, and not dependent on a textual scan for <code>host</code>.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">No stale Ninja work (&sect;9.2)</h3>
-                        <p class="text-xs text-charcoal-mid">The digest enters the generated plan&rsquo;s identity and each edge&rsquo;s command signature, not a Ninja comment, so a changed fact invalidates affected work even when the command text is unchanged. No persistent fact cache ships; serialized snapshots are provenance or test fixtures only.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">No stale Ninja work (&sect;9.2)</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">The digest enters the generated plan&rsquo;s identity and each edge&rsquo;s command signature, not a Ninja comment, so a changed fact invalidates affected work even when the command text is unchanged. No persistent fact cache ships; serialized snapshots are provenance or test fixtures only.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Planning versus execution host (&sect;9.3)</h3>
-                        <p class="text-xs text-charcoal-mid">An exported or reused plan records its facts scope and digest, and Netsuke checks it before running; a mismatch is <code>host_plan_context_mismatch</code> and requires regeneration, never a silent re-plan midway. Running an exported file under Ninja directly bypasses that check, and the RFC says so rather than claiming a guarantee.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Planning versus execution host (&sect;9.3)</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">An exported or reused plan records its facts scope and digest, and Netsuke checks it before running; a mismatch is <code>host_plan_context_mismatch</code> and requires regeneration, never a silent re-plan midway. Running an exported file under Ninja directly bypasses that check, and the RFC says so rather than claiming a guarantee.</p>
                     </div>
                 </div>
             </section>
@@ -338,20 +338,20 @@ $ netsuke --json facts --gather platform --filter os --filter arch
                 </h2>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Resource and capability facts, deferred (&sect;10)</h3>
-                        <p class="text-xs text-charcoal-mid">No <code>host.jobs</code>, free memory, or load. &ldquo;Neither a processor count nor a memory total establishes available build budget.&rdquo; Nothing changes <code>-j</code>, Ninja pools, or RFC 0024&rsquo;s contention classes. Filesystem features, libc compatibility, executable presence, virtualization, and network reachability need their own probes; none is inferred from <code>host.os</code>. Roadmap 30.5.1 decides later whether any earns an RFC.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Resource and capability facts, deferred (&sect;10)</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">No <code>host.jobs</code>, free memory, or load. &ldquo;Neither a processor count nor a memory total establishes available build budget.&rdquo; Nothing changes <code>-j</code>, Ninja pools, or RFC 0024&rsquo;s contention classes. Filesystem features, libc compatibility, executable presence, virtualization, and network reachability need their own probes; none is inferred from <code>host.os</code>. Roadmap 30.5.1 decides later whether any earns an RFC.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Not the recipe interpreter (&sect;4.2)</h3>
-                        <p class="text-xs text-charcoal-mid">&ldquo;<code>host.family == 'unix'</code> does not prove that Bash exists; <code>host.os == 'windows'</code> does not prove that PowerShell or Git Bash is configured.&rdquo; Shell choice stays with RFC 0011 and the <a href="{{ fc.href('structured-commands') }}" class="hm-link">structured commands</a> work; tool presence stays with resolvers or the <a href="{{ fc.href('states') }}" class="hm-link">managed states and probes</a> proposal.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Not the recipe interpreter (&sect;4.2)</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">&ldquo;<code>host.family == 'unix'</code> does not prove that Bash exists; <code>host.os == 'windows'</code> does not prove that PowerShell or Git Bash is configured.&rdquo; Shell choice stays with RFC 0011 and the <a href="{{ fc.href('structured-commands') }}" class="hm-link">structured commands</a> work; tool presence stays with resolvers or the <a href="{{ fc.href('states') }}" class="hm-link">managed states and probes</a> proposal.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Not the target (&sect;4.3)</h3>
-                        <p class="text-xs text-charcoal-mid">&ldquo;Observations never select a target triple automatically.&rdquo; Artefact names and compiler targets come from declared inputs &mdash; see <a href="{{ fc.href('typed-inputs') }}" class="hm-link">typed inputs</a> &mdash; unless an action deliberately builds for the planner&rsquo;s own platform.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Not the target (&sect;4.3)</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">&ldquo;Observations never select a target triple automatically.&rdquo; Artefact names and compiler targets come from declared inputs &mdash; see <a href="{{ fc.href('typed-inputs') }}" class="hm-link">typed inputs</a> &mdash; unless an action deliberately builds for the planner&rsquo;s own platform.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Not remote</h3>
-                        <p class="text-xs text-charcoal-mid">Scope is local planning. A command that invokes SSH, a container engine, an emulator, or a cross-compiler receives no implicit remote facts; a future remote executor needs its own platform contract, &ldquo;not a fake override of local <code>host</code>&rdquo;.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Not remote</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Scope is local planning. A command that invokes SSH, a container engine, an emulator, or a cross-compiler receives no implicit remote facts; a future remote executor needs its own platform contract, &ldquo;not a fake override of local <code>host</code>&rdquo;.</p>
                     </div>
                 </div>
             </section>
@@ -411,16 +411,16 @@ $ netsuke --json facts --gather platform --filter os --filter arch
                 </h2>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-success-text mb-3 text-sm">Existing</h3>
-                        <ul class="space-y-2 text-xs text-charcoal-mid">
+                        <h3 class="font-bold text-success-text mb-3 text-base">Existing</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li>The <code>command_available</code> example in the user&rsquo;s guide is an executed documentation test, run against stub commands and a controlled <code>PATH</code>.</li>
                             <li><code>env()</code> and <code>now()</code> read injected seams, so tests control them without mutating the process environment or the clock &mdash; the pattern ADR-008 requires and the RFC&rsquo;s provider seam follows.</li>
                             <li>Target discovery already refuses host-inspecting helpers; the RFC keeps that boundary rather than loosening it.</li>
                         </ul>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-warning-text mb-3 text-sm">Planned (&sect;11, &sect;13.2)</h3>
-                        <ul class="space-y-2 text-xs text-charcoal-mid">
+                        <h3 class="font-bold text-warning-text mb-3 text-base">Planned (&sect;11, &sect;13.2)</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li>A <code>FixedHostFactsProvider</code> with no fallback to real host APIs: fixed Linux, macOS, Windows, and other-platform snapshots render identically on every runner, with no <code>set_var</code> and no <code>uname</code>.</li>
                             <li>Counting providers prove one collection per group; denied and unselected groups perform zero native or filesystem operations.</li>
                             <li>A parser corpus for <code>os-release</code> &mdash; quotes, escapes, duplicates, invalid UTF-8, NUL, oversize, symlink cycles, a FIFO &mdash; plus bounded fuzzing from a finite seed corpus.</li>
@@ -458,7 +458,7 @@ $ netsuke --json facts --gather platform --filter os --filter arch
                 </ul>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:help" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid"><strong>Where the RFC is silent.</strong> It says nothing about screen readers, the ASCII or emoji output themes, or how &ldquo;visibly distinct&rdquo; null, empty, and unsupported values are spoken rather than seen. Nor does it describe how <code>host_facts_disabled_in_query</code> reads in <code>help targets</code> output beside today&rsquo;s <code>[? conditional]</code> markers. Those are gaps to settle during review, not promises.</p>
+                    <p class="text-sm text-charcoal-mid leading-relaxed"><strong>Where the RFC is silent.</strong> It says nothing about screen readers, the ASCII or emoji output themes, or how &ldquo;visibly distinct&rdquo; null, empty, and unsupported values are spoken rather than seen. Nor does it describe how <code>host_facts_disabled_in_query</code> reads in <code>help targets</code> output beside today&rsquo;s <code>[? conditional]</code> markers. Those are gaps to settle during review, not promises.</p>
                 </div>
             </section>
 

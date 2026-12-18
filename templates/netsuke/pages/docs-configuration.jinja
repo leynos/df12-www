@@ -32,7 +32,7 @@
 
                 <div class="bg-warning/5 border border-warning/30 rounded-lg p-4 flex items-start mb-6 max-w-3xl">
                     <span class="iconify text-warning mt-0.5 mr-3 shrink-0" data-icon="carbon:warning-alt-filled" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed min-w-0 wrap-anywhere">
                         <strong class="text-base-content">Upgrading from a beta:</strong> since v0.1.0, automatic discovery checks every user location before any system location, and the two are never merged. On Unix, with <code>XDG_CONFIG_HOME</code> unset, <code>$HOME/.netsuke.toml</code> and <code>$HOME/.config/netsuke/config.toml</code> now outrank <code>/etc/xdg</code>.
                         If a restriction such as <code>fetch_default_deny</code>, <code>env_block_var</code>, or <code>env_allow_var</code> lives only in a system file and a user file also exists, copy it into the user file: the user file replaces the system file, and a restriction left only in the system file no longer applies.
                     </p>
@@ -40,7 +40,7 @@
 
                 <div class="bg-warning/5 border border-warning/30 rounded-lg p-4 flex items-start mb-6 max-w-3xl">
                     <span class="iconify text-warning mt-0.5 mr-3 shrink-0" data-icon="carbon:warning-alt-filled" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed">
                         <strong class="text-base-content">Note:</strong> The keys below mirror <code>docs/sample-netsuke.toml</code> in the repository as of v{{ netsuke_version }}.
                         Netsuke is still pre-1.0 &mdash; some key names and default values may change in a later release.
                         Check the <a href="https://github.com/leynos/netsuke" class="hm-link">project repository</a> for the latest status.
@@ -49,15 +49,15 @@
 
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm flex items-center">
+                        <h3 class="font-bold text-base-content mb-3 text-base flex items-center">
                             <span class="iconify mr-2 text-primary" data-icon="carbon:document" aria-hidden="true"></span> Config file discovery
                         </h3>
-                        <p class="text-xs text-charcoal-mid mb-3">An explicit selector bypasses discovery entirely. Selectors are checked in this order:</p>
+                        <p class="text-sm text-charcoal-mid mb-3 leading-relaxed">An explicit selector bypasses discovery entirely. Selectors are checked in this order:</p>
                         <ol class="space-y-1 text-xs font-mono text-charcoal-mid list-decimal list-inside">
                             <li><code>--config /path/to/file.toml</code> (CLI flag)</li>
                             <li><code>NETSUKE_CONFIG=/path/to/file.toml</code> (environment)</li>
                         </ol>
-                        <p class="text-xs text-charcoal-mid mt-3 mb-3">Without a selector, Netsuke checks every user location before any system location, in this order on every platform, and the first file found wins:</p>
+                        <p class="text-sm text-charcoal-mid mt-3 mb-3 leading-relaxed">Without a selector, Netsuke checks every user location before any system location, in this order on every platform, and the first file found wins:</p>
                         <ol class="space-y-1 text-xs font-mono text-charcoal-mid list-decimal list-inside break-words">
                             <li><code>$XDG_CONFIG_HOME/netsuke/config.toml</code></li>
                             <li><code>$XDG_CONFIG_HOME/.netsuke.toml</code></li>
@@ -69,15 +69,15 @@
                             <li><code>$HOME/.config/.netsuke.toml</code></li>
                             <li><code>$HOME/.netsuke.toml</code></li>
                         </ol>
-                        <p class="text-xs text-charcoal-mid mt-3">A location variable that is unset, empty, or not an absolute path is skipped, so the configuration that applies cannot depend on the directory Netsuke was run from. On Windows a rooted value with no drive, such as <code>\config</code>, is skipped for the same reason. <code>HOME</code> supplies the home directory when it is an absolute path; otherwise <code>USERPROFILE</code> does.</p>
-                        <p class="text-xs text-charcoal-mid mt-3">System configuration is consulted only when no user file exists. On Unix the system scope is each directory in <code>$XDG_CONFIG_DIRS</code>, defaulting to <code>/etc/xdg</code>, looking for <code>netsuke/config.toml</code> and <code>.netsuke.toml</code>. Netsuke then appends <code>.netsuke.toml</code> from the project directory selected by <code>-C/--directory</code>. Discovery runs once and is cached for the rest of the command.</p>
-                        <p class="text-xs text-charcoal-mid mt-3">CLI-only controls such as <code>--config</code>, <code>--directory</code>, and subcommands are not read from configuration files. <code>--directory</code> does not rebase a relative <code>--config</code> or <code>NETSUKE_CONFIG</code> path; pass an absolute selector when it must not depend on the invoking directory.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">A location variable that is unset, empty, or not an absolute path is skipped, so the configuration that applies cannot depend on the directory Netsuke was run from. On Windows a rooted value with no drive, such as <code>\config</code>, is skipped for the same reason. <code>HOME</code> supplies the home directory when it is an absolute path; otherwise <code>USERPROFILE</code> does.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">System configuration is consulted only when no user file exists. On Unix the system scope is each directory in <code>$XDG_CONFIG_DIRS</code>, defaulting to <code>/etc/xdg</code>, looking for <code>netsuke/config.toml</code> and <code>.netsuke.toml</code>. Netsuke then appends <code>.netsuke.toml</code> from the project directory selected by <code>-C/--directory</code>. Discovery runs once and is cached for the rest of the command.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">CLI-only controls such as <code>--config</code>, <code>--directory</code>, and subcommands are not read from configuration files. <code>--directory</code> does not rebase a relative <code>--config</code> or <code>NETSUKE_CONFIG</code> path; pass an absolute selector when it must not depend on the invoking directory.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm flex items-center">
+                        <h3 class="font-bold text-base-content mb-3 text-base flex items-center">
                             <span class="iconify mr-2 text-primary" data-icon="carbon:parameter" aria-hidden="true"></span> Environment variables
                         </h3>
-                        <p class="text-xs text-charcoal-mid mb-3">Each key has a <code>NETSUKE_</code> variable: the key in upper case. Variable names are matched without regard to ASCII case.</p>
+                        <p class="text-sm text-charcoal-mid mb-3 leading-relaxed">Each key has a <code>NETSUKE_</code> variable: the key in upper case. Variable names are matched without regard to ASCII case.</p>
                         <div class="space-y-1.5 text-xs font-mono break-words">
                             <div><code class="text-success-text">NETSUKE_JOBS</code>=<code class="text-warning-text">8</code></div>
                             <div><code class="text-success-text">NETSUKE_VERBOSE</code>=<code class="text-warning-text">1</code></div>
@@ -94,9 +94,9 @@
                             <div><code class="text-success-text">NETSUKE_ENV_BLOCK_VAR</code>=<code class="text-warning-text">'["GITHUB_TOKEN"]'</code></div>
                             <div><code class="text-success-text">NETSUKE_MANIFEST_FUEL</code>=<code class="text-warning-text">50000000</code></div>
                         </div>
-                        <p class="text-xs text-charcoal-mid mt-3">A list variable takes a single value, which becomes a one-element list, or a serialized JSON array. Booleans and policy values have their own spelling rules; see <a href="#value-spellings" class="hm-link">value spellings</a>.</p>
-                        <p class="text-xs text-charcoal-mid mt-3">Four variables are not configuration keys and have no file equivalent:</p>
-                        <ul class="space-y-1 text-xs text-charcoal-mid mt-2 list-disc list-inside">
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">A list variable takes a single value, which becomes a one-element list, or a serialized JSON array. Booleans and policy values have their own spelling rules; see <a href="#value-spellings" class="hm-link">value spellings</a>.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">Four variables are not configuration keys and have no file equivalent:</p>
+                        <ul class="space-y-1 text-sm text-charcoal-mid mt-2 list-disc list-inside">
                             <li><code>NETSUKE_CONFIG</code> selects a configuration file, as above.</li>
                             <li><code>NETSUKE_NINJA</code> overrides the Ninja executable used by <code>build</code> and <code>clean</code>: an executable name or an absolute path. Unset, empty, or non-UTF-8 values fall back to <code>ninja</code> on <code>PATH</code>.</li>
                             <li><code>NETSUKE_WHICH_WORKSPACE</code> set to <code>0</code>, <code>false</code>, or <code>off</code> (any case) switches off the explicit <code>cwd_mode="workspace-recursive"</code> search of <code>which</code> and <code>command_available</code>. A non-Unicode value also disables it and logs a warning; any other value, or none, leaves it available.</li>
@@ -107,19 +107,19 @@
 
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm flex items-center">
+                        <h3 class="font-bold text-base-content mb-3 text-base flex items-center">
                             <span class="iconify mr-2 text-primary" data-icon="carbon:warning" aria-hidden="true"></span> Broken files and long chains
                         </h3>
-                        <p class="text-xs text-charcoal-mid">When discovery finds no file, Netsuke uses its built-in defaults. A user file that exists but cannot be loaded &mdash; malformed TOML, an <code>extends</code> parent that is missing, or a symbolic link whose target is missing &mdash; stops discovery with a load error that names the file. Netsuke does not fall back to a system file, because that would silently replace the operator's own settings. System files keep the scan they had: a broken system file gives way to a later one and is reported only when no system file loads. An explicit <code>--config</code> or <code>NETSUKE_CONFIG</code> selection that is missing or invalid is an error; Netsuke does not fall back to discovery.</p>
-                        <p class="text-xs text-charcoal-mid mt-3">An <code>extends</code> chain may name at most 64 files, counting the file that starts it. A longer chain is rejected before the excess file is read, with a diagnostic naming the limit. An explicitly selected chain, a project chain, or a user chain fails the load; a chain reached only through automatic discovery is not fatal by itself, but when no candidate loads, discovery reports the first retained failure, which may belong to a different candidate. Flatten a longer chain by merging inherited values into fewer files.</p>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">When discovery finds no file, Netsuke uses its built-in defaults. A user file that exists but cannot be loaded &mdash; malformed TOML, an <code>extends</code> parent that is missing, or a symbolic link whose target is missing &mdash; stops discovery with a load error that names the file. Netsuke does not fall back to a system file, because that would silently replace the operator's own settings. System files keep the scan they had: a broken system file gives way to a later one and is reported only when no system file loads. An explicit <code>--config</code> or <code>NETSUKE_CONFIG</code> selection that is missing or invalid is an error; Netsuke does not fall back to discovery.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">An <code>extends</code> chain may name at most 64 files, counting the file that starts it. A longer chain is rejected before the excess file is read, with a diagnostic naming the limit. An explicitly selected chain, a project chain, or a user chain fails the load; a chain reached only through automatic discovery is not fatal by itself, but when no candidate loads, discovery reports the first retained failure, which may belong to a different candidate. Flatten a longer chain by merging inherited values into fewer files.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm flex items-center">
+                        <h3 class="font-bold text-base-content mb-3 text-base flex items-center">
                             <span class="iconify mr-2 text-primary" data-icon="carbon:folder-shared" aria-hidden="true"></span> When home is the project
                         </h3>
-                        <p class="text-xs text-charcoal-mid">If a user location is the project <code>.netsuke.toml</code> &mdash; <code>$HOME/.netsuke.toml</code> when Netsuke runs from <code>$HOME</code>, for example &mdash; Netsuke does not adopt it as the user file and does not consult the user locations after it. The system file is still consulted, so its <code>env_block_var</code> and <code>fetch_default_deny</code> restrictions keep applying, and the file is appended once as project configuration. Its <code>env_allow_var</code> and fetch allow entries stay quarantined as project policy.</p>
-                        <p class="text-xs text-charcoal-mid mt-3">In that layout, an allowlist that must restrict <code>env()</code> belongs in the system file, in <code>NETSUKE_ENV_ALLOW_VAR</code>, in a repeated <code>--env-allow-var</code>, or in an explicit <code>--config</code> file that is not the project configuration. Running from another directory also works, but change the project directory, not only the shell's: an invocation that still passes <code>-C "$HOME"</code> keeps the home dotfile as the project file.</p>
-                        <p class="text-xs text-charcoal-mid mt-3">On Windows, alternate spellings of one path, including short and long forms, are normalized before layers are compared, so a project file contributes one layer however it is reached.</p>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">If a user location is the project <code>.netsuke.toml</code> &mdash; <code>$HOME/.netsuke.toml</code> when Netsuke runs from <code>$HOME</code>, for example &mdash; Netsuke does not adopt it as the user file and does not consult the user locations after it. The system file is still consulted, so its <code>env_block_var</code> and <code>fetch_default_deny</code> restrictions keep applying, and the file is appended once as project configuration. Its <code>env_allow_var</code> and fetch allow entries stay quarantined as project policy.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">In that layout, an allowlist that must restrict <code>env()</code> belongs in the system file, in <code>NETSUKE_ENV_ALLOW_VAR</code>, in a repeated <code>--env-allow-var</code>, or in an explicit <code>--config</code> file that is not the project configuration. Running from another directory also works, but change the project directory, not only the shell's: an invocation that still passes <code>-C "$HOME"</code> keeps the home dotfile as the project file.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">On Windows, alternate spellings of one path, including short and long forms, are normalized before layers are compared, so a project file contributes one layer however it is reached.</p>
                     </div>
                 </div>
 
@@ -243,7 +243,7 @@ env_block_var = ["AWS_SECRET_ACCESS_KEY"]
                         </tbody>
                     </table>
                 </div>
-                <p class="text-xs text-charcoal-mid max-w-3xl">Builds compiled with the off-by-default <code>lint</code> Cargo feature also read a <code>[cmds.check]</code> table, whose <code>rule</code> and <code>fail_on</code> keys mirror the <code>netsuke check</code> flags. The v{{ netsuke_version }} release binaries, <code>cargo binstall</code>, and the MSI do not include <code>netsuke check</code>.</p>
+                <p class="text-sm text-charcoal-mid max-w-3xl leading-relaxed">Builds compiled with the off-by-default <code>lint</code> Cargo feature also read a <code>[cmds.check]</code> table, whose <code>rule</code> and <code>fail_on</code> keys mirror the <code>netsuke check</code> flags. The v{{ netsuke_version }} release binaries, <code>cargo binstall</code>, and the MSI do not include <code>netsuke check</code>.</p>
             </section>
 
             <section id="value-spellings" class="mb-20 pt-10 border-t border-stone-light">
@@ -258,26 +258,26 @@ env_block_var = ["AWS_SECRET_ACCESS_KEY"]
                 </p>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Booleans</h3>
-                        <p class="text-xs text-charcoal-mid">Boolean variables &mdash; <code>NETSUKE_VERBOSE</code>, <code>NETSUKE_JSON</code>, <code>NETSUKE_FETCH_DEFAULT_DENY</code>, <code>NETSUKE_TRUST_PROJECT_FETCH_POLICY</code>, and <code>NETSUKE_NO_INPUT</code> &mdash; accept exactly <code>true</code>, <code>false</code>, <code>1</code>, and <code>0</code>, with no surrounding whitespace and no case folding. Anything else is a validation error, not a silent fallback. A configuration file keeps strict Boolean typing, so <code>verbose = 1</code> is rejected there even though <code>NETSUKE_VERBOSE=1</code> is accepted.</p>
-                        <p class="text-xs text-charcoal-mid mt-3">Netsuke has no interactive mode and never prompts. <code>NETSUKE_NO_INPUT=0</code> parses to <code>false</code> and is then rejected, as is <code>no_input = false</code>, so only <code>true</code> and <code>1</code> are usable. Pass <code>--no-input</code> in automation to make the requirement explicit.</p>
+                        <h3 class="font-bold text-base-content mb-3 text-base">Booleans</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Boolean variables &mdash; <code>NETSUKE_VERBOSE</code>, <code>NETSUKE_JSON</code>, <code>NETSUKE_FETCH_DEFAULT_DENY</code>, <code>NETSUKE_TRUST_PROJECT_FETCH_POLICY</code>, and <code>NETSUKE_NO_INPUT</code> &mdash; accept exactly <code>true</code>, <code>false</code>, <code>1</code>, and <code>0</code>, with no surrounding whitespace and no case folding. Anything else is a validation error, not a silent fallback. A configuration file keeps strict Boolean typing, so <code>verbose = 1</code> is rejected there even though <code>NETSUKE_VERBOSE=1</code> is accepted.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">Netsuke has no interactive mode and never prompts. <code>NETSUKE_NO_INPUT=0</code> parses to <code>false</code> and is then rejected, as is <code>no_input = false</code>, so only <code>true</code> and <code>1</code> are usable. Pass <code>--no-input</code> in automation to make the requirement explicit.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Policy values</h3>
-                        <p class="text-xs text-charcoal-mid mb-3">Policy names match in any ASCII case on the command line, in a file, and in the environment, so <code>--color ALWAYS</code>, <code>color = "AlWaYs"</code>, and <code>NETSUKE_COLOR=ALWAYS</code> all mean <code>always</code>.</p>
-                        <ul class="space-y-1 text-xs text-charcoal-mid list-disc list-inside">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Policy values</h3>
+                        <p class="text-sm text-charcoal-mid mb-3 leading-relaxed">Policy names match in any ASCII case on the command line, in a file, and in the environment, so <code>--color ALWAYS</code>, <code>color = "AlWaYs"</code>, and <code>NETSUKE_COLOR=ALWAYS</code> all mean <code>always</code>.</p>
+                        <ul class="space-y-1 text-sm text-charcoal-mid list-disc list-inside">
                             <li><code>color</code>, <code>emoji</code>, <code>progress</code>: <code>auto</code>, <code>always</code>, or <code>never</code></li>
                             <li><code>accessibility</code>: <code>auto</code>, <code>on</code>, or <code>off</code></li>
                         </ul>
-                        <p class="text-xs text-charcoal-mid mt-3">Surrounding whitespace is not part of a spelling. A file string keeps it, so <code>color = " always "</code> is rejected; an unquoted environment value is trimmed, so <code>NETSUKE_COLOR=' always '</code> is accepted, while <code>NETSUKE_COLOR='" always "'</code> keeps its spaces and is rejected.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">Surrounding whitespace is not part of a spelling. A file string keeps it, so <code>color = " always "</code> is rejected; an unquoted environment value is trimmed, so <code>NETSUKE_COLOR=' always '</code> is accepted, while <code>NETSUKE_COLOR='" always "'</code> keeps its spaces and is rejected.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Lists</h3>
-                        <p class="text-xs text-charcoal-mid">A list variable accepts a single value, which becomes a one-element list, or a serialized JSON array: <code>NETSUKE_DEFAULT_TARGETS=hello.txt</code> and <code>NETSUKE_DEFAULT_TARGETS='["hello.txt","world.txt"]'</code> both work. An indexed spelling such as <code>NETSUKE_DEFAULT_TARGETS__0=hello.txt</code> is not a list form: the double underscore nests a map, and the merge rejects it with an invalid-type error. Replace it with a single value or a JSON array. <code>shells</code> is file-only, so <code>NETSUKE_SHELLS</code> and every <code>NETSUKE_SHELLS__…</code> spelling are rejected.</p>
+                        <h3 class="font-bold text-base-content mb-3 text-base">Lists</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A list variable accepts a single value, which becomes a one-element list, or a serialized JSON array: <code>NETSUKE_DEFAULT_TARGETS=hello.txt</code> and <code>NETSUKE_DEFAULT_TARGETS='["hello.txt","world.txt"]'</code> both work. An indexed spelling such as <code>NETSUKE_DEFAULT_TARGETS__0=hello.txt</code> is not a list form: the double underscore nests a map, and the merge rejects it with an invalid-type error. Replace it with a single value or a JSON array. <code>shells</code> is file-only, so <code>NETSUKE_SHELLS</code> and every <code>NETSUKE_SHELLS__…</code> spelling are rejected.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm"><code>NO_COLOR</code> and <code>TERM</code></h3>
-                        <p class="text-xs text-charcoal-mid"><code>NO_COLOR</code> counts as set only when it has a non-empty value; a bare <code>NO_COLOR=</code> leaves colour and accessible mode alone. With <code>color = "auto"</code>, a stream is styled only when it is a terminal, <code>TERM</code> is not <code>dumb</code>, and <code>NO_COLOR</code> is absent or empty. <code>--color always</code> overrides both hints for colour, but <code>TERM=dumb</code> still selects accessible mode under <code>accessibility = "auto"</code>; use <code>--accessibility off</code> to force standard output. See <a href="/netsuke/docs/cli/#accessible-output" class="hm-link">accessible output</a>.</p>
+                        <h3 class="font-bold text-base-content mb-3 text-base"><code>NO_COLOR</code> and <code>TERM</code></h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed"><code>NO_COLOR</code> counts as set only when it has a non-empty value; a bare <code>NO_COLOR=</code> leaves colour and accessible mode alone. With <code>color = "auto"</code>, a stream is styled only when it is a terminal, <code>TERM</code> is not <code>dumb</code>, and <code>NO_COLOR</code> is absent or empty. <code>--color always</code> overrides both hints for colour, but <code>TERM=dumb</code> still selects accessible mode under <code>accessibility = "auto"</code>; use <code>--accessibility off</code> to force standard output. See <a href="/netsuke/docs/cli/#accessible-output" class="hm-link">accessible output</a>.</p>
                     </div>
                 </div>
             </section>
@@ -291,25 +291,25 @@ env_block_var = ["AWS_SECRET_ACCESS_KEY"]
                 </p>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Fetch policy</h3>
-                        <p class="text-xs text-charcoal-mid">Project-chain <code>fetch_allow_scheme</code> and <code>fetch_allow_host</code> are ignored unless an operator sets <code>trust_project_fetch_policy</code>, which no project-chain file can set for itself. A project may turn <code>fetch_default_deny</code> on but not off, and its block entries always count. <a href="/netsuke/docs/security/#network-policy" class="hm-link">Network policy</a>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Fetch policy</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Project-chain <code>fetch_allow_scheme</code> and <code>fetch_allow_host</code> are ignored unless an operator sets <code>trust_project_fetch_policy</code>, which no project-chain file can set for itself. A project may turn <code>fetch_default_deny</code> on but not off, and its block entries always count. <a href="/netsuke/docs/security/#network-policy" class="hm-link">Network policy</a>.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm"><code>env()</code> access</h3>
-                        <p class="text-xs text-charcoal-mid">Project-chain <code>env_allow_var</code> entries are removed before the policy is composed, so they can neither widen the allowlist nor switch on default-deny. Project <code>env_block_var</code> entries accumulate. <a href="/netsuke/docs/security/#env-access" class="hm-link">Environment access</a>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base"><code>env()</code> access</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Project-chain <code>env_allow_var</code> entries are removed before the policy is composed, so they can neither widen the allowlist nor switch on default-deny. Project <code>env_block_var</code> entries accumulate. <a href="/netsuke/docs/security/#env-access" class="hm-link">Environment access</a>.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Evaluation budgets</h3>
-                        <p class="text-xs text-charcoal-mid">A project-chain value may lower a <code>manifest_*</code> ceiling but cannot raise one set by the defaults, user configuration, the environment, or the CLI. <a href="/netsuke/docs/security/#resource-budgets" class="hm-link">Resource budgets</a>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Evaluation budgets</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A project-chain value may lower a <code>manifest_*</code> ceiling but cannot raise one set by the defaults, user configuration, the environment, or the CLI. <a href="/netsuke/docs/security/#resource-budgets" class="hm-link">Resource budgets</a>.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Shell definitions</h3>
-                        <p class="text-xs text-charcoal-mid">A <code>[[shells]]</code> declaration in the project chain, in a file selected with <code>--config</code> or <code>NETSUKE_CONFIG</code>, or in the environment is rejected before a manifest is compiled. <a href="#shell-definitions" class="hm-link">Shell definitions</a>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Shell definitions</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A <code>[[shells]]</code> declaration in the project chain, in a file selected with <code>--config</code> or <code>NETSUKE_CONFIG</code>, or in the environment is rejected before a manifest is compiled. <a href="#shell-definitions" class="hm-link">Shell definitions</a>.</p>
                     </div>
                 </div>
                 <div class="bg-warning/5 border border-warning/30 rounded-lg p-4 flex items-start max-w-3xl">
                     <span class="iconify text-warning mt-0.5 mr-3 shrink-0" data-icon="carbon:warning-alt-filled" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed">
                         <strong class="text-base-content">Project blocklists must be arrays.</strong> Since v0.1.0, a project-chain <code>env_block_var</code> must be an array of strings and <code>fetch_block_host</code> an array of valid host patterns. A <code>null</code>, a scalar, an object, a non-finite float such as <code>nan</code> or <code>inf</code>, or an array with a bad element stops loading with a validation error naming the field, and no discovered file layer is merged. Earlier releases let such a value clear the operator's block entries. An empty array adds no restriction and removes none.
                     </p>
                 </div>
@@ -335,9 +335,9 @@ manifest_expanded_entries = 50000            # targets and actions after expansi
 manifest_expanded_bytes = 268435456          # 256 MiB retained by foreach entries
 {% endfilter %}
                 </div>
-                <p class="text-xs text-charcoal-mid max-w-3xl mb-3"><code>manifest_expanded_bytes</code> is new in v0.1.0: it charges a structural estimate of each <code>foreach</code> entry to one shared allowance, so a manifest that loaded under a beta can now exhaust it. <code>manifest_rendered_manifest_bytes</code> also bounds the paths substituted for delayed {% raw %}<code>{{ ins }}</code> and <code>{{ outs }}</code>{% endraw %} placeholders during graph construction, from one counter shared by every recipe.</p>
-                <p class="text-xs text-charcoal-mid max-w-3xl mb-3">A breach reports <code>Manifest resource budget exhausted</code> with the stage and limit, never template text or rendered values, under the JSON code <code>netsuke::runner::manifest_budget_exceeded</code>.</p>
-                <p class="text-xs text-charcoal-mid max-w-3xl">Some ceilings are fixed and have no key, variable, or flag: the 8 MiB read limit of the <code>contents</code>, <code>linecount</code>, <code>hash</code>, and <code>digest</code> filters (a call may only narrow it with <code>max_bytes</code>), the 1 MiB <code>shell_join</code> buffer, and the per-call and per-manifest limits of <code>compact</code>, <code>flatten</code>, <code>uniq</code>, and <code>group_by</code>. See <a href="/netsuke/docs/security/#file-reads" class="hm-link">file reads</a> and <a href="/netsuke/docs/security/#resource-budgets" class="hm-link">resource budgets</a>.</p>
+                <p class="text-sm text-charcoal-mid max-w-3xl mb-3 leading-relaxed"><code>manifest_expanded_bytes</code> is new in v0.1.0: it charges a structural estimate of each <code>foreach</code> entry to one shared allowance, so a manifest that loaded under a beta can now exhaust it. <code>manifest_rendered_manifest_bytes</code> also bounds the paths substituted for delayed {% raw %}<code>{{ ins }}</code> and <code>{{ outs }}</code>{% endraw %} placeholders during graph construction, from one counter shared by every recipe.</p>
+                <p class="text-sm text-charcoal-mid max-w-3xl mb-3 leading-relaxed">A breach reports <code>Manifest resource budget exhausted</code> with the stage and limit, never template text or rendered values, under the JSON code <code>netsuke::runner::manifest_budget_exceeded</code>.</p>
+                <p class="text-sm text-charcoal-mid max-w-3xl leading-relaxed">Some ceilings are fixed and have no key, variable, or flag: the 8 MiB read limit of the <code>contents</code>, <code>linecount</code>, <code>hash</code>, and <code>digest</code> filters (a call may only narrow it with <code>max_bytes</code>), the 1 MiB <code>shell_join</code> buffer, and the per-call and per-manifest limits of <code>compact</code>, <code>flatten</code>, <code>uniq</code>, and <code>group_by</code>. See <a href="/netsuke/docs/security/#file-reads" class="hm-link">file reads</a> and <a href="/netsuke/docs/security/#resource-budgets" class="hm-link">resource budgets</a>.</p>
             </section>
 
             <section id="shell-definitions" class="mb-20 pt-10 border-t border-stone-light">
@@ -361,20 +361,20 @@ args = ["-c"]
                 </div>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Fields</h3>
-                        <ul class="space-y-2 text-xs text-charcoal-mid list-disc list-inside">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Fields</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid list-disc list-inside">
                             <li><code>name</code>: 1 to 63 bytes matching <code>[a-z][a-z0-9_-]{0,62}</code>.</li>
                             <li><code>executable</code>: a bare program name or an absolute path. A relative path is rejected, and so is a path absolute by POSIX rules that names no drive or UNC share to Windows, so a bare name is the portable spelling. Nothing probes the filesystem, so a program that is not installed is accepted.</li>
                             <li><code>args</code>: 1 to 16 elements, at most 4096 UTF-8 bytes in total, no NUL bytes. Empty elements are allowed.</li>
                         </ul>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Merging</h3>
-                        <p class="text-xs text-charcoal-mid">Definitions merge by concatenation in merge order; nothing is replaced, keyed, or deduplicated, and an empty higher layer neither clears nor narrows a lower one. The merged registry may not reuse a built-in name (<code>sh</code>, <code>bash</code>, <code>pwsh</code>, <code>powershell</code>) or declare any name twice, even as an identical repeat. A violation rejects the whole registry.</p>
-                        <p class="text-xs text-charcoal-mid mt-3">A rejection names the failing key, such as <code>shells[0].executable</code>, with a bounded explanation; diagnostics never print an argument vector or an environment value.</p>
+                        <h3 class="font-bold text-base-content mb-3 text-base">Merging</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Definitions merge by concatenation in merge order; nothing is replaced, keyed, or deduplicated, and an empty higher layer neither clears nor narrows a lower one. The merged registry may not reuse a built-in name (<code>sh</code>, <code>bash</code>, <code>pwsh</code>, <code>powershell</code>) or declare any name twice, even as an identical repeat. A violation rejects the whole registry.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">A rejection names the failing key, such as <code>shells[0].executable</code>, with a bounded explanation; diagnostics never print an argument vector or an environment value.</p>
                     </div>
                 </div>
-                <p class="text-xs text-charcoal-mid max-w-3xl"><code>args</code> is the fixed prefix of a future invocation: the executable, these arguments, then exactly one rendered source argument. Choose a prefix for which that invocation reaches the program's own source evaluator, as <code>["-c"]</code> does for <code>dash</code>; Netsuke checks structure only. Loading a definition never runs it. In v{{ netsuke_version }} Netsuke validates and composes definitions; running named commands through them is <a href="/netsuke/forthcoming/structured-commands/" class="hm-link">planned work</a>.</p>
+                <p class="text-sm text-charcoal-mid max-w-3xl leading-relaxed"><code>args</code> is the fixed prefix of a future invocation: the executable, these arguments, then exactly one rendered source argument. Choose a prefix for which that invocation reaches the program's own source evaluator, as <code>["-c"]</code> does for <code>dash</code>; Netsuke checks structure only. Loading a definition never runs it. In v{{ netsuke_version }} Netsuke validates and composes definitions; running named commands through them is <a href="/netsuke/forthcoming/structured-commands/" class="hm-link">planned work</a>.</p>
             </section>
 
             <section id="diagnostics" class="mb-20 pt-10 border-t border-stone-light">
@@ -390,13 +390,13 @@ args = ["-c"]
                 </p>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">When loading fails</h3>
-                        <p class="text-xs text-charcoal-mid">If an explicit file cannot be loaded, the warning records <code>failure_kind</code> as <code>Missing</code> or <code>LoadError</code>. In human mode, a terminal failure in either the early diagnostic-mode pass or the full merge emits a <code>configuration load failed</code> event with bounded <code>operation</code> and <code>error_category</code> fields; JSON mode emits the diagnostic document instead.</p>
-                        <p class="text-xs text-charcoal-mid mt-3">Only <code>--verbose</code> on the command line can enable diagnostics for a configuration failure, because <code>verbose = true</code> in a file that cannot be loaded has not been merged. After a successful merge, <code>NETSUKE_VERBOSE</code> or <code>verbose = true</code> works too.</p>
+                        <h3 class="font-bold text-base-content mb-3 text-base">When loading fails</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">If an explicit file cannot be loaded, the warning records <code>failure_kind</code> as <code>Missing</code> or <code>LoadError</code>. In human mode, a terminal failure in either the early diagnostic-mode pass or the full merge emits a <code>configuration load failed</code> event with bounded <code>operation</code> and <code>error_category</code> fields; JSON mode emits the diagnostic document instead.</p>
+                        <p class="text-sm text-charcoal-mid mt-3 leading-relaxed">Only <code>--verbose</code> on the command line can enable diagnostics for a configuration failure, because <code>verbose = true</code> in a file that cannot be loaded has not been merged. After a successful merge, <code>NETSUKE_VERBOSE</code> or <code>verbose = true</code> works too.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Metrics snapshot</h3>
-                        <p class="text-xs text-charcoal-mid">With <code>--verbose</code>, Netsuke emits one final <code>metrics snapshot</code> debug event before exiting. For configuration it carries <code>netsuke_config_load_total</code> and <code>netsuke_config_load_duration_seconds</code> for the startup load, the phase-labelled <code>config_load_total</code> and <code>config_load_duration_seconds</code> (<code>phase=diag_mode</code> or <code>merge</code>), <code>netsuke_cli_config_discovery_total</code> and <code>netsuke_cli_config_discovery_duration_seconds</code> for the cached discovery pass, and <code>netsuke_cli_path_validation_total</code> for non-UTF-8 <code>--file</code> and <code>--directory</code> paths. None exposes a configuration path. The snapshot also carries series for recipes, manifest structure, <code>env()</code> lookups, schema admission, and Ninja execution. It is an in-process diagnostic record, not a metrics endpoint.</p>
+                        <h3 class="font-bold text-base-content mb-3 text-base">Metrics snapshot</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">With <code>--verbose</code>, Netsuke emits one final <code>metrics snapshot</code> debug event before exiting. For configuration it carries <code>netsuke_config_load_total</code> and <code>netsuke_config_load_duration_seconds</code> for the startup load, the phase-labelled <code>config_load_total</code> and <code>config_load_duration_seconds</code> (<code>phase=diag_mode</code> or <code>merge</code>), <code>netsuke_cli_config_discovery_total</code> and <code>netsuke_cli_config_discovery_duration_seconds</code> for the cached discovery pass, and <code>netsuke_cli_path_validation_total</code> for non-UTF-8 <code>--file</code> and <code>--directory</code> paths. None exposes a configuration path. The snapshot also carries series for recipes, manifest structure, <code>env()</code> lookups, schema admission, and Ninja execution. It is an in-process diagnostic record, not a metrics endpoint.</p>
                     </div>
                 </div>
                 {% call chrome.faux_window('A missing explicit file, with --verbose', outer_class='mb-6') %}{% filter highlight('text') %}
@@ -404,8 +404,8 @@ Configuration file error in 'missing.toml': explicit configuration file not foun
 ERROR ... configuration load failed operation="diag_mode_resolution" error_category="io"
 DEBUG ... metrics snapshot metrics=[...]
 {% endfilter %}{% endcall %}
-                <p class="text-xs text-charcoal-mid max-w-3xl mb-3">Ninja execution has its own events under <code>--verbose</code>: <code>Executing Ninja subprocess</code> with <code>operation</code>, <code>ninja_program</code>, <code>arg_count</code>, <code>env_override_count</code>, <code>path_overridden</code>, and <code>suppress_stderr</code>, plus a debug event recording <code>ninja_program</code> and its <code>source</code>: <code>NETSUKE_NINJA</code> for a valid override, <code>fallback</code> otherwise.</p>
-                <p class="text-xs text-charcoal-mid max-w-3xl">JSON mode suppresses all of this tracing, including when <code>json = true</code> comes from a configuration file, so stderr stays empty on success and holds a single machine-readable document on failure.</p>
+                <p class="text-sm text-charcoal-mid max-w-3xl mb-3 leading-relaxed">Ninja execution has its own events under <code>--verbose</code>: <code>Executing Ninja subprocess</code> with <code>operation</code>, <code>ninja_program</code>, <code>arg_count</code>, <code>env_override_count</code>, <code>path_overridden</code>, and <code>suppress_stderr</code>, plus a debug event recording <code>ninja_program</code> and its <code>source</code>: <code>NETSUKE_NINJA</code> for a valid override, <code>fallback</code> otherwise.</p>
+                <p class="text-sm text-charcoal-mid max-w-3xl leading-relaxed">JSON mode suppresses all of this tracing, including when <code>json = true</code> comes from a configuration file, so stderr stays empty on success and holds a single machine-readable document on failure.</p>
             </section>
 
             <!-- Help Footer -->

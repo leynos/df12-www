@@ -172,8 +172,9 @@ class TestReleaseAlignment:
     def test_configured_version_is_the_v0_1_0_release(
         self, netsuke: SubSiteConfig
     ) -> None:
-        """The single source of truth names the current release."""
+        """The single source of truth names the published v0.1.0 release."""
         assert netsuke.template_vars["netsuke_version"] == "0.1.0"
+        assert netsuke.template_vars["netsuke_release_date"] == "18 December 2026"
 
     def test_no_page_leaks_jinja_artefacts(
         self, rendered: dict[str, BeautifulSoup]
@@ -213,3 +214,20 @@ class TestReleaseAlignment:
             for pill in soup.select(".hm-kicker"):
                 assert "&middot;" not in pill.get_text()
                 assert "&amp;" not in pill.get_text(), slug
+
+    def test_security_page_lists_boundary_responsibilities_without_chart(
+        self, rendered: dict[str, BeautifulSoup]
+    ) -> None:
+        """The security model replaces the qualitative bar chart with a table."""
+        soup = rendered["docs/security"]
+        assert soup.select_one("#securityChart") is None
+        text = soup.get_text(" ")
+        assert "Boundary responsibilities in v0.1.0" in text
+        assert "Backtick parity" in text
+        assert "shlex::split" in text
+
+    def test_netsuke_catalogue_entry_avoids_paternalistic_tagline(self) -> None:
+        """The Netsuke catalogue description in pages.yaml stays Adult-Adult."""
+        netsuke_doc = load_site_config(PAGES_YAML).pages["netsuke"]
+        desc = netsuke_doc.description_override or ""
+        assert "keep you honest" not in desc.lower()

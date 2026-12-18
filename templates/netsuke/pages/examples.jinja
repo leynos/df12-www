@@ -10,12 +10,12 @@
 
         <!-- Header Section -->
         {% call chrome.page_header('Community & Official', 'Examples Hub', hero=true) %}
-            Explore small, concrete Netsuke manifests. Each example shows one part of the language clearly enough to steal without regret.
+            Explore small, concrete Netsuke manifests. Each example demonstrates one part of the language clearly enough to copy and adapt directly.
         {% endcall %}
 
         <!-- Featured Example (Hero Card) -->
         <section id="featured-example" class="mb-20">
-            <div class="hm-card hm-card--interactive overflow-hidden grid lg:grid-cols-2 group">
+            <div class="hm-card overflow-hidden grid lg:grid-cols-2">
                 <div class="p-8 lg:p-12 flex flex-col justify-center hm-card--accent">
                     <div class="flex items-center space-x-3 mb-6">
                         <span class="hm-chip">
@@ -26,14 +26,28 @@
                         </span>
                     </div>
                     <h2 class="font-serif text-3xl font-bold text-base-content mb-4">Basic C Application</h2>
-                    <p class="text-charcoal-mid mb-8 leading-relaxed">
-                        A small C build expressed in plain YAML. Reuse one compile rule, link two object files, and let Netsuke translate the graph for Ninja.
+                    <p class="text-charcoal-mid mb-6 leading-relaxed">
+                        A small C build expressed in plain YAML. Expand object targets with <code>foreach</code>, declare shared headers with <code>deps</code>, and link the result through a static Ninja graph.
                     </p>
-                    <div class="flex flex-wrap gap-4 mt-auto">
+                    <ul class="space-y-2.5 text-sm text-charcoal-mid mb-8">
+                        <li class="flex items-start">
+                            <span class="iconify text-success mt-1 mr-2.5 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span>
+                            <span><strong><code>foreach</code></strong> expands <code>main.o</code> and <code>utils.o</code> from one target entry</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="iconify text-success mt-1 mr-2.5 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span>
+                            <span><strong><code>deps: src/utils.h</code></strong> tracks header edits without passing headers to <code>gcc -c</code></span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="iconify text-success mt-1 mr-2.5 shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span>
+                            <span>The walkthrough page quotes the minimal upstream <code>examples/basic_c.yml</code> verbatim</span>
+                        </li>
+                    </ul>
+                    <div class="flex flex-wrap gap-4">
                         <a href="/netsuke/examples/basic-c-application/" class="hm-button hm-button--primary inline-flex items-center px-6 py-3">
                             View Example <span  class="iconify ml-2" data-icon="carbon:arrow-right" aria-hidden="true"></span>
                         </a>
-                        <a href="https://github.com/leynos/netsuke/blob/main/examples/basic_c.yml" class="hm-button hm-button--ghost inline-flex items-center px-6 py-3">
+                        <a href="https://github.com/leynos/netsuke/blob/v{{ netsuke_version }}/examples/basic_c.yml" class="hm-button hm-button--ghost inline-flex items-center px-6 py-3">
                             <span  class="iconify mr-2" data-icon="carbon:logo-github" aria-hidden="true"></span> Open in GitHub
                         </a>
                     </div>
@@ -45,30 +59,32 @@
 
                     <div class="w-full relative z-10">
                         <div class="flex justify-between items-center mb-2 text-xs font-mono text-charcoal-light px-2">
-                            <span>Netsukefile</span>
-                            <span>basic-c/</span>
+                            <span>Netsukefile (foreach)</span>
+                            <span>v{{ netsuke_version }}</span>
                         </div>
-                        <div class="code-preview p-4 text-sm border border-white/10 shadow-2xl rounded-lg">
-{% filter highlight('netsuke') %}{% raw %}
-netsuke_version: "1.0.0"
+                        <div class="code-preview p-3 text-xs border border-white/10 shadow-2xl rounded-lg overflow-x-auto" tabindex="0">
+{% filter highlight('netsuke') %}{% raw %}netsuke_version: "1.0.0"
+
+vars:
+  cc: "gcc -Wall -O2"
+  modules: [main, utils]
 
 rules:
-  - name: "compile"
-    command: "gcc -c {{ ins }} -o {{ outs }}"
+  - name: compile
+    command: "{{ cc }} -c {{ ins }} -o {{ outs }}"
 
 targets:
-  - name: "main.o"
-    rule: "compile"
-    sources: "src/main.c"
+  - foreach: modules
+    name: "{{ item }}.o"
+    rule: compile
+    sources: "src/{{ item }}.c"
+    deps: src/utils.h
 
-  - name: "utils.o"
-    rule: "compile"
-    sources: "src/utils.c"
+  - name: app
+    command: "{{ cc }} {{ ins }} -o {{ outs }}"
+    sources: [main.o, utils.o]
 
-  - name: "app"
-    command: "gcc {{ ins }} -o {{ outs }}"
-    sources: ["main.o", "utils.o"]
-{% endraw %}{% endfilter %}
+defaults: [app]{% endraw %}{% endfilter %}
                         </div>
                     </div>
                 </div>
@@ -136,8 +152,8 @@ targets:
                         The best way to learn Netsuke is by seeing it in action. If you've built something interesting, contribute it to our examples repository.
                     </p>
                     <div class="flex flex-wrap gap-4">
-                        <a href="mailto:netsuke@df12.studio" class="inline-flex items-center px-6 py-3 bg-white text-primary rounded-md font-bold shadow-xs hover:bg-stone-light transition-colors">
-                            Submit Example
+                        <a href="https://github.com/leynos/netsuke/issues/new" class="inline-flex items-center px-6 py-3 bg-white text-primary rounded-md font-bold shadow-xs hover:bg-stone-light transition-colors">
+                            Open an Issue
                         </a>
                         <a href="/netsuke/guides/writing-examples/" class="inline-flex items-center px-6 py-3 bg-secondary border border-white/20 text-white rounded-md font-bold hover:bg-secondary/80 transition-colors">
                             Read Contribution Guide
@@ -156,7 +172,7 @@ targets:
                             <div><span class="text-success-text">&#10145;</span> <span class="text-primary-text">~</span> git clone https://github.com/leynos/netsuke.git</div>
                             <div><span class="text-success-text">&#10145;</span> <span class="text-primary-text">~</span> cd netsuke/examples</div>
                             <div><span class="text-success-text">&#10145;</span> <span class="text-primary-text">~/netsuke/examples</span> mkdir my-project</div>
-                            <div class="text-charcoal-light italic">Add a `Netsukefile`, keep the graph small, then submit the example.</div>
+                            <div class="text-charcoal-light italic">Add a <code>Netsukefile</code>, keep the graph small, then open a pull request.</div>
                             <div><span class="text-success-text">&#10145;</span> <span class="text-primary-text">~/netsuke/examples</span> <span class="animate-pulse">_</span></div>
                         </div>
                     </div>

@@ -149,7 +149,7 @@
                         </div>
                     </div>
                 </div>
-                <p class="text-xs text-charcoal-light mb-10 max-w-3xl">These helpers produce values during template expansion; they do not delay or schedule build work.</p>
+                <p class="text-sm text-charcoal-light mb-10 max-w-3xl leading-relaxed">These helpers produce values during template expansion; they do not delay or schedule build work.</p>
 
                 <!-- File Content Filters -->
                 <h3 class="font-serif text-lg font-bold text-base-content mb-4 flex items-center">
@@ -160,10 +160,10 @@
                 </p>
                 <div class="bg-warning/5 border border-warning/30 rounded-lg p-5 mb-6 max-w-3xl">
                     <div class="flex flex-wrap items-center gap-3 mb-2">
-                        <h4 class="font-bold text-base-content text-sm">One read policy for <code>contents</code>, <code>linecount</code>, <code>hash</code>, and <code>digest</code></h4>
+                        <h4 class="font-bold text-base-content text-base">One read policy for <code>contents</code>, <code>linecount</code>, <code>hash</code>, and <code>digest</code></h4>
                         <span class="text-xs font-mono text-warning-text bg-warning/10 px-2 py-1 rounded">Workspace-confined since v0.1.0</span>
                     </div>
-                    <ul class="space-y-1.5 text-xs text-charcoal-mid list-disc pl-4">
+                    <ul class="space-y-1.5 text-sm text-charcoal-mid list-disc pl-4">
                         <li>Reads resolve through the workspace, not the process working directory. A relative path is read beneath the workspace root, and an absolute path is accepted only when it lies inside that root.</li>
                         <li>A <code>..</code> component keeps its filesystem meaning, but a request that climbs above the root, or reaches outside it through a link in an intermediate component, is refused before any file is opened. An intermediate directory link is followed only when its target is written as a relative path and stays inside the workspace.</li>
                         <li>Each read stops at 8 MiB. The limit is inclusive and fixed for the <code>netsuke</code> command; a read over it fails naming the path and the limit and returns no truncated content. <code>max_bytes=N</code> lowers the budget for one call; a larger value is clamped to the ceiling.</li>
@@ -171,7 +171,7 @@
                         <li>The opened object must be a regular file, so FIFOs and device nodes are refused.</li>
                         <li><code>contents</code> and <code>linecount</code> require UTF-8; <code>hash</code> and <code>digest</code> accept any bytes.</li>
                     </ul>
-                    <p class="text-xs text-charcoal-mid mt-2">The trust model is on the <a href="/netsuke/docs/security/#file-reads" class="hm-link">security page</a>.</p>
+                    <p class="text-sm text-charcoal-mid mt-2 leading-relaxed">The trust model is on the <a href="/netsuke/docs/security/#file-reads" class="hm-link">security page</a>.</p>
                 </div>
                 <div class="grid md:grid-cols-2 gap-6 mb-4">
                     <div class="function-card bg-white p-6 rounded-xl border border-base-300 transition-all duration-300 group cursor-pointer">
@@ -352,11 +352,11 @@
                 </div>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h4 class="font-bold text-base-content mb-3 text-sm">Choosing a dialect</h4>
+                        <h4 class="font-bold text-base-content mb-3 text-base">Choosing a dialect</h4>
                         <p class="text-sm text-charcoal-mid"><code>dialect</code> accepts <code>sh</code> and <code>powershell</code>. Omitted, it follows the recipe's shell: <code>sh</code> on Unix, <code>powershell</code> on Windows. Pin it when the generated text must be byte-stable, because the default depends on the host and its configuration. <code>bash</code> is deliberately not accepted; <code>sh</code> output is valid Bash.</p>
                     </div>
                     <div class="bg-warning/5 border border-warning/30 rounded-xl p-6 min-w-0">
-                        <h4 class="font-bold text-base-content mb-3 text-sm flex items-center"><span class="iconify text-warning mr-2" data-icon="carbon:warning-alt-filled" aria-hidden="true"></span> Unquoted argv position only</h4>
+                        <h4 class="font-bold text-base-content mb-3 text-base flex items-center"><span class="iconify text-warning mr-2" data-icon="carbon:warning-alt-filled" aria-hidden="true"></span> Unquoted argv position only</h4>
                         <p class="text-sm text-charcoal-mid">The output is correct only as a complete, unquoted argument. Inside the shell's own double quotes the emitted quotes arrive literally and corrupt the value. Neither filter can detect that mistake, and neither can rescue a path <code>glob()</code> has already refused.</p>
                     </div>
                 </div>
@@ -433,8 +433,8 @@ defaults:
 {% endraw %}                            On Windows, an extensionless name is matched against the effective <code>PATHEXT</code>, so <code>which('cargo')</code> finds <code>cargo.exe</code>; see <a href="/netsuke/docs/templating/#optional-tools" class="hm-link">selecting optional tools</a>.
                         </p>
                         <div class="bg-warning/5 border border-warning/30 rounded-lg p-4 mb-6 max-w-2xl">
-                            <h4 class="font-bold text-base-content text-sm mb-2">Workspace search is opt-in</h4>
-                            <p class="text-xs text-charcoal-mid">The default lookup searches only <code>PATH</code>, and reports the command missing when <code>PATH</code> is empty or unset. A trusted manifest that needs to search the checkout asks for it with <code>cwd_mode='workspace-recursive'</code> &mdash; and only for a checkout it trusts, because the search can resolve an executable the checkout supplies. <code>NETSUKE_WHICH_WORKSPACE=0</code> (or <code>false</code>, <code>off</code>) switches that explicit mode off.</p>
+                            <h4 class="font-bold text-base-content text-base mb-2">Workspace search is opt-in</h4>
+                            <p class="text-sm text-charcoal-mid leading-relaxed">The default lookup searches only <code>PATH</code>, and reports the command missing when <code>PATH</code> is empty or unset. A trusted manifest that needs to search the checkout asks for it with <code>cwd_mode='workspace-recursive'</code> &mdash; and only for a checkout it trusts, because the search can resolve an executable the checkout supplies. <code>NETSUKE_WHICH_WORKSPACE=0</code> (or <code>false</code>, <code>off</code>) switches that explicit mode off.</p>
                         </div>
                         <div class="grid md:grid-cols-2 gap-6">
                             <div>
@@ -469,7 +469,7 @@ defaults:
 {% endraw %}                                </div>
                             </div>
                         </div>
-                        <p class="text-xs text-charcoal-light mt-6 max-w-2xl">Operators can watch resolver cache and failure outcomes through two bounded counters; see <a href="/netsuke/docs/templating/#optional-tools" class="hm-link">resolver observability</a>.</p>
+                        <p class="text-sm text-charcoal-light mt-6 max-w-2xl leading-relaxed">Operators can watch resolver cache and failure outcomes through two bounded counters; see <a href="/netsuke/docs/templating/#optional-tools" class="hm-link">resolver observability</a>.</p>
                     </div>
                 </div>
 
@@ -482,7 +482,7 @@ defaults:
                     Tests are host-observing; a missing path or non-string value yields <code>false</code>, an inspection error is reported, and the symlink test does not follow links.
                 </p>
                 <div class="grid md:grid-cols-2 gap-4 mb-4">
-                    <div class="bg-white p-4 rounded-lg border border-base-300 text-xs">
+                    <div class="bg-white p-4 rounded-lg border border-base-300 text-sm leading-relaxed">
                         <div class="font-bold text-base-content mb-2">Type tests</div>
                         <div class="space-y-1 font-mono text-charcoal-mid">
                             <div><code class="text-primary">is file</code> &mdash; regular file</div>
@@ -490,7 +490,7 @@ defaults:
                             <div><code class="text-primary">is symlink</code> &mdash; symbolic link</div>
                         </div>
                     </div>
-                    <div class="bg-white p-4 rounded-lg border border-base-300 text-xs">
+                    <div class="bg-white p-4 rounded-lg border border-base-300 text-sm leading-relaxed">
                         <div class="font-bold text-base-content mb-2">Special-file tests <span class="text-charcoal-light font-normal">(always <code>false</code> off Unix)</span></div>
                         <div class="space-y-1 font-mono text-charcoal-mid">
                             <div><code class="text-primary">is pipe</code> &mdash; named pipe</div>
@@ -549,7 +549,7 @@ targets:
                 </div>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3 shrink-0" data-icon="carbon:information" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed">
                         The ceilings bound the work a filter does itself, not work already done before it is reached. An eager
                         upstream operation that materialized a sequence is outside them, as are engine costs incurred before a
                         member exists &mdash; repeating an empty sequence, slicing from a very large start, or reversing with
@@ -575,25 +575,25 @@ targets:
                 </p>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm flex items-center"><span class="iconify text-success mr-2" data-icon="carbon:checkmark-outline" aria-hidden="true"></span> Pure</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base flex items-center"><span class="iconify text-success mr-2" data-icon="carbon:checkmark-outline" aria-hidden="true"></span> Pure</h3>
                         <p class="text-xs font-mono text-charcoal-mid leading-relaxed">basename, dirname, with_suffix, relative_to, uniq, flatten, group_by, compact, shell_quote and shell_join (given a dialect), timedelta</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-3 text-sm flex items-center"><span class="iconify text-warning mr-2" data-icon="carbon:view" aria-hidden="true"></span> Host-observing</h3>
+                        <h3 class="font-bold text-base-content mb-3 text-base flex items-center"><span class="iconify text-warning mr-2" data-icon="carbon:view" aria-hidden="true"></span> Host-observing</h3>
                         <p class="text-xs font-mono text-charcoal-mid leading-relaxed">realpath, expanduser, contents, size, linecount, hash, digest, the file tests, now, env, glob, which, command_available, shell, grep, fetch</p>
                     </div>
                 </div>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start mb-6">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:idea" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed">
                         Prefer explicit manifest inputs when a value is part of the build's reproducibility contract, and keep
                         network or command execution out of untrusted <code>Netsukefile</code> content &mdash; Netsuke bounds
                         helper output, but it does not sandbox template evaluation. See the <a href="/netsuke/docs/security/" class="hm-link">security model</a>.
                     </p>
                 </div>
                 <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                    <h3 class="font-bold text-base-content mb-3 text-sm">The <code>help targets</code> query allowlist</h3>
-                    <p class="text-xs text-charcoal-mid mb-3">
+                    <h3 class="font-bold text-base-content mb-3 text-base">The <code>help targets</code> query allowlist</h3>
+                    <p class="text-sm text-charcoal-mid mb-3 leading-relaxed">
                         <a href="/netsuke/docs/cli/#help-targets" class="hm-link"><code>netsuke help targets</code></a> renders the manifest through a restricted, side-effect-free surface. Of Netsuke's
                         own helpers, only the lexical path filters <code>basename</code>, <code>dirname</code>, <code>with_suffix</code>, and
                         <code>relative_to</code>; the collection filters <code>uniq</code>, <code>flatten</code>, <code>compact</code>, and
@@ -601,7 +601,7 @@ targets:
                         clock-independent <code>timedelta</code> function are available, each with its normal ceilings. Command and script
                         recipe bodies are skipped, so build-only helpers there are never evaluated.
                     </p>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed">
                         <code>env()</code>, <code>glob()</code>, the file tests, filesystem metadata filters such as <code>size</code> and
                         <code>linecount</code>, <code>hash</code>, <code>digest</code>, <code>contents</code>, <code>realpath</code>,
                         <code>expanduser</code>, <code>which</code>, <code>command_available</code>, <code>fetch</code>, <code>shell</code>,

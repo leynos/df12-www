@@ -57,8 +57,8 @@
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:information" aria-hidden="true"></span>
                     <div>
-                        <h4 class="font-bold text-primary text-sm mb-1">Before you start</h4>
-                        <p class="text-xs text-charcoal-mid">
+                        <h4 class="font-bold text-primary text-base mb-1">Before you start</h4>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">
                             For significant changes, open a GitHub issue first to discuss the approach. This prevents duplicate effort and ensures your work fits the project's direction.
                             All contributors must follow the <a href="/netsuke/code-of-conduct/" class="hm-link">Code of Conduct</a>.
                         </p>
@@ -99,8 +99,8 @@ $ make check-fmt lint typecheck doc-coverage test
 
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Test suite structure</h3>
-                        <ul class="space-y-2 text-xs text-charcoal-mid">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Test suite structure</h3>
+                        <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li class="flex items-start">
                                 <span class="iconify text-success mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span>
                                 <span><strong>Unit tests</strong> live alongside source in <code>src/</code> using <code>#[cfg(test)]</code> modules.</span>
@@ -116,11 +116,11 @@ $ make check-fmt lint typecheck doc-coverage test
                         </ul>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs">
-                        <h3 class="font-bold text-base-content mb-3 text-sm">Compile-time validation</h3>
-                        <p class="text-xs text-charcoal-mid mb-3">
+                        <h3 class="font-bold text-base-content mb-3 text-base">Compile-time validation</h3>
+                        <p class="text-sm text-charcoal-mid mb-3 leading-relaxed">
                             Several checks happen at build time to catch regressions early:
                         </p>
-                        <ul class="space-y-2 text-xs text-charcoal-mid">
+                        <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li class="flex items-start">
                                 <span class="iconify text-primary mt-0.5 mr-2 text-xs" data-icon="carbon:checkmark-outline" aria-hidden="true"></span> <span>Manifest schema types are fully derived — new fields must include <code>serde</code> attributes.</span></li>
                             <li class="flex items-start">
@@ -150,43 +150,42 @@ $ make check-fmt lint typecheck doc-coverage test
                         <div class="w-10 h-10 rounded-full bg-success/10 flex items-center justify-center text-success mx-auto mb-3">
                             <span class="iconify" data-icon="carbon:align-horizontal-left" aria-hidden="true"></span>
                         </div>
-                        <h3 class="font-bold text-base-content text-sm mb-1">Format</h3>
+                        <h3 class="font-bold text-base-content text-base mb-1">Format</h3>
                         <code class="text-xs text-charcoal-mid font-mono">make check-fmt</code>
-                        <p class="text-xs text-charcoal-light mt-2">Checks <code>rustfmt</code>, Ruff formatting, and Markdown tables. Run <code>make fmt</code> to fix.</p>
+                        <p class="text-sm text-charcoal-light mt-2 leading-relaxed">Checks <code>rustfmt</code>, Ruff formatting, and Markdown tables. Run <code>make fmt</code> to fix.</p>
                     </div>
                     <div class="bg-white p-5 rounded-xl border border-base-300 text-center">
                         <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary mx-auto mb-3">
                             <span class="iconify" data-icon="carbon:search" aria-hidden="true"></span>
                         </div>
-                        <h3 class="font-bold text-base-content text-sm mb-1">Lint</h3>
+                        <h3 class="font-bold text-base-content text-base mb-1">Lint</h3>
                         <code class="text-xs text-charcoal-mid font-mono">make lint</code>
-                        <p class="text-xs text-charcoal-light mt-2">Runs rustdoc, Clippy, Whitaker, the Python linters, and the GitHub Actions lint with warnings denied.</p>
+                        <p class="text-sm text-charcoal-light mt-2 leading-relaxed">Runs rustdoc, Clippy, Whitaker, the Python linters, and the GitHub Actions lint with warnings denied.</p>
                     </div>
                     <div class="bg-white p-5 rounded-xl border border-base-300 text-center">
                         <div class="w-10 h-10 rounded-full bg-warning/10 flex items-center justify-center text-warning mx-auto mb-3">
                             <span class="iconify" data-icon="carbon:test-tool" aria-hidden="true"></span>
                         </div>
-                        <h3 class="font-bold text-base-content text-sm mb-1">Tests</h3>
+                        <h3 class="font-bold text-base-content text-base mb-1">Tests</h3>
                         <code class="text-xs text-charcoal-mid font-mono">make test</code>
-                        <p class="text-xs text-charcoal-light mt-2">Runs every Rust test through <code>cargo-nextest</code>, then the doctests, with warnings treated as errors.</p>
+                        <p class="text-sm text-charcoal-light mt-2 leading-relaxed">Runs every Rust test through <code>cargo-nextest</code>, then the doctests, with warnings treated as errors.</p>
                     </div>
                     <div class="bg-white p-5 rounded-xl border border-base-300 text-center">
                         <div class="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center text-accent mx-auto mb-3">
                             <span class="iconify" data-icon="carbon:pull-request" aria-hidden="true"></span>
                         </div>
-                        <h3 class="font-bold text-base-content text-sm mb-1">Typecheck</h3>
+                        <h3 class="font-bold text-base-content text-base mb-1">Typecheck</h3>
                         <code class="text-xs text-charcoal-mid font-mono">make typecheck</code>
-                        <p class="text-xs text-charcoal-light mt-2">Checks every target with all features, and the Python sources with <code>ty</code>.</p>
+                        <p class="text-sm text-charcoal-light mt-2 leading-relaxed">Checks every target with all features, and the Python sources with <code>ty</code>.</p>
                     </div>
                 </div>
 
                 <div class="bg-warning/5 border border-warning/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-warning mt-1 mr-3" data-icon="carbon:warning-alt-filled" aria-hidden="true"></span>
                     <div>
-                        <h4 class="font-bold text-warning text-sm mb-1">Documentation must be updated alongside behaviour</h4>
-                        <p class="text-xs text-charcoal-mid">
-                            If you change a command-line flag, a standard-library function, or a configuration key, update the corresponding documentation in the same pull request.
-                            Reviewers will check for documentation gaps as part of code review.
+                        <h4 class="font-bold text-warning-text text-base mb-1">Keep documentation in sync with behaviour</h4>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">
+                            When a pull request changes a command-line flag, a standard-library function, or a configuration key, update the matching documentation in the same change so behaviour and docs stay aligned during review.
                         </p>
                     </div>
                 </div>
@@ -260,7 +259,7 @@ example.files_processed = { $count -&gt;
                 </div>
 
                 <div class="grid md:grid-cols-2 gap-4">
-                    <div class="bg-success/5 border border-success/20 rounded-lg p-4 text-xs">
+                    <div class="bg-success/5 border border-success/20 rounded-lg p-4 text-sm">
                         <h4 class="font-bold text-success mb-2">Do</h4>
                         <ul class="space-y-1 text-charcoal-mid">
                             <li>Keep key names identical to <code>en-US/messages.ftl</code></li>
@@ -272,7 +271,7 @@ example.files_processed = { $count -&gt;
                             <li>Follow the glossary's per-locale terminology table</li>
                         </ul>
                     </div>
-                    <div class="bg-accent/5 border border-accent/20 rounded-lg p-4 text-xs">
+                    <div class="bg-accent/5 border border-accent/20 rounded-lg p-4 text-sm">
                         <h4 class="font-bold text-accent mb-2">Do not</h4>
                         <ul class="space-y-1 text-charcoal-mid">
                             <li>Rename message keys</li>
@@ -288,8 +287,8 @@ example.files_processed = { $count -&gt;
                 <div class="mt-8 bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:book" aria-hidden="true"></span>
                     <div class="flex-1">
-                        <h4 class="font-bold text-primary text-sm mb-1">Want the full picture?</h4>
-                        <p class="text-xs text-charcoal-mid mb-3">
+                        <h4 class="font-bold text-primary text-base mb-1">Want the full picture?</h4>
+                        <p class="text-sm text-charcoal-mid mb-3 leading-relaxed">
                             This section is the short version. The full localization guide covers message-key domains, variable catalogues,
                             CLDR plural categories, locale registration in Rust, the compile-time audit, and where the style guide and glossary fit.
                         </p>
@@ -323,7 +322,7 @@ Regenerate the typos dictionary</code></pre>
                 </div>
 
                 <div class="grid md:grid-cols-3 gap-4">
-                    <div class="bg-white p-4 rounded-lg border border-base-300 text-xs">
+                    <div class="bg-white p-4 rounded-lg border border-base-300 text-sm leading-relaxed">
                         <div class="font-bold text-base-content mb-2">Subject line</div>
                         <ul class="space-y-1 text-charcoal-mid">
                             <li>Imperative mood (<em>add</em>, <em>fix</em>, not <em>added</em>)</li>
@@ -331,7 +330,7 @@ Regenerate the typos dictionary</code></pre>
                             <li>Ideally 50 characters or fewer</li>
                         </ul>
                     </div>
-                    <div class="bg-white p-4 rounded-lg border border-base-300 text-xs">
+                    <div class="bg-white p-4 rounded-lg border border-base-300 text-sm leading-relaxed">
                         <div class="font-bold text-base-content mb-2">Body</div>
                         <ul class="space-y-1 text-charcoal-mid">
                             <li>Blank line between subject and body</li>
@@ -339,7 +338,7 @@ Regenerate the typos dictionary</code></pre>
                             <li>Explain <em>what</em> changed and <em>why</em>: rationale, goals, and scope</li>
                         </ul>
                     </div>
-                    <div class="bg-white p-4 rounded-lg border border-base-300 text-xs">
+                    <div class="bg-white p-4 rounded-lg border border-base-300 text-sm leading-relaxed">
                         <div class="font-bold text-base-content mb-2">Formatting</div>
                         <ul class="space-y-1 text-charcoal-mid">
                             <li>Markdown for bullet points or code in the body</li>

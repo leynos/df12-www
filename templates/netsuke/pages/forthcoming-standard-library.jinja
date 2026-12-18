@@ -16,9 +16,9 @@
 
             {% call fc.header('standard-library') %}
                     A Netsukefile that needs a field out of JSON, a layered configuration, a build matrix, or a version check reaches for
-                    <code>shell()</code> today. RFC 0006 proposes absorbing those operations into the template language as pure, bounded,
-                    capability-classified helpers, so the generated graph stays byte-for-byte reproducible and <code>netsuke help targets</code>
-                    can answer more questions without executing anything.
+                    <code>shell()</code> today. Inspired and informed by Ansible&rsquo;s Jinja filter and test ecosystem, RFC 0006 proposes
+                    absorbing those operations into the template language as pure, bounded, capability-classified helpers, so the generated
+                    Ninja plan stays deterministic and <code>netsuke help targets</code> can answer more questions without running subprocesses.
             {% endcall %}
 
             <section id="status" class="mb-16">
@@ -28,8 +28,8 @@
                     </h2>
                     <ul class="space-y-2 text-sm text-charcoal-mid">
                         <li class="flex items-start"><span class="iconify text-accent mt-1 mr-2 text-xs" data-icon="carbon:close" aria-hidden="true"></span> <span><strong>Not in v{{ netsuke_version }}.</strong> No helper from the expansion ships. The <a href="/netsuke/docs/standard-library/" class="hm-link">shipped standard library</a> is documented separately.</span></li>
-                        <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Specified.</strong> <a href="{{ rfc }}" class="hm-link">RFC 0006</a> (status Proposed, created 26 August 2026) was merged to <code>main</code> as a specification. Its release target: after v0.1.0 final, and &ldquo;no part of this RFC may land in the v0.1.0 hardening release&rdquo;. It names v0.1.x and v0.2.x as targets.</span></li>
-                        <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:document" aria-hidden="true"></span> <span><strong>Split into eight child RFCs.</strong> Roadmap task 6.1.1 divided the accepted set among child RFCs 0013 to 0020, each Proposed, each targeting v0.1.x or later, and each linked from its family <a href="#families" class="hm-link">below</a>. A coverage test suite asserts that every accepted helper has exactly one owning child RFC.</span></li>
+                        <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Specified &amp; targeted at v0.2.0.</strong> <a href="{{ rfc }}" class="hm-link">RFC 0006</a> (status Proposed, created 26 August 2026) was merged to <code>main</code> as a specification. Its release target is after v0.1.0 final; the expansion is targeted at v0.2.0.</span></li>
+                        <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:document" aria-hidden="true"></span> <span><strong>Split into eight child RFCs.</strong> Roadmap task 6.1.1 divided the accepted set among child RFCs 0013 to 0020, each Proposed, each targeting v0.2.0 or later, and each linked from its family <a href="#families" class="hm-link">below</a>. A coverage test suite asserts that every accepted helper has exactly one owning child RFC.</span></li>
                         <li class="flex items-start"><span class="iconify text-warning mt-1 mr-2 text-xs" data-icon="carbon:task" aria-hidden="true"></span> <span><strong>Three tasks ticked of 49.</strong> Besides the split, <a href="{{ rm }}#61-settle-the-standard-library-contract-before-the-volume-arrives" class="hm-link">step 6.1</a> has built the canonical value key and equality relation (6.1.2) and the shared bounded-materialization helper (6.1.3). Both are internal machinery; neither adds a template helper. The diagnostic scaffolding, the query-disclosure fixes, and the inventory (6.1.4 to 6.1.7) are open.</span></li>
                         <li class="flex items-start"><span class="iconify text-success mt-1 mr-2 text-xs" data-icon="carbon:checkmark" aria-hidden="true"></span> <span><strong>Adjacent helpers already shipped.</strong> Roadmap task 3.14.8 delivered <code>shell_quote</code>, <code>shell_join</code>, <code>compact</code>, and <code>env(name, default=...)</code> in v0.1.0-beta4, so they are in v{{ netsuke_version }}. <code>shell_quote</code> replaced the documented but never-implemented <code>shell_escape</code>, and adopted RFC 0006&rsquo;s name and <code>dialect</code> argument; see <a href="/netsuke/docs/standard-library/" class="hm-link">the standard library</a>.</span></li>
                     </ul>
@@ -41,22 +41,23 @@
                     <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:idea" aria-hidden="true"></span> Why expand it
                 </h2>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    Fifty-seven new helpers &mdash; forty-one filters and sixteen tests &mdash; across ten capability groups, surveyed from
-                    ansible-core and filtered hard. The RFC's own case for the volume: &ldquo;the alternative is not a smaller standard
-                    library; it is the same operations expressed as shell pipelines that Netsuke can neither audit nor reproduce.&rdquo;
+                    Fifty-seven new helpers &mdash; forty-one filters and sixteen tests &mdash; across ten capability groups, inspired and
+                    informed by Ansible (<code>ansible-core</code>) and adapted to Netsuke&rsquo;s deterministic build-graph contract. The RFC&rsquo;s
+                    own case for the volume: &ldquo;the alternative is not a smaller standard library; it is the same operations expressed as
+                    shell pipelines that Netsuke can neither audit nor reproduce.&rdquo;
                 </p>
                 <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Measured by subprocesses removed</h3>
-                        <p class="text-xs text-charcoal-mid">The roadmap states the value plainly: it is &ldquo;measured by the manifest operations that no longer require a subprocess, not by name parity with Ansible&rdquo;.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Measured by subprocesses removed</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">The roadmap states the value plainly: it is &ldquo;measured by the manifest operations that no longer require a subprocess, not by name parity with Ansible&rdquo;.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Stolen one at a time</h3>
-                        <p class="text-xs text-charcoal-mid">Ansible's generic <code>lookup(...)</code> dispatcher is rejected; useful capabilities come across as typed, named helpers. One name per capability: no alias families, no <code>win_*</code> variants where a <code>dialect</code> argument will do.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Adapted selectively from Ansible</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Ansible&rsquo;s filter and test catalogue informs which operations real automation needs most, while its generic <code>lookup(...)</code> dispatcher is left out in favour of typed, named helpers. One name per capability: no alias families, and a <code>dialect</code> argument in place of separate <code>win_*</code> variants.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Mostly pure</h3>
-                        <p class="text-xs text-charcoal-mid">Fifty-two of the fifty-seven are pure. Four read the filesystem and one reads the environment. None reads the clock, the network, or a subprocess, so most of the new surface is also available to <code>netsuke help targets</code>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Mostly pure</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Fifty-two of the fifty-seven are pure. Four read the filesystem and one reads the environment. None reads the clock, the network, or a subprocess, so most of the new surface is also available to <code>netsuke help targets</code>.</p>
                     </div>
                 </div>
             </section>
@@ -93,7 +94,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="text-xs text-charcoal-mid max-w-3xl">Where host probing comes up &mdash; the filesystem predicates and <code>expandvars</code> of roadmap 6.7 &mdash; the separate <a href="{{ fc.href('system-facts') }}" class="hm-link">system facts preview</a> (RFC 0029) covers what a manifest can learn about its host without probing at all.</p>
+                <p class="text-sm text-charcoal-mid max-w-3xl leading-relaxed">Where host probing comes up &mdash; the filesystem predicates and <code>expandvars</code> of roadmap 6.7 &mdash; the separate <a href="{{ fc.href('system-facts') }}" class="hm-link">system facts preview</a> (RFC 0029) covers what a manifest can learn about its host without probing at all.</p>
             </section>
 
             <section id="families" class="mb-16 pt-10 border-t border-stone-light">
@@ -134,10 +135,10 @@
                     {% for f in families %}
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
                         <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
-                            <h3 class="font-bold text-base-content text-sm">{{ f.title }}</h3>
+                            <h3 class="font-bold text-base-content text-base">{{ f.title }}</h3>
                             <span class="text-xs font-mono"><a href="https://github.com/leynos/netsuke/blob/main/docs/rfcs/rfc-{{ f.rfc }}.md" class="hm-link">RFC {{ f.rfc[:4] }}</a> &middot; <a href="{{ rm }}#{{ f.anchor }}" class="hm-link">Roadmap {{ f.step }}</a></span>
                         </div>
-                        <p class="text-xs text-charcoal-mid mb-4">{{ f.body | safe }}</p>
+                        <p class="text-sm text-charcoal-mid mb-4 leading-relaxed">{{ f.body | safe }}</p>
                         <div class="bg-base-content rounded-lg p-4 overflow-x-auto min-w-0 [contain:inline-size]" tabindex="0">
 {% filter highlight('netsuke') %}{{ f.code | safe }}{% endfilter %}
                         </div>
@@ -146,7 +147,7 @@
                 </div>
                 <div class="bg-primary/5 border border-primary/20 rounded-lg p-5 flex items-start mt-8">
                     <span class="iconify text-primary mt-1 mr-3" data-icon="carbon:information" aria-hidden="true"></span>
-                    <p class="text-xs text-charcoal-mid">
+                    <p class="text-sm text-charcoal-mid leading-relaxed">
                         <strong>Deliberately deferred.</strong> Seeded <code>shuffle</code> and <code>random</code>, <code>log</code>/<code>pow</code>/<code>root</code>,
                         and <code>type_debug</code> wait on <a href="{{ rm }}#610-decide-the-deferred-candidates-on-evidence-rather-than-parity" class="hm-link">roadmap 6.10</a>,
                         which adopts a candidate only with a named consumer. Unseeded randomness stays rejected permanently.
@@ -166,7 +167,7 @@
                     is Proposed; <a href="https://github.com/leynos/netsuke/blob/main/docs/adrs/adr-0015-use-bounded-git-cli-queries-for-change-detection.md" class="hm-link">ADR-015</a>
                     governs the bounded Git adapter.
                 </p>
-                <p class="text-xs text-charcoal-mid mb-2">The design document's motivating example (proposed)</p>
+                <p class="text-sm text-charcoal-mid mb-2 leading-relaxed">The design document's motivating example (proposed)</p>
                 <div class="bg-base-content rounded-lg p-4 overflow-x-auto min-w-0 [contain:inline-size] mb-8" tabindex="0">
 {% filter highlight('netsuke') %}{% raw %}
 targets:
@@ -179,15 +180,15 @@ targets:
                 </div>
                 <div class="grid md:grid-cols-2 gap-6 mb-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm"><code>git_changed_files(range)</code></h3>
-                        <p class="text-xs text-charcoal-mid">Accepts exactly <code>A..B</code> and <code>A...B</code>, rejecting malformed and option-like endpoints before Git starts. Runs fixed argument vectors with <code>--no-lazy-fetch</code>, parses NUL-delimited output, and returns sorted, de-duplicated paths. Impure: it flips the render's impurity flag before Git runs and is a named failing stub under <code>help targets</code>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base"><code>git_changed_files(range)</code></h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Accepts exactly <code>A..B</code> and <code>A...B</code>, rejecting malformed and option-like endpoints before Git starts. Runs fixed argument vectors with <code>--no-lazy-fetch</code>, parses NUL-delimited output, and returns sorted, de-duplicated paths. Impure: it flips the render's impurity flag before Git runs and is a named failing stub under <code>help targets</code>.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm"><code>matches_glob(*patterns)</code></h3>
-                        <p class="text-xs text-charcoal-mid">Pure and variadic: true when any path matches any pattern, with semantics aligned to <code>glob()</code>. At most 64 patterns and 65,536 pattern bytes, checked before anything is compiled. Every path is validated even after an early match.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base"><code>matches_glob(*patterns)</code></h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Pure and variadic: true when any path matches any pattern, with semantics aligned to <code>glob()</code>. At most 64 patterns and 65,536 pattern bytes, checked before anything is compiled. Every path is validated even after an early match.</p>
                     </div>
                 </div>
-                <p class="text-xs text-charcoal-mid max-w-3xl">Scope is narrow on purpose: no working-tree inspection, no untracked files, and no per-linter file selection. The helper decides whether a target enters the graph; it does not change Ninja's incremental model. The roadmap's success test: the documented example omits its Rust target for a Python-only changeset and includes it for every Rust path class.</p>
+                <p class="text-sm text-charcoal-mid max-w-3xl leading-relaxed">Scope is narrow on purpose: no working-tree inspection, no untracked files, and no per-linter file selection. The helper decides whether a target enters the graph; it does not change Ninja's incremental model. The roadmap's success test: the documented example omits its Rust target for a Python-only changeset and includes it for every Rust path class.</p>
             </section>
 
             <section id="shallow-end" class="mb-16 pt-10 border-t border-stone-light">
@@ -215,20 +216,20 @@ targets:
                 <p class="text-charcoal-mid mb-6 max-w-3xl">All planned. The phase's success criterion is written as tests, not prose.</p>
                 <div class="grid md:grid-cols-2 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Byte-identical output, tested end to end</h3>
-                        <p class="text-xs text-charcoal-mid">A representative matrix manifest must compile twice to byte-identical Ninja. The layering step's example must do the same in an isolated workspace.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Byte-identical output, tested end to end</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">A representative matrix manifest must compile twice to byte-identical Ninja. The layering step's example must do the same in an isolated workspace.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Property tests where laws exist</h3>
-                        <p class="text-xs text-charcoal-mid">Round trips for encoders and serializers, ordering and idempotence for set algebra, composition laws for <code>combine</code>, <code>path_join</code>, and <code>normpath</code>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Property tests where laws exist</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Round trips for encoders and serializers, ordering and idempotence for set algebra, composition laws for <code>combine</code>, <code>path_join</code>, and <code>normpath</code>.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Query disposition cannot be forgotten</h3>
-                        <p class="text-xs text-charcoal-mid">Roadmap 6.1.6's contract test makes it impossible to add a non-pure helper without deciding how it behaves under <code>help targets</code>.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Query disposition cannot be forgotten</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Roadmap 6.1.6's contract test makes it impossible to add a non-pure helper without deciding how it behaves under <code>help targets</code>.</p>
                     </div>
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content mb-2 text-sm">Documentation that runs</h3>
-                        <p class="text-xs text-charcoal-mid">Every guide example is executed by the existing documentation-example tests, and the maintained inventory is test-enforced so it cannot drift. The child-RFC coverage suite proves each accepted helper has exactly one owner.</p>
+                        <h3 class="font-bold text-base-content mb-2 text-base">Documentation that runs</h3>
+                        <p class="text-sm text-charcoal-mid leading-relaxed">Every guide example is executed by the existing documentation-example tests, and the maintained inventory is test-enforced so it cannot drift. The child-RFC coverage suite proves each accepted helper has exactly one owner.</p>
                     </div>
                 </div>
             </section>

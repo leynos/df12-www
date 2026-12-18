@@ -53,10 +53,10 @@ PREVIEW_KEYS = (
     "modules",
     "linter",
     "testing-framework",
-    "property-testing",
     "states",
     "typed-inputs",
     "artefacts",
+    "property-testing",
 )
 
 
@@ -464,12 +464,12 @@ EXAMPLE_HEADERS: dict[str, tuple[str, str, str, str, list[tuple[str, str, str]]]
         "Basic C Application",
         [
             (
-                "https://github.com/leynos/netsuke/archive/refs/heads/main.zip",
+                "https://github.com/leynos/netsuke/archive/refs/tags/v0.0.0-test.zip",
                 "carbon:download",
-                "Download Repository Source",
+                "Download Release Source",
             ),
             (
-                "https://github.com/leynos/netsuke/blob/main/examples/basic_c.yml",
+                "https://github.com/leynos/netsuke/blob/v0.0.0-test/examples/basic_c.yml",
                 "carbon:logo-github",
                 "View on GitHub",
             ),
@@ -490,15 +490,15 @@ EXAMPLE_HEADERS: dict[str, tuple[str, str, str, str, list[tuple[str, str, str]]]
 
 EXAMPLE_LEDES: dict[str, str] = {
     "hello-world": (
-        "The smallest useful Netsuke manifest in this repository. One target "
-        "transforms `input.txt`, another writes a greeting from a variable, and "
-        "`defaults` tell the CLI what to build when you just run `netsuke`."
+        "The smallest useful Netsuke manifest in the Netsuke repository. One "
+        "target transforms input.txt, another writes a greeting from a "
+        "variable, and defaults select what netsuke builds with no target "
+        "argument."
     ),
     "static-site-pipeline": (
         "Compile each Markdown page into HTML, then rebuild a shared index from "
-        "the generated output. This example is small on purpose: it shows "
-        "`foreach`, `order_only_deps`, and reusable rules without hiding the "
-        "graph."
+        "the generated output. This example stays small on purpose: it shows "
+        "foreach, order_only_deps, and reusable rules with every edge visible."
     ),
     "batch-photo-processing": (
         "Convert a directory of RAW files into JPEG output and then regenerate a "
@@ -507,20 +507,19 @@ EXAMPLE_LEDES: dict[str, str] = {
         "artefact."
     ),
     "visual-design-assets": (
-        "Rasterise a list of SVG designs into PNG output with Inkscape. The "
+        "Rasterize a list of SVG designs into PNG output with Inkscape. The "
         "manifest keeps the Inkscape command configurable through a plain "
-        "`inkscape` variable, alongside `foreach` and a dedicated clean action, "
-        "without turning a small asset pipeline into a custom script."
+        "inkscape variable, alongside foreach and a dedicated clean action."
     ),
     "basic-c-application": (
         "A foundational example demonstrating how to compile two C sources and "
-        "link them into one executable. The point is the manifest language, not a "
-        "rule loader."
+        "link them into one executable using shared rules and explicit "
+        "object-file edges."
     ),
     "multi-format-documentation": (
-        "Convert chapter Markdown into TeX, assemble a PDF with `latexmk`, and "
-        "keep the build directory itself under explicit control. This example is "
-        "about document pipelines, not marketing-site fluff."
+        "Convert chapter Markdown into TeX, assemble a PDF with latexmk, and "
+        "keep the build directory itself under explicit control. Each "
+        "intermediate chapter and output directory remains a visible graph node."
     ),
 }
 
@@ -553,7 +552,7 @@ class TestExampleHeader:
         )
         lede = header.select_one("p")
         assert lede is not None, "the header carries a lede"
-        assert lede.get_text(strip=True) == EXAMPLE_LEDES[key], (
+        assert " ".join(lede.get_text().split()) == EXAMPLE_LEDES[key], (
             "the lede is the catalogue entry's text, rendered exactly"
         )
         buttons = header.select("a.hm-button")

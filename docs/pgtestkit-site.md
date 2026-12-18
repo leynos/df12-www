@@ -81,7 +81,9 @@ uv run python -m scripts.generate_pgtestkit_pygments_css
 - `tests/test_pgtestkit_build.py` holds the published pages to the samples, the
   release, the guide's anchors, and the class and colour conventions.
 - `tests/test_pgtestkit_browser.py` runs axe over every page at two widths, and
-  over every example and answer, and measures overflow at six widths.
+  over every example and answer, and measures overflow at six widths. It also
+  checks that the "Will it fit?" answers open one at a time: they share a
+  `<details name>`, so the browser closes the others with no script.
 - `tests/test_pgtestkit_highlight.py` holds both palettes to 4.5:1 and the
   syntax partial to its generator.
 - `tests/js/pgtestkit-*.test.mjs` cover the Copy buttons and the links that

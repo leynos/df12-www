@@ -108,12 +108,39 @@ def test_the_diesel_link_chooses_the_diesel_example(
     assert _evaluate(drive, VISIBLE) == ["diesel"]
 
 
+# The answers in "Will it fit?" that are open, by position.
+OPEN_ANSWERS = """JSON.stringify([...document.querySelectorAll('.pk-questions details')]
+  .flatMap((d, i) => (d.open ? [i] : [])))"""
+
+
+def _answer_count(drive: cabc.Callable[..., str]) -> int:
+    """Count the answers in "Will it fit?"."""
+    return _evaluate(drive, "document.querySelectorAll('.pk-questions details').length")
+
+
+def test_opening_an_answer_closes_the_others(
+    drive: cabc.Callable[..., str], served: str
+) -> None:
+    """The answers form one exclusive accordion, with the first open on load."""
+    _open(drive, served, "", DESKTOP)
+    assert _evaluate(drive, OPEN_ANSWERS) == [0]
+    count = _answer_count(drive)
+    for index in [*range(1, count), 0]:
+        drive(
+            "eval",
+            f"document.querySelectorAll('.pk-questions summary')[{index}].click()",
+        )
+        assert _evaluate(drive, OPEN_ANSWERS) == [index]
+
+
 def test_every_answer_passes_axe_when_open(
     drive: cabc.Callable[..., str], served: str
 ) -> None:
-    """Every answer is opened first, because axe skips a closed disclosure."""
+    """Every answer is opened in turn, because axe skips a closed disclosure."""
     _open(drive, served, "", DESKTOP)
-    drive(
-        "eval", "document.querySelectorAll('details').forEach((d) => (d.open = true))"
-    )
-    assert not _axe_failures(drive)
+    for index in range(_answer_count(drive)):
+        drive(
+            "eval",
+            f"document.querySelectorAll('.pk-questions details')[{index}].open = true",
+        )
+        assert not _axe_failures(drive), index

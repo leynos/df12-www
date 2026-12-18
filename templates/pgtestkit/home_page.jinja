@@ -156,7 +156,7 @@
     <h2 id="fit-title">Will it fit?</h2>
     <div class="pk-questions">
       {% for item in questions %}
-      <details{% if loop.first %} open{% endif %}>
+      <details name="fit"{% if loop.first %} open{% endif %}>
         <summary>{{ item.q }}</summary>
         <p>{{ item.a | safe }} <a href="{{ item.href }}">{{ item.link }}</a></p>
       </details>

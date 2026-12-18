@@ -1,3 +1,5 @@
+//! Template database cloning example for the pgtestkit sample workspace.
+
 use pgtestkit::{BootstrapResult, TestCluster};
 
 #[test]

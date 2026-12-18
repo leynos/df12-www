@@ -1,3 +1,6 @@
+//! Async Tokio cluster startup and shutdown example for the pgtestkit
+//! sample workspace.
+
 use pgtestkit::{BootstrapResult, TestCluster};
 
 #[tokio::test]

@@ -86,5 +86,5 @@ uv run python -m scripts.generate_pgtestkit_pygments_css
   `<details name>`, so the browser closes the others with no script.
 - `tests/test_pgtestkit_highlight.py` holds both palettes to 4.5:1 and the
   syntax partial to its generator.
-- `tests/js/pgtestkit-*.test.mjs` cover the Copy buttons and the links that
-  choose an example.
+- `tests/js/pgtestkit-*.test.mjs` cover the Copy buttons, the links that choose
+  an example, and closing the navigation popover at desktop width.

@@ -1,3 +1,5 @@
+//! Diesel connection and SQL query example for the pgtestkit sample workspace.
+
 use diesel::{prelude::*, sql_types::Integer};
 use pgtestkit::{BootstrapResult, TestCluster};
 

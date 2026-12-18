@@ -72,7 +72,8 @@ def test_a_page_meets_wcag_aa(
 ) -> None:
     """Every page passes axe over WCAG 2.0 A and AA, at both widths."""
     _open(drive, served, page, width)
-    assert not _axe_failures(drive)
+    failures = _axe_failures(drive)
+    assert not failures, f"/pgtestkit/{page} at {width}px failed axe: {failures}"
 
 
 @pytest.mark.parametrize("page", [pytest.param(p, id=p or "home") for p in PAGES])
@@ -92,11 +93,15 @@ def test_each_choice_shows_only_its_example(
 ) -> None:
     """Choosing an example shows it alone, and each one passes axe on show."""
     _open(drive, served, "", PHONE)
-    assert _evaluate(drive, VISIBLE) == [EXAMPLES[0]]
+    assert _evaluate(drive, VISIBLE) == [EXAMPLES[0]], (
+        f"initial visible example should be [{EXAMPLES[0]!r}]"
+    )
     for key in EXAMPLES:
         drive("eval", f"document.querySelector('input[value={key}]').click()")
-        assert _evaluate(drive, VISIBLE) == [key]
-        assert not _axe_failures(drive), key
+        assert _evaluate(drive, VISIBLE) == [key], (
+            f"selecting {key!r} should show only that example"
+        )
+        assert not _axe_failures(drive), f"axe failures while showing example {key!r}"
 
 
 def test_the_diesel_link_chooses_the_diesel_example(
@@ -105,7 +110,9 @@ def test_the_diesel_link_chooses_the_diesel_example(
     """The quick start's link to the query example lands with it on show."""
     _open(drive, served, "", DESKTOP)
     drive("eval", "document.querySelector('[data-pk-choose=diesel]').click()")
-    assert _evaluate(drive, VISIBLE) == ["diesel"]
+    assert _evaluate(drive, VISIBLE) == ["diesel"], (
+        "clicking [data-pk-choose=diesel] should show the diesel example"
+    )
 
 
 # The answers in "Will it fit?" that are open, by position.
@@ -123,14 +130,18 @@ def test_opening_an_answer_closes_the_others(
 ) -> None:
     """The answers form one exclusive accordion, with the first open on load."""
     _open(drive, served, "", DESKTOP)
-    assert _evaluate(drive, OPEN_ANSWERS) == [0]
+    assert _evaluate(drive, OPEN_ANSWERS) == [0], (
+        "only the first FAQ answer should be open on load"
+    )
     count = _answer_count(drive)
     for index in [*range(1, count), 0]:
         drive(
             "eval",
             f"document.querySelectorAll('.pk-questions summary')[{index}].click()",
         )
-        assert _evaluate(drive, OPEN_ANSWERS) == [index]
+        assert _evaluate(drive, OPEN_ANSWERS) == [index], (
+            f"clicking FAQ summary {index} should leave only answer {index} open"
+        )
 
 
 def test_every_answer_passes_axe_when_open(
@@ -143,4 +154,22 @@ def test_every_answer_passes_axe_when_open(
             "eval",
             f"document.querySelectorAll('.pk-questions details')[{index}].open = true",
         )
-        assert not _axe_failures(drive), index
+        assert not _axe_failures(drive), f"axe failures with FAQ answer {index} open"
+
+
+@pytest.mark.parametrize(
+    "page", [pytest.param(p, id=p or "home") for p in ("", "privacy-policy/")]
+)
+def test_nav_popover_closes_when_widened_to_desktop(
+    drive: cabc.Callable[..., str], served: str, page: str
+) -> None:
+    """Widening past 64rem closes an open mobile navigation popover."""
+    _open(drive, served, page, PHONE)
+    drive("eval", "document.querySelector('.pk-nav__toggle').click()")
+    assert _evaluate(
+        drive, "document.getElementById('pk-primary-nav').matches(':popover-open')"
+    ), f"/pgtestkit/{page} menu popover should open on click at {PHONE}px"
+    drive("set", "viewport", str(DESKTOP), str(HEIGHT))
+    assert not _evaluate(
+        drive, "document.getElementById('pk-primary-nav').matches(':popover-open')"
+    ), f"/pgtestkit/{page} menu popover should close when widened to {DESKTOP}px"

@@ -120,6 +120,7 @@
     slot.append(button);
 
     var resetTimer = 0;
+    var latestAttempt = 0;
 
     /* Show and announce an outcome, then restore "Copy" after a pause. */
     function report(outcome: CopyOutcome): void {
@@ -138,6 +139,8 @@
     /* Copy the panel's text and report the outcome. Returns a promise so
        tests can await settlement; the click listener ignores it. */
     function copy(): Promise<void> {
+      latestAttempt += 1;
+      var attempt = latestAttempt;
       var clipboard = deps.getClipboard();
       if (!clipboard) {
         report("unavailable");
@@ -145,10 +148,14 @@
       }
       return clipboard.writeText(panelText(panel)).then(
         () => {
-          report("copied");
+          if (attempt === latestAttempt) {
+            report("copied");
+          }
         },
         () => {
-          report("failed");
+          if (attempt === latestAttempt) {
+            report("failed");
+          }
         },
       );
     }

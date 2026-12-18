@@ -25,7 +25,9 @@ def _rgb(colour: str) -> tuple[int, int, int]:
 
 def test_the_syntax_partial_is_what_the_generator_writes() -> None:
     """The committed partial matches the styles, so neither was edited alone."""
-    assert STYLESHEET.read_text(encoding="utf-8") == build_css()
+    assert STYLESHEET.read_text(encoding="utf-8") == build_css(), (
+        f"{STYLESHEET} has drifted from scripts/generate_pgtestkit_pygments_css.py"
+    )
 
 
 @pytest.mark.parametrize("style", [DraftingStyle, BlueprintStyle])
@@ -38,9 +40,16 @@ def test_every_token_reads_on_its_ground(style: type[Style]) -> None:
         if definition["color"]
         and contrast_ratio(_rgb(definition["color"]), ground) < MIN_CONTRAST
     }
-    assert not faint
+    assert not faint, (
+        f"{style.__name__} tokens below {MIN_CONTRAST}:1 contrast: {faint}"
+    )
 
 
 def test_both_palettes_colour_the_same_tokens() -> None:
     """One set of rules serves both grounds only if the token maps agree."""
-    assert set(DraftingStyle.styles) == set(BlueprintStyle.styles)
+    drafting_tokens = set(DraftingStyle.styles)
+    blueprint_tokens = set(BlueprintStyle.styles)
+    assert drafting_tokens == blueprint_tokens, (
+        "DraftingStyle and BlueprintStyle token sets differ: "
+        f"{drafting_tokens ^ blueprint_tokens}"
+    )

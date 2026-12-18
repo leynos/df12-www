@@ -1,3 +1,6 @@
+//! Shared server example with isolated per-test databases for the
+//! pgtestkit sample workspace.
+
 use pgtestkit::{BootstrapResult, TestCluster, fixtures::shared_test_cluster};
 use rstest::rstest;
 

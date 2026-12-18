@@ -27,6 +27,15 @@ class DraftingStyle(Style):
     """Drafting blue keywords, violet types, and green literals on white.
 
     Every colour holds at least 4.5:1 on the sheet, ``#ffffff``.
+
+    Attributes
+    ----------
+    background_color : str
+        Hex background colour of the light code panel (``#ffffff``).
+    default_style : str
+        Default Pygments style specification applied to unstyled text.
+    styles : dict
+        Mapping from Pygments token types to drafting-sheet hex colours.
     """
 
     background_color = "#ffffff"
@@ -54,6 +63,15 @@ class BlueprintStyle(Style):
     """The same tokens as ``DraftingStyle``, in pale line on deep blue.
 
     Every colour holds at least 4.5:1 on the code ground, ``#072d68``.
+
+    Attributes
+    ----------
+    background_color : str
+        Hex background colour of the blueprint code panel (``#072d68``).
+    default_style : str
+        Default Pygments style specification applied to unstyled text.
+    styles : dict
+        Mapping from Pygments token types to blueprint-ground hex colours.
     """
 
     background_color = "#072d68"

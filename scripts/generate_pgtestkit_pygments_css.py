@@ -18,6 +18,13 @@ STYLESHEET = Path(__file__).resolve().parents[1] / "src/styles/pgtestkit/syntax.
 def build_css() -> str:
     """Return the syntax partial: token rules, and their variables per ground.
 
+    Returns
+    -------
+    str
+        Complete generated CSS stylesheet containing both palette scopes
+        (``:root`` and ``.pk-examples``), their shared token rules, and a
+        trailing newline.
+
     Raises
     ------
     ValueError

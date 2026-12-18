@@ -173,7 +173,7 @@ def test_shipped_config_lists_local_library_subsites() -> None:
         "rstest-bdd",
         "wireframe",
         "pgtestkit",
-    }
+    }, f"unexpected homepage library labels: {sorted(by_label)}"
     assert by_label["femtologging"].href == "femtologging/"
     assert not by_label["femtologging"].external
     assert by_label["Cuprum"].href == "cuprum/"
@@ -182,7 +182,9 @@ def test_shipped_config_lists_local_library_subsites() -> None:
     assert not by_label["rstest-bdd"].external, "rstest-bdd is a local sub-site"
     assert by_label["wireframe"].href == "wireframe/"
     assert not by_label["wireframe"].external, "wireframe is a local sub-site"
-    assert by_label["pgtestkit"].href == "pgtestkit/"
+    assert by_label["pgtestkit"].href == "pgtestkit/", (
+        f"pgtestkit href {by_label['pgtestkit'].href!r} should be 'pgtestkit/'"
+    )
     assert not by_label["pgtestkit"].external, "pgtestkit is a local sub-site"
 
 

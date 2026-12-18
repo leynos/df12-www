@@ -261,4 +261,30 @@ describe("the copy controller", () => {
     clock.advance(1);
     expect(first.button.textContent).toBe("Copy");
   });
+
+  test("an older rejected copy does not overwrite a newer success", async () => {
+    const pending = [];
+    const clipboard = {
+      writeText() {
+        return new Promise((resolve, reject) => {
+          pending.push({ resolve, reject });
+        });
+      },
+    };
+    const { clock, controller } = harness(clipboard);
+    const [first] = controller.buttons;
+    const firstAttempt = first.copy();
+    const secondAttempt = first.copy();
+
+    pending[1].resolve();
+    await secondAttempt;
+    expect(first.button.textContent).toBe("Copied");
+
+    pending[0].reject(new Error("stale failure"));
+    await firstAttempt;
+    expect(first.button.textContent).toBe("Copied");
+    expect(first.button.getAttribute("aria-label")).toBe("Copied Run the tests");
+    clock.advance(ANNOUNCE_DELAY_MS);
+    expect(controller.announcer.textContent).toBe("Copied");
+  });
 });

@@ -1,3 +1,6 @@
+//! Plain Rust cluster example that stops PostgreSQL on drop for the
+//! pgtestkit sample workspace.
+
 use pgtestkit::{BootstrapResult, TestCluster};
 
 #[test]

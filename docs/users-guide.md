@@ -377,10 +377,6 @@ The users' guide is part of the main site, beginning at
 [its introduction](/docs-pg-embedded-introduction.html). Its addresses keep the
 library's former name, `pg-embed-setup-unpriv`, so that older links still work.
 
-Every code sample is a file in `templates/pgtestkit/samples/`. Maintainers can
-compile and run them with `make pgtestkit-samples`, which needs the matching
-`pg_worker` installed.
-
 ## 10. Deploying the site
 
 Operators deploy the site with four `pages` commands, which read their

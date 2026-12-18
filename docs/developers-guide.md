@@ -1685,11 +1685,27 @@ moves.
 - **Code panels.** The `command` and `sample` macros in `_code.jinja` render a
   shell command and a file from the Cargo workspace under `samples/`. `sample`
   includes the file verbatim, and `make pgtestkit-samples` runs the workspace.
+  The target needs a Rust toolchain, network access for the first run, and the
+  `pg_worker` binary matching pgtestkit 0.9.0 on `PATH` (or
+  `PG_EMBEDDED_WORKER` set to its path), so it is not a commit gate; see
+  [pgtestkit sub-site](pgtestkit-site.md#code-samples) for the installation
+  steps.
 - **Guide links.** `data/guide.jinja` names every section of the users' guide
   the page links to. A build test follows each one to its heading.
 - **Examples.** The examples are switched by radio buttons and `:has()`, so
   they need no script. `choose-example.ts` adds the one thing CSS cannot do: a
   link that names an example, `data-pk-choose="diesel"`, checks its button.
+- **Browser-side APIs.** `src/static/pgtestkit/assets/js/copy-code.ts` exports
+  `stripPrompts`, `copyLabel`, `panelText`, `createCopyController(deps)` (with
+  its `CopyDeps` contract of `document`, `clock`, and `getClipboard()`),
+  `RESET_MS`, and `ANNOUNCE_DELAY_MS`.
+  `src/static/pgtestkit/assets/js/choose-example.ts` exports
+  `chooseExample(doc, key)` and `wireLinks(doc)`.
+  `src/static/pgtestkit/assets/js/nav-popover.ts`, loaded by `_layout.jinja` on
+  every page including legal pages, exports `DESKTOP_QUERY`,
+  `closeIfOpen(nav)`, and `wireNavPopover(doc, host)` to close an open
+  `#pk-primary-nav` popover when the viewport crosses `64rem`. The Bun tests in
+  `tests/js/pgtestkit-*.test.mjs` drive all three modules.
 
 `SKIP_PLAYWRIGHT=1` deselects the `playwright`-marked suites from `make test`.
 
@@ -1698,15 +1714,15 @@ moves.
 Browser-side scripts under `src/static/<site>/assets/js/` are TypeScript files
 that follow one shared convention: a plain immediately invoked function
 expression (IIFE) module, guarded by the same `module.exports` hook described
-below. Loading and bootstrap otherwise differ by site. Twenty-one of the
-twenty-five scripts (Netsuke, Stilyagi, Episodic, Cuprum, rstest-bdd's
+below. Loading and bootstrap otherwise differ by site. Twenty-two of the
+twenty-six scripts (Netsuke, Stilyagi, Episodic, Cuprum, rstest-bdd's
 `copy-code.ts` and `storybook.ts`, Wireframe's `copy-code.ts`, and pgtestkit's
-`copy-code.ts` and `choose-example.ts`) are loaded with `<script defer>` and
-guard their own initialization on `document.readyState` (running immediately if
-the document has already finished loading, or waiting for `DOMContentLoaded`
-otherwise). Weaver's `telemetry.ts` and `mobile-nav.ts`, and rstest-bdd's
-`telemetry.ts`. Each is loaded with a plain `<script>` at the end of `<body>`
-and runs immediately and unconditionally, with no
+`copy-code.ts`, `choose-example.ts`, and `nav-popover.ts`) are loaded with
+`<script defer>` and guard their own initialization on `document.readyState`
+(running immediately if the document has already finished loading, or waiting
+for `DOMContentLoaded` otherwise). Weaver's `telemetry.ts` and `mobile-nav.ts`,
+and rstest-bdd's `telemetry.ts` are each loaded with a plain `<script>` at the
+end of `<body>` and run immediately and unconditionally, with no
 `readyState`/`DOMContentLoaded` gate. Wireframe's `plates.ts` runs as a plain
 script in the head so it can set motion mode before the browser paints a
 poster. It waits for `DOMContentLoaded` when `document.readyState` says the

@@ -122,7 +122,12 @@ HERO_CENTERING_PROBE = """
 
 
 def test_stylesheet_declares_responsive_breakpoint_contracts() -> None:
-    """`himotoshi.css` defines each responsive contract at its intended breakpoint."""
+    """Assert `himotoshi.css` declares each responsive layout breakpoint.
+
+    Verifies that the stylesheet keeps the exact media-query boundaries for
+    phone hero padding, narrow proof-pill hiding, 2x2 install tabs, tablet
+    navbar action squares, and phone full-bleed featured hero cards.
+    """
     css = HIMOTOSHI_CSS.read_text(encoding="utf-8")
     expected_patterns = (
         r"@media\s*\(width\s*<=\s*499\.98px\)\s*\{[^}]*\.hm-hero\s*\{[^}]*padding-block:\s*6rem\s+2rem;",
@@ -151,7 +156,20 @@ def test_proof_pills_hide_secondary_items_below_420px(
     *,
     wide_hidden: bool,
 ) -> None:
-    """Secondary hero proof pills hide below 420px while the third stays visible."""
+    """Verify secondary hero proof pills hide strictly below 420px.
+
+    Parameters
+    ----------
+    drive : collections.abc.Callable[..., str]
+        Headless browser command runner for ``agent-browser``.
+    served : str
+        Base URL of the locally served built site.
+    width : int
+        Viewport width in CSS pixels to evaluate.
+    wide_hidden : bool
+        Whether the two ``.hm-proof-pill--wide`` badges must have
+        ``display: none`` at ``width``.
+    """
     _open(drive, served, "", width, 800)
     pills = _evaluate(drive, PROOF_PILLS_PROBE)
     wide_pills = [p for p in pills if p["wide"]]
@@ -179,7 +197,15 @@ def test_install_tabs_wrap_to_2x2_below_480px_and_row_at_480px(
     drive: cabc.Callable[..., str],
     served: str,
 ) -> None:
-    """Install tabs lay out as a 2x2 grid below 480px and a single row at 480px+."""
+    """Verify install tabs wrap to a 2x2 grid below 480px and one row at 480px.
+
+    Parameters
+    ----------
+    drive : collections.abc.Callable[..., str]
+        Headless browser command runner for ``agent-browser``.
+    served : str
+        Base URL of the locally served built site.
+    """
     _open(drive, served, "install/", 479, 800)
     narrow = _evaluate(drive, INSTALL_TABS_PROBE)
     assert narrow["display"] == "grid", (
@@ -220,7 +246,17 @@ def test_tablet_navbar_action_buttons_keep_centred_visible_icons(
     served: str,
     tablet_width: int,
 ) -> None:
-    """Tablet navbar squares (768px-1023px) keep non-zero centred icons."""
+    """Verify tablet navbar squares (768px-1023px) keep centred visible icons.
+
+    Parameters
+    ----------
+    drive : collections.abc.Callable[..., str]
+        Headless browser command runner for ``agent-browser``.
+    served : str
+        Base URL of the locally served built site.
+    tablet_width : int
+        Tablet viewport width in CSS pixels within ``[768, 1023]``.
+    """
     _open(drive, served, "", tablet_width, 800)
     drive("wait", "1000")
     tablet = _evaluate(drive, NAVBAR_ACTIONS_PROBE)
@@ -268,7 +304,19 @@ def test_featured_hero_cards_bleed_below_460px_without_hover_lift(
     page: str,
     selector: str,
 ) -> None:
-    """Featured hero cards bleed edge-to-edge below 460px and stay static on hover."""
+    """Verify featured hero cards bleed below 460px and stay static on hover.
+
+    Parameters
+    ----------
+    drive : collections.abc.Callable[..., str]
+        Headless browser command runner for ``agent-browser``.
+    served : str
+        Base URL of the locally served built site.
+    page : str
+        Netsuke sub-path relative to ``/netsuke/`` to inspect.
+    selector : str
+        CSS selector for the featured full-width hero card element.
+    """
     probe = FEATURED_CARD_PROBE % repr(selector)
 
     _open(drive, served, page, 459, 900)
@@ -325,7 +373,20 @@ def test_landing_hero_card_is_vertically_centred_below_navbar(
     viewport: tuple[int, int],
     expected_padding: tuple[str, str],
 ) -> None:
-    """The landing hero panel sits centred within the visible banner below #navbar."""
+    """Verify the landing hero panel sits centred below `#navbar`.
+
+    Parameters
+    ----------
+    drive : collections.abc.Callable[..., str]
+        Headless browser command runner for ``agent-browser``.
+    served : str
+        Base URL of the locally served built site.
+    viewport : tuple[int, int]
+        ``(width, height)`` viewport dimensions in CSS pixels.
+    expected_padding : tuple[str, str]
+        Expected computed ``(paddingTop, paddingBottom)`` CSS values on
+        ``#hero`` at ``viewport``.
+    """
     width, height = viewport
     expected_top, expected_bottom = expected_padding
     _open(drive, served, "", width, height)

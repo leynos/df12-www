@@ -41,7 +41,7 @@
         {'text': 'Ninja generation and execution, plus <code>clean</code> and standalone manifest generation'},
         {'text': 'Dependency graphs as Graphviz DOT or self-contained, accessible HTML'},
         {'text': 'Serial dependency ordering with <code>dependency_order: serial</code>, backed by Ninja dyndep'},
-        {'text': '<code>console: true</code> streams a long-running target&rsquo;s output as it happens, through Ninja&rsquo;s console pool', 'new': true},
+        {'text': '<code>console: true</code> attaches a target to Ninja&rsquo;s console pool for live streaming in human mode (subject to recipe buffering; JSON mode suppresses subprocess output)', 'new': true},
         {'text': 'Windows legacy recipes run in Windows PowerShell by default, with an explicit Git Bash or MSYS2 compatibility route'},
         {'text': 'Budgets on manifest evaluation &mdash; instructions, value and output sizes, template source, and <code>foreach</code> expansion &mdash; that a project can lower but not raise'},
         {'text': 'Fixed ceilings on <code>flatten</code>, <code>uniq</code>, <code>group_by</code>, <code>compact</code>, and <code>shell_join</code>, so a compact template cannot force exponential work', 'new': true},
@@ -54,13 +54,13 @@
         {'text': 'Exact-name allow and block lists for what <code>env()</code> may read'},
         {'text': '<code>fetch()</code> revalidates every redirect against the network policy, and project configuration can only narrow that policy unless the operator trusts it'},
         {'text': 'File-reading filters are bounded to 8 MiB by default and refuse symlinks and non-regular files unless asked'},
-        {'text': 'File-reading filters are confined to the workspace, and refuse a final-component symlink on every host', 'new': true},
+        {'text': 'File-reading filters are confined to the workspace, and refuse a final-component symlink by default unless <code>follow_symlinks=true</code> permits a supported relative target', 'new': true},
         {'text': 'Jinja <code>glob()</code> rejects a matched filename that cannot be inserted as one portable unquoted shell word, now including a comma'},
         {'text': 'Manifest content stays out of verbose and debug logs'},
     ]},
     {'title': 'Operator experience', 'items': [
         {'text': 'Layered configuration, localized output, and accessibility preferences'},
-        {'text': 'Automatic configuration discovery reads every user location before any system location', 'new': true},
+        {'text': 'Automatic configuration discovery selects a user configuration file before any system file, without merging both', 'new': true},
         {'text': 'An operator-owned <code>[[shells]]</code> registry in system or user configuration, refused from project files and the environment', 'new': true},
         {'text': '<code>--color</code> styles Netsuke&rsquo;s own diagnostics, tracing, and help', 'new': true},
         {'text': 'Progress reporting, stage timings, and versioned JSON results or diagnostics'},
@@ -358,14 +358,14 @@
                         </div>
                         <div class="p-5 flex items-start">
                             <span class="iconify text-accent mt-1 mr-3 shrink-0" data-icon="carbon:settings" aria-hidden="true"></span>
-                            <p class="text-sm text-charcoal-mid"><strong>Operators: review configuration.</strong> Automatic discovery now reads every user location before any system location, so copy any restriction that lives only in a system file into the user file. Project <code>env_block_var</code> and <code>fetch_block_host</code> must be arrays, and an <code>extends</code> chain may name at most 64 files. See <a href="/netsuke/docs/configuration/" class="hm-link">configuration</a>.</p>
+                            <p class="text-sm text-charcoal-mid"><strong>Operators: review configuration.</strong> Automatic discovery now selects a user configuration file before any system file without merging both, so copy any restriction that lives only in a system file into the winning user file. Project <code>env_block_var</code> and <code>fetch_block_host</code> must be arrays, and an <code>extends</code> chain may name at most 64 files. See <a href="/netsuke/docs/configuration/" class="hm-link">configuration</a>.</p>
                         </div>
                         <div class="p-5 flex items-start">
                             <span class="iconify text-accent mt-1 mr-3 shrink-0" data-icon="carbon:window-base" aria-hidden="true"></span>
                             <p class="text-sm text-charcoal-mid"><strong>Windows.</strong> The MSI now installs under <code>C:\Program Files\netsuke</code>; remove any <code>PATH</code> entry naming the old <code>(x86)</code> directory, and uninstall a beta2 or beta3 MSI by hand. The Bash route now needs <code>bash.exe</code> on <code>PATH</code> when <code>netsuke generate</code> runs. See <a href="/netsuke/install/" class="hm-link">Install</a>.</p>
                         </div>
                     </div>
-                    <p class="text-sm text-charcoal-mid mt-4 max-w-3xl leading-relaxed">From beta3 or earlier, the beta4 changes apply as well: <code>which</code> and <code>command_available</code> search only <code>PATH</code>, a project file can no longer widen the fetch policy, the file-reading filters are bounded, and <code>$in</code> and <code>$out</code> are shell variables in <code>script:</code> recipes too. Regenerate any stored <code>netsuke generate</code> output that is still executed. Building from a checkout needs the <code>{{ netsuke_rust_nightly }}</code> toolchain and, on Linux, the <code>mold</code> linker; <a href="/netsuke/install/" class="hm-link">Install</a> has the details. No v0.1.0-beta5 was published.</p>
+                    <p class="text-sm text-charcoal-mid mt-4 max-w-3xl leading-relaxed">From beta3 or earlier, the beta4 changes apply as well: <code>which</code> and <code>command_available</code> search only <code>PATH</code>, a project file cannot widen the fetch policy by default (enabling <code>trust_project_fetch_policy</code> allows project grants and direct project <code>fetch_default_deny</code>, while blocklists still win), the file-reading filters are bounded, and <code>$in</code> and <code>$out</code> are shell variables in <code>script:</code> recipes too. Regenerate any stored <code>netsuke generate</code> output that is still executed. Building from a checkout needs the <code>{{ netsuke_rust_nightly }}</code> toolchain and, on Linux, the <code>mold</code> linker; <a href="/netsuke/install/" class="hm-link">Install</a> has the details. No v0.1.0-beta5 was published.</p>
                 </section>
 
                 <!-- Known limitations -->

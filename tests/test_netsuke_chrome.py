@@ -497,8 +497,9 @@ EXAMPLE_LEDES: dict[str, str] = {
     ),
     "static-site-pipeline": (
         "Compile each Markdown page into HTML, then rebuild a shared index from "
-        "the generated output. This example stays small on purpose: it shows "
-        "foreach, order_only_deps, and reusable rules with every edge visible."
+        "the same Markdown sources. This example stays small on purpose: it "
+        "shows foreach, order_only_deps, and reusable rules with every edge "
+        "visible."
     ),
     "batch-photo-processing": (
         "Convert a directory of RAW files into JPEG output and then regenerate a "

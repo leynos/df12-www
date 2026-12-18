@@ -17,7 +17,7 @@
     "examples__batch-photo-processing": "5b6f518510f82bfe48347a9e7f7456da1f7e4c8e228e3ae5813f94215c60d24d",
     "examples__hello-world": "ead3138dc97108de36c460bbbbe100f2725ddaa3dcc7c7ca03aae3ea24725cfb",
     "examples__multi-format-documentation": "22d7c5e7fdc3bd419b42b2941c137acd46bde226bce4a1942ab943602da32e77",
-    "examples__static-site-pipeline": "d96aaffbefba7bebd88b9e256206a83e09836f35d7d1b5f74bba1c166b4937b3",
+    "examples__static-site-pipeline": "2abbe4d168d2ca79f7d574128706a9209368c34ae476264a0f98c145820bf090",
     "examples__visual-design-assets": "c331904fa7f4a7d942baa08ed78539585f73c119a9cd4aa798a4397076892b2d",
     "forthcoming": "f28ba01cce793bbcd7efec67626528d1cdc206aea6d29549aec77f2fc8a4e5da",
     "forthcoming__artefacts": "97d5b5566c130c2a7e67036084d23b8fc80ac93e80930e35c73c97cbe251a510",
@@ -38,7 +38,7 @@
     "icon-replacements": "035103308fa805236fa1a7baef729c95e45976cdd84bff730321f06add8c4e1e",
     "install": "7acdf0bdf0a279ba0210cc67e2dbcda05d45f4c69b2b3d57bfa7db22f6d9cc7c",
     "privacy-policy": "52b28330e13f3934a877f1fb5cd39bafbd0b6bbc17817e7d8951ff24eedebeb4",
-    "roadmap": "73b228186ad4c3b470469b9f1e88060aff034266fba37a874df5e6874d987cd7",
+    "roadmap": "ffb1ed1a7b5d6ce9ef21b1e8032002e928cf8bc1922bc12d3da23b6cbbc00e17",
     "terms-of-use": "f13eb05ff78d473a9a559d46ba64a685a2d33188e9f57fc038dcdb8fe1b73f76"
   },
   "phone": {
@@ -59,7 +59,7 @@
     "examples__batch-photo-processing": "ceac0118589445c9cb4b23b65f6f76312be36aacc704c22661ae08efc3653043",
     "examples__hello-world": "ea23ee236b57ecade0fe99646de5cf956fd972a0ff727e897a8952d69aeb5f7a",
     "examples__multi-format-documentation": "5ba13bdcfa8ccf55dda6952e9580475bd9f50a4f1a583d1dc47167e4431aecd9",
-    "examples__static-site-pipeline": "a2307f380fc37c3dfe83fd898a9d685fbf76bbdbfc0ca3e92f68135faea23293",
+    "examples__static-site-pipeline": "5680435e4293edba7864ff28ce0549f6f4c160518c8a4245eec70063448793c8",
     "examples__visual-design-assets": "dfaae38cbd526526a7df559bbc79c7e70a10df08bea7f9e2dd840928483b598c",
     "forthcoming": "5dd859c926387941f23af5dec47914f5ac9ec80cff9df149da3d9712e266cfa2",
     "forthcoming__artefacts": "660565c3f85aebd2c4895f9aeae300d6d1ed4c2d0c1d88cca8623c3e434be932",
@@ -80,7 +80,7 @@
     "icon-replacements": "c1d4555495398ae6972d4516681cdd21408a5bd1018693c75fe8ad66b9865ac2",
     "install": "c3229664475c513ce777c5f8e9ba84077fb03a6800337ee6edba6baf4bf11803",
     "privacy-policy": "718777fb5089c807cce3d84dbc13fafe3fd87da53aaa9e3fee1df57fc52c6bf9",
-    "roadmap": "62124e67812e3e4f563dcff51f4335bfcfd1a98e0d5206a96637fa7382942da8",
+    "roadmap": "8cd0aa64942801af4a8adfeb4a8df446e42647818cd4096a5b80214616a8916b",
     "terms-of-use": "1edc0089d11de2093e1601a3a459efe80e1b6cac30c19b1eaf8c30e728fd86bb"
   }
 }

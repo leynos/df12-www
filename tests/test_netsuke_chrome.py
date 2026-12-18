@@ -827,22 +827,61 @@ class TestPreviewPagesAndTokens:
         )
         assert "#" not in rule.group(1), "no arbitrary colour in the modifier"
 
-    def test_examples_catalogue_safe_fields_only_allow_code_tags(self) -> None:
-        """Catalogue descriptions and ledes with `| safe` carry only `<code>`."""
+    def test_examples_catalogue_escapes_html_and_only_wraps_inline_code(self) -> None:
+        """Catalogue copy renders without `| safe`, escaping HTML except `<code>`."""
+        source = re.sub(
+            r"\{#.*?#\}",
+            "",
+            Path("templates/netsuke/examples_data.jinja").read_text(encoding="utf-8"),
+            flags=re.DOTALL,
+        )
+        assert "| safe" not in source, (
+            "examples_data.jinja must rely on render_inline_code rather than | safe"
+        )
+
+        # Verify render_inline_code escapes entities, angle brackets, and
+        # wrapper-closing payloads while preserving paired backtick code spans.
+        probe_payload = (
+            "Uses `foreach` & `a < b` with &copy; and </div><em>unexpected</em><div>"
+        )
+        probe_soup = _render_macro(
+            "{% import 'examples_data.jinja' as exdata %}"
+            "<div id='probe'>{{ exdata.render_inline_code(payload) }}</div>",
+            payload=probe_payload,
+        )
+        assert probe_soup.find_all("em") == [], (
+            "wrapper-breaking tags must be escaped rather than parsed as HTML"
+        )
+        probe_box = probe_soup.select_one("#probe")
+        assert probe_box is not None, "probe wrapper must remain intact"
+        assert [c.get_text() for c in probe_box.find_all("code")] == [
+            "foreach",
+            "a < b",
+        ], "paired backtick spans must render as <code> with escaped bodies"
+        assert "&copy;" in probe_box.get_text(), (
+            "HTML entities in copy must render literally rather than decode"
+        )
+        assert "</div><em>unexpected</em><div>" in probe_box.get_text(), (
+            "raw HTML tags must remain literal text"
+        )
+
+        # Verify every authored catalogue description and lede renders only `<code>`.
         rendered = _render_macro(
             "{% import 'examples_data.jinja' as exdata %}"
             "{% for ex in exdata.examples %}"
-            "<div data-field='description'>{{ ex.description | safe }}</div>"
-            "<div data-field='lede'>{{ ex.lede | safe }}</div>"
+            "<div data-field='description'>"
+            "{{ exdata.render_inline_code(ex.description) }}</div>"
+            "<div data-field='lede'>"
+            "{{ exdata.render_inline_code(ex.lede) }}</div>"
             "{% endfor %}"
         )
         fields = rendered.select("div[data-field]")
         assert len(fields) == len(EXAMPLE_LEDES) * 2, (
             "expected description and lede for every catalogue example"
         )
-        for field in fields:
-            unexpected = [tag.name for tag in field.find_all() if tag.name != "code"]
-            assert not unexpected, (
-                f"examples_data.jinja {field['data-field']} rendered unexpected "
-                f"HTML tags: {unexpected}"
-            )
+        unexpected_all = [
+            tag.name for tag in rendered.find_all() if tag.name not in {"div", "code"}
+        ]
+        assert not unexpected_all, (
+            f"examples_data.jinja rendered unexpected HTML tags: {unexpected_all}"
+        )

@@ -7,7 +7,9 @@ the breakpoints declared in ``src/styles/netsuke/himotoshi.css``.
 
 from __future__ import annotations
 
+import re
 import typing as typ
+from pathlib import Path
 
 import pytest
 
@@ -17,6 +19,8 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
 pytestmark = [pytest.mark.playwright, pytest.mark.timeout(300)]
+
+HIMOTOSHI_CSS = Path("src/styles/netsuke/himotoshi.css")
 
 WIDE_PILL_COUNT = 2
 NARROW_GRID_TRACKS = 2
@@ -81,12 +85,18 @@ FEATURED_CARD_PROBE = """
 ((selector) => {
   const card = document.querySelector(selector);
   const r = card.getBoundingClientRect();
+  const cs = getComputedStyle(card);
   return JSON.stringify({
     left: Math.round(r.left),
     right: Math.round(r.right),
     viewportWidth: document.documentElement.clientWidth,
     scrollWidth: document.documentElement.scrollWidth,
-    borderRadius: getComputedStyle(card).borderRadius,
+    borderRadius: cs.borderRadius,
+    borderLeftWidth: cs.borderLeftWidth,
+    borderRightWidth: cs.borderRightWidth,
+    marginLeft: cs.marginLeft,
+    marginRight: cs.marginRight,
+    transform: cs.transform,
     interactive: card.classList.contains('hm-card--interactive'),
   });
 })(%s)
@@ -95,13 +105,36 @@ FEATURED_CARD_PROBE = """
 HERO_CENTERING_PROBE = """
 (() => {
   const nav = document.querySelector('#navbar').getBoundingClientRect();
-  const hero = document.querySelector('#hero').getBoundingClientRect();
+  const heroEl = document.querySelector('#hero');
+  const hero = heroEl.getBoundingClientRect();
+  const heroStyle = getComputedStyle(heroEl);
   const panel = document.querySelector('.hm-hero-panel').getBoundingClientRect();
   const topGap = Math.round(panel.top - nav.bottom);
   const bottomGap = Math.round(hero.bottom - panel.bottom);
-  return JSON.stringify({ topGap, bottomGap });
+  return JSON.stringify({
+    topGap,
+    bottomGap,
+    paddingTop: heroStyle.paddingTop,
+    paddingBottom: heroStyle.paddingBottom,
+  });
 })()
 """
+
+
+def test_stylesheet_declares_responsive_breakpoint_contracts() -> None:
+    """`himotoshi.css` defines each responsive contract at its intended breakpoint."""
+    css = HIMOTOSHI_CSS.read_text(encoding="utf-8")
+    expected_patterns = (
+        r"@media\s*\(width\s*<=\s*499\.98px\)\s*\{[^}]*\.hm-hero\s*\{[^}]*padding-block:\s*6rem\s+2rem;",
+        r"@media\s*\(width\s*<\s*420px\)\s*\{[^}]*\.hm-proof-pill--wide\s*\{[^}]*display:\s*none;",
+        r"@media\s*\(width\s*<\s*480px\)\s*\{[^}]*\.hm-install-tabs\s*\{[^}]*display:\s*grid;",
+        r"@media\s*\(width\s*>=\s*768px\)\s*and\s*\(width\s*<=\s*1023\.98px\)\s*\{[^}]*#navbar\s+\.hm-navbar-action\s*\{[^}]*padding:\s*0;",
+        r"@media\s*\(width\s*<=\s*459\.98px\)\s*\{[\s\S]*#featured-example\s*>\s*\.hm-card,\s*#featured-guide\s*>\s*\.hm-card\s*\{[^}]*margin-inline:\s*-1rem;",
+    )
+    for pattern in expected_patterns:
+        assert re.search(pattern, css) is not None, (
+            f"missing breakpoint rule matching {pattern!r} in {HIMOTOSHI_CSS}"
+        )
 
 
 @pytest.mark.parametrize(
@@ -174,35 +207,44 @@ def test_install_tabs_wrap_to_2x2_below_480px_and_row_at_480px(
     assert len(wide_rows) == 1, f"expected 1 row at 480px, got {wide['tabs']}"
 
 
+@pytest.mark.parametrize(
+    "tablet_width",
+    [
+        pytest.param(768, id="lower-bound-768px"),
+        pytest.param(800, id="midpoint-800px"),
+        pytest.param(1023, id="upper-bound-1023px"),
+    ],
+)
 def test_tablet_navbar_action_buttons_keep_centred_visible_icons(
     drive: cabc.Callable[..., str],
     served: str,
+    tablet_width: int,
 ) -> None:
     """Tablet navbar squares (768px-1023px) keep non-zero centred icons."""
-    _open(drive, served, "", 800, 800)
+    _open(drive, served, "", tablet_width, 800)
     drive("wait", "1000")
     tablet = _evaluate(drive, NAVBAR_ACTIONS_PROBE)
     assert len(tablet) == NAVBAR_ACTION_COUNT, (
-        f"expected two navbar actions, got {tablet}"
+        f"expected two navbar actions at {tablet_width}px, got {tablet}"
     )
     for button in tablet:
         assert button["width"] == TABLET_ACTION_PX, (
-            f"{button['text']} width at 800px: {button}"
+            f"{button['text']} width at {tablet_width}px: {button}"
         )
         assert button["height"] == TABLET_ACTION_PX, (
-            f"{button['text']} height at 800px: {button}"
+            f"{button['text']} height at {tablet_width}px: {button}"
         )
         assert button["padding"] == "0px", (
-            f"{button['text']} must have 0px padding at 800px: {button}"
+            f"{button['text']} must have 0px padding at {tablet_width}px: {button}"
         )
         assert button["iconWidth"] > 0, (
-            f"{button['text']} icon width collapsed at 800px: {button}"
+            f"{button['text']} icon width collapsed at {tablet_width}px: {button}"
         )
         assert button["iconHeight"] > 0, (
-            f"{button['text']} icon height collapsed at 800px: {button}"
+            f"{button['text']} icon height collapsed at {tablet_width}px: {button}"
         )
         assert abs(button["iconOffsetX"]) <= 1, (
-            f"{button['text']} icon is not centred at 800px: {button}"
+            f"{button['text']} icon is not centred at {tablet_width}px: {button}"
         )
 
     _open(drive, served, "", 1024, 800)
@@ -236,6 +278,18 @@ def test_featured_hero_cards_bleed_below_460px_without_hover_lift(
         f"{page} hero card right edge at 459px: {bleed}"
     )
     assert bleed["borderRadius"] == "0px", f"{page} hero card radius at 459px: {bleed}"
+    assert bleed["borderLeftWidth"] == "0px", (
+        f"{page} hero card left border at 459px: {bleed}"
+    )
+    assert bleed["borderRightWidth"] == "0px", (
+        f"{page} hero card right border at 459px: {bleed}"
+    )
+    assert bleed["marginLeft"] == "-16px", (
+        f"{page} hero card left margin at 459px: {bleed}"
+    )
+    assert bleed["marginRight"] == "-16px", (
+        f"{page} hero card right margin at 459px: {bleed}"
+    )
     assert bleed["scrollWidth"] <= bleed["viewportWidth"], (
         f"{page} overflows horizontally at 459px: {bleed}"
     )
@@ -250,24 +304,39 @@ def test_featured_hero_cards_bleed_below_460px_without_hover_lift(
         f"{page} hero card should keep rounded corners at 460px: {framed}"
     )
 
+    _open(drive, served, page, 1280, 900)
+    drive("hover", selector)
+    hovered = _evaluate(drive, probe)
+    assert hovered["transform"] == "none", (
+        f"{page} full-width hero card lifted on hover: {hovered}"
+    )
+
 
 @pytest.mark.parametrize(
-    ("width", "height"),
+    ("viewport", "expected_padding"),
     [
-        pytest.param(1280, 900, id="desktop"),
-        pytest.param(390, 844, id="phone"),
+        pytest.param((1280, 900), ("128px", "64px"), id="desktop"),
+        pytest.param((390, 844), ("96px", "32px"), id="phone"),
     ],
 )
 def test_landing_hero_card_is_vertically_centred_below_navbar(
     drive: cabc.Callable[..., str],
     served: str,
-    width: int,
-    height: int,
+    viewport: tuple[int, int],
+    expected_padding: tuple[str, str],
 ) -> None:
     """The landing hero panel sits centred within the visible banner below #navbar."""
+    width, height = viewport
+    expected_top, expected_bottom = expected_padding
     _open(drive, served, "", width, height)
-    gaps = _evaluate(drive, HERO_CENTERING_PROBE)
-    assert gaps["topGap"] > 0, f"hero panel overlaps navbar at {width}px: {gaps}"
-    assert abs(gaps["topGap"] - gaps["bottomGap"]) <= HERO_CENTERING_TOLERANCE_PX, (
-        f"hero panel is not vertically centred at {width}px: {gaps}"
+    hero = _evaluate(drive, HERO_CENTERING_PROBE)
+    assert hero["paddingTop"] == expected_top, (
+        f"unexpected #hero padding-top at {width}px: {hero}"
+    )
+    assert hero["paddingBottom"] == expected_bottom, (
+        f"unexpected #hero padding-bottom at {width}px: {hero}"
+    )
+    assert hero["topGap"] > 0, f"hero panel overlaps navbar at {width}px: {hero}"
+    assert abs(hero["topGap"] - hero["bottomGap"]) <= HERO_CENTERING_TOLERANCE_PX, (
+        f"hero panel is not vertically centred at {width}px: {hero}"
     )

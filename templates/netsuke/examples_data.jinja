@@ -241,11 +241,11 @@ defaults:
     'cat_icon': 'carbon:play-filled',
     'cat_colour': 'text-warning',
     'image': '/netsuke/assets/example-card-photo-1551288049.jpg',
-    'description': 'The smallest useful Netsuke manifest in the Netsuke repository. Demonstrates <code>vars</code>, inline target commands, source files, and default outputs without reusable rule blocks.',
+    'description': 'The smallest useful Netsuke manifest in the Netsuke repository. Demonstrates `vars`, inline target commands, source files, and default outputs without reusable rule blocks.',
     'chips': ['vars', 'defaults', 'inline commands'],
     'cat_chip': 'warning',
     'level': 'Beginner',
-    'lede': 'The smallest useful Netsuke manifest in the Netsuke repository. One target transforms <code>input.txt</code>, another writes a greeting from a variable, and <code>defaults</code> select what <code>netsuke</code> builds with no target argument.',
+    'lede': 'The smallest useful Netsuke manifest in the Netsuke repository. One target transforms `input.txt`, another writes a greeting from a variable, and `defaults` select what `netsuke` builds with no target argument.',
     'actions': [
       {'href': '/netsuke/examples/', 'icon': 'carbon:arrow-left', 'label': 'Back to Examples'},
       {'href': '/netsuke/docs/getting-started/', 'icon': 'carbon:book', 'label': 'Getting Started'},
@@ -261,11 +261,11 @@ defaults:
     'cat_icon': 'carbon:application-web',
     'cat_colour': 'text-warning',
     'image': '/netsuke/assets/example-card-photo-1507238691740.jpg',
-    'description': 'Compile Markdown pages with Pandoc, then assemble a shared index page from the same sources. Shows <code>foreach</code>, <code>order_only_deps</code>, and reusable rules in one small manifest.',
+    'description': 'Compile Markdown pages with Pandoc, then assemble a shared index page from the same sources. Shows `foreach`, `order_only_deps`, and reusable rules in one small manifest.',
     'chips': ['pandoc', 'foreach', 'order_only_deps'],
     'cat_chip': 'brand',
     'level': 'Intermediate',
-    'lede': 'Compile each Markdown page into HTML, then rebuild a shared index from the generated output. This example stays small on purpose: it shows <code>foreach</code>, <code>order_only_deps</code>, and reusable rules with every edge visible.',
+    'lede': 'Compile each Markdown page into HTML, then rebuild a shared index from the generated output. This example stays small on purpose: it shows `foreach`, `order_only_deps`, and reusable rules with every edge visible.',
     'actions': [
       {'href': '/netsuke/examples/', 'icon': 'carbon:arrow-left', 'label': 'Back to Examples'},
       {'href': '/netsuke/docs/rules-and-targets/', 'icon': 'carbon:book', 'label': 'Rules & Targets'},
@@ -281,7 +281,7 @@ defaults:
     'cat_icon': 'carbon:image',
     'cat_colour': 'text-success',
     'image': '/netsuke/assets/example-card-photo-1633525287515.jpg',
-    'description': 'Convert RAW photos into JPEG output, then regenerate a gallery page from the converted files. Shows <code>foreach</code>, <code>always</code>, and a preview action.',
+    'description': 'Convert RAW photos into JPEG output, then regenerate a gallery page from the converted files. Shows `foreach`, `always`, and a preview action.',
     'chips': ['darktable-cli', 'always', 'actions'],
     'cat_chip': 'success',
     'level': 'Intermediate',
@@ -301,11 +301,11 @@ defaults:
     'cat_icon': 'carbon:pen-fountain',
     'cat_colour': 'text-accent',
     'image': '/netsuke/assets/example-card-photo-1618005182384.jpg',
-    'description': 'Rasterize listed SVG designs from <code>design/svg/</code> into PNG output with Inkscape. Shows variable-driven tooling, templated output names, and a dedicated clean action in one manifest.',
+    'description': 'Rasterize listed SVG designs from `design/svg/` into PNG output with Inkscape. Shows variable-driven tooling, templated output names, and a dedicated clean action in one manifest.',
     'chips': ['inkscape', 'foreach', 'order_only_deps'],
     'cat_chip': 'accent',
     'level': 'Intermediate',
-    'lede': 'Rasterize a list of SVG designs into PNG output with Inkscape. The manifest keeps the Inkscape command configurable through a plain <code>inkscape</code> variable, alongside <code>foreach</code> and a dedicated clean action.',
+    'lede': 'Rasterize a list of SVG designs into PNG output with Inkscape. The manifest keeps the Inkscape command configurable through a plain `inkscape` variable, alongside `foreach` and a dedicated clean action.',
     'actions': [
       {'href': '/netsuke/examples/', 'icon': 'carbon:arrow-left', 'label': 'Back to Examples'},
       {'href': '/netsuke/docs/templating/', 'icon': 'carbon:template', 'label': 'Templating Guide'},
@@ -341,11 +341,11 @@ defaults:
     'cat_icon': 'carbon:book',
     'cat_colour': 'text-boxwood',
     'image': '/netsuke/assets/example-card-photo-1455390582262.jpg',
-    'description': 'Convert chapter Markdown into TeX, then assemble a PDF with <code>latexmk</code>. Shows directory targets, explicit dependencies, and ordered document assembly in one manifest.',
+    'description': 'Convert chapter Markdown into TeX, then assemble a PDF with `latexmk`. Shows directory targets, explicit dependencies, and ordered document assembly in one manifest.',
     'chips': ['pandoc', 'latexmk', 'deps'],
     'cat_chip': 'muted',
     'level': 'Intermediate',
-    'lede': 'Convert chapter Markdown into TeX, assemble a PDF with <code>latexmk</code>, and keep the build directory itself under explicit control. Each intermediate chapter and output directory remains a visible graph node.',
+    'lede': 'Convert chapter Markdown into TeX, assemble a PDF with `latexmk`, and keep the build directory itself under explicit control. Each intermediate chapter and output directory remains a visible graph node.',
     'actions': [
       {'href': '/netsuke/examples/', 'icon': 'carbon:arrow-left', 'label': 'Back to Examples'},
       {'href': '/netsuke/docs/rules-and-targets/', 'icon': 'carbon:book', 'label': 'Rules & Targets'},
@@ -353,6 +353,19 @@ defaults:
     'snippet': snippet_writing,
   },
 ] %}
+
+{#
+  Render plain catalogue copy with paired backtick spans wrapped in `<code>`,
+  relying on MiniJinja auto-escaping rather than `| safe` so every angle
+  bracket, entity, or tag in the text stays escaped.
+#}
+{% macro render_inline_code(text) -%}
+{%- set parts = text.split('`') -%}
+{%- set last_idx = (parts | length) - 1 -%}
+{%- for part in parts -%}
+{%- if loop.index0 is odd and not (loop.index0 == last_idx and (parts | length) is even) %}<code>{{ part }}</code>{% elif loop.index0 == last_idx and (parts | length) is even %}`{{ part }}{% else %}{{ part }}{% endif -%}
+{%- endfor -%}
+{%- endmacro %}
 
 {% macro card(ex) %}
             <article class="hm-card hm-card--interactive overflow-hidden flex flex-col h-full" data-example-card data-category="{{ ex.category }}">
@@ -366,7 +379,7 @@ defaults:
                     <div class="mb-4">
                         <h3 class="font-serif text-xl font-bold text-base-content mb-2">{{ ex.title }}</h3>
                         <p class="text-sm text-charcoal-mid line-clamp-3">
-                            {{ ex.description | safe }}
+                            {{ render_inline_code(ex.description) }}
                         </p>
                     </div>
 
@@ -432,7 +445,7 @@ defaults:
                 <div class="bg-primary rounded-xl p-6 text-white shadow-lg relative overflow-hidden">
                     <div class="absolute top-0 right-0 -mr-10 -mt-10 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
                     <h3 class="font-serif text-lg font-bold mb-2 relative z-10">Up Next</h3>
-                    <p class="text-indigo-100 text-sm mb-4 relative z-10">{{ ns.next.description | safe }}</p>
+                    <p class="text-indigo-100 text-sm mb-4 relative z-10">{{ render_inline_code(ns.next.description) }}</p>
                     <a href="{{ ns.next.href }}" class="block bg-white/10 backdrop-blur border border-white/20 rounded-lg p-3 hover:bg-white/20 transition-colors relative z-10">
                         <div class="flex justify-between items-center mb-1"><span class="text-xs font-mono text-boxwood">{{ ns.next.category }}</span><span class="iconify text-xs opacity-70" data-icon="carbon:arrow-right" aria-hidden="true"></span></div>
                         <div class="font-bold text-sm">{{ ns.next.title }}</div>
@@ -457,7 +470,7 @@ defaults:
                     </div>
                     <h1 class="font-serif text-4xl lg:text-5xl font-bold text-base-content mb-6">{{ ex.title }}</h1>
                     <p class="text-xl text-charcoal-mid font-light leading-relaxed">
-                        {{ ex.lede | safe }}
+                        {{ render_inline_code(ex.lede) }}
                     </p>
                 </div>
                 <div class="flex flex-col gap-3 w-full lg:w-auto shrink-0">

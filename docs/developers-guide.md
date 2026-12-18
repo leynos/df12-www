@@ -1093,6 +1093,26 @@ the primary button. `example_header(key)` renders it:
 {{ exdata.example_header('hello-world') }}
 ```
 
+Catalogue `description` and `lede` strings in
+`templates/netsuke/examples_data.jinja` render through
+`exdata.render_inline_code(text)` rather than `| safe`:
+
+```jinja
+{% import "examples_data.jinja" as exdata %}
+{{ exdata.render_inline_code(ex.description) }}
+```
+
+`render_inline_code(text)` splits `text` on backticks and wraps each paired
+backtick span in `<code>...</code>`. An unmatched trailing backtick stays
+literal text rather than opening a code tag. Because every prose and code
+segment stays under MiniJinja auto-escaping, entities such as `&copy;`, bare
+angle brackets, and raw HTML tags remain escaped text. Catalogue `description`
+and `lede` fields must use this macro and never `| safe`;
+`tests/test_netsuke_chrome.py`
+(`test_examples_catalogue_escapes_html_and_only_wraps_inline_code`) enforces
+that rule. Responsive breakpoint contracts for Netsuke's stylesheet are pinned
+separately by `tests/test_netsuke_responsive.py`.
+
 ### 5.5. Cuprum's components and marks
 
 `templates/cuprum/components.jinja` holds the Cuprum sub-site's macros; import

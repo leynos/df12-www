@@ -214,6 +214,43 @@ what it lists rather than for the page showing it: a documentation page's
 sidebar is "Documentation pages", a guide's is "Page sections", and a preview
 page's is "Preview pages". Section 5.1 describes what each one contains.
 
+### 5.5. Responsive layout and actions
+
+Several Netsuke controls adapt to narrower screens:
+
+- Below 420 pixels wide on [/netsuke/](/netsuke/), the secondary hero proof
+  pills (`.hm-proof-pill--wide`) hide while the third pill stays visible.
+- Between 768 and 1023 pixels wide, the GitHub and Install action buttons in
+  the navbar collapse to square icon-only buttons that keep visible, centred
+  icons.
+- Below 480 pixels wide on [/netsuke/install/](/netsuke/install/), the
+  installation tabs (`.hm-install-tabs`) wrap into a 2x2 grid instead of
+  scrolling sideways. Keyboard arrow navigation between tabs is unchanged.
+- Below 460 pixels wide, the featured hero cards on
+  [/netsuke/examples/](/netsuke/examples/) and
+  [/netsuke/guides/](/netsuke/guides/) run full-bleed across the viewport.
+  Full-width single-row cards across the Netsuke sub-site stay still on hover
+  rather than lifting.
+- On [/netsuke/examples/](/netsuke/examples/), the example contribution callout
+  links to the upstream GitHub issue form
+  (<https://github.com/leynos/netsuke/issues/new>) rather than an email address.
+- On [/netsuke/design/](/netsuke/design/), the token download button links
+  directly to
+  [/netsuke/assets/himotoshi-tokens.json](/netsuke/assets/himotoshi-tokens.json).
+
+### 5.6. Upgrading from v0.1.0-beta4
+
+The Netsuke sub-site documents the published v0.1.0 release. Teams moving from
+v0.1.0-beta4 should review six breaking changes: strict schema admission
+requiring `netsuke_version: "1.0.0"`, stricter recipe scanning around path
+markers, whole-manifest cycle checks through `order_only_deps`,
+workspace-confined file-reading filters, automatic configuration discovery that
+selects a user file before any system file without merging both, and trusted
+Windows interpreter binding plus the `C:\Program Files\netsuke` MSI path. See
+the upgrade checklist on [/netsuke/roadmap/](/netsuke/roadmap/) and the
+security migration cards at
+[/netsuke/docs/security/#moving-from-a-beta](/netsuke/docs/security/#moving-from-a-beta).
+
 ## 6. Cuprum
 
 Cuprum's documentation begins at [/cuprum/](/cuprum/); its guided entry point is

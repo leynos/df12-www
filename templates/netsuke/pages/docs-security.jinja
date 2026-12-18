@@ -71,12 +71,12 @@
 
                 <div class="grid md:grid-cols-2 gap-6 mb-8">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
-                        <h3 class="font-bold text-base-content text-base mb-3">Project configuration only narrows</h3>
-                        <p class="text-sm text-charcoal-mid mb-2 leading-relaxed">Fetch policy does not follow ordinary configuration precedence. System and user configuration, <code>NETSUKE_</code> variables, and CLI flags are <em>operator</em> policy; every file in the project chain &mdash; <code>.netsuke.toml</code> and each file it reaches through <code>extends</code> &mdash; is an untrusted project request.</p>
+                        <h3 class="font-bold text-base-content text-base mb-3">Project configuration narrows by default</h3>
+                        <p class="text-sm text-charcoal-mid mb-2 leading-relaxed">Fetch policy does not follow ordinary configuration precedence. System and user configuration, <code>NETSUKE_</code> variables, and CLI flags are <em>operator</em> policy; every file in the project chain &mdash; <code>.netsuke.toml</code> and each file it reaches through <code>extends</code> &mdash; is an untrusted project request unless the operator opts in.</p>
                         <ul class="space-y-1.5 text-sm text-charcoal-mid list-disc pl-4">
-                            <li>A project <code>fetch_default_deny = true</code> turns default-deny on; <code>false</code> cannot turn an operator's default-deny off.</li>
-                            <li>Project <code>fetch_block_host</code> entries accumulate with every other layer, and a block always beats an allow.</li>
-                            <li>Project <code>fetch_allow_scheme</code> and <code>fetch_allow_host</code> entries are ignored unless the operator has opted in. With the opt-in they are appended to the operator's own, in dependency-first order.</li>
+                            <li>Without <code>trust_project_fetch_policy</code>, project <code>fetch_default_deny = true</code> turns default-deny on, and <code>false</code> cannot turn an operator's default-deny off.</li>
+                            <li>With operator <code>trust_project_fetch_policy</code> enabled, project <code>fetch_allow_scheme</code> and <code>fetch_allow_host</code> entries are appended to the operator's values in dependency-first order, and the last present project <code>fetch_default_deny</code> value applies directly.</li>
+                            <li>Project <code>fetch_block_host</code> entries accumulate with every other layer, and a block always beats an allow whether or not trust is enabled.</li>
                             <li>A <code>trust_project_fetch_policy</code> setting anywhere in the project chain is ignored.</li>
                             <li>A project <code>fetch_block_host</code> must be an array of valid host patterns. A <code>null</code>, a scalar, an object, <code>nan</code> or <code>inf</code>, or an invalid entry stops loading, so a project file can no longer clear the operator's blocks. An empty array adds nothing and removes nothing.</li>
                         </ul>
@@ -362,7 +362,8 @@ targets:
                         <ul class="space-y-2 text-sm text-charcoal-mid">
                             <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>On POSIX and Bash routes, a marker may appear unquoted, single-quoted, or double-quoted, and is encoded for that context. It may not sit inside <code>$( … )</code>, backticks, or a Bash ANSI-C string <code>$'…'</code>, nor directly after an unpaired backslash.</span></li>
                             <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>In PowerShell, use markers unquoted. Markers in strings, here-strings, <code>$()</code>, after a backtick, or after the <code>--%</code> stop-parsing token are rejected, as is a marker touching a single-quote character or another marker.</span></li>
-                            <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>A marker in a heredoc body or a shell comment is inert text and is copied literally; a marker in a heredoc delimiter is interpolated.</span></li>
+                            <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>On POSIX and Bash routes, a marker in a heredoc body or a shell comment is inert text and is copied literally; a marker in a heredoc delimiter is interpolated.</span></li>
+                            <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>PowerShell scripts have no inert comment regions: plain line-comment text leaves later markers eligible for interpolation, while scanner-sensitive syntax (such as quotes, backticks, or block-comment openers) or a mid-token <code>#</code> can make later markers fail closed.</span></li>
                             <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>Build and default-target paths escape a space as <code>$&nbsp;</code>, Ninja's own path escape. They reject <code>|</code> and control characters, which Ninja cannot represent, and also <code>$</code> and colons, which Ninja could escape but Netsuke does not yet accept.</span></li>
                             <li class="flex items-start"><span class="iconify text-primary mt-0.5 mr-2 text-xs shrink-0" data-icon="carbon:checkmark" aria-hidden="true"></span> <span>A literal <code>$</code> in a <code>description</code>, <code>depfile</code>, <code>deps</code>, or <code>pool</code> is doubled, so it prints as written: a description of <code>CC $out</code> shows <code>CC $out</code>, not the output path. Newline, carriage return, and NUL are rejected in those fields.</span></li>
                         </ul>
@@ -401,7 +402,7 @@ command: printf 'Hello from %s\n' '{{ outs }}' > greeting.txt
 
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">
                         <h3 class="font-bold text-base-content mb-2 text-base">A <code>#</code> straight after a substitution closer</h3>
-                        <p class="text-sm text-charcoal-mid mb-4 leading-relaxed">When a <code>$(...)</code> or <code>$((...))</code> whose text holds a whole-word <code>case</code> followed by <code>in</code> closes directly before <code>#</code>, the scanner cannot tell a word-data <code>#</code> from a comment, so it fails closed. Quote or escape (<code>\#</code>) a literal hash; put a space before a comment, which also stops its text reaching the command.</p>
+                        <p class="text-sm text-charcoal-mid mb-4 leading-relaxed">When a <code>$(...)</code> or <code>$((...))</code> whose text holds a whole-word <code>case</code> followed by <code>in</code> closes directly before <code>#</code>, the scanner cannot tell a word-data <code>#</code> from a comment, so it fails closed. Quote a literal hash (as in the quote-split rewrite below, or escape with <code>\#</code> only in an unquoted word); put whitespace before <code>#</code> only when it is meant to start a comment.</p>
                         <div class="space-y-3">
                             {% call scan_sample('Rejected', 'rejected') %}{% filter highlight('netsuke') %}
 script: |
@@ -439,7 +440,7 @@ script: |
 {% endraw %}{% endfilter %}{% endcall %}
                             {% call scan_sample('Accepted', 'accepted') %}{% filter highlight('netsuke') %}{% raw %}
 script: |
-  echo $'input: '{{ ins }} > {{ outs }}
+  echo 'input: '{{ ins }} > {{ outs }}
 {% endraw %}{% endfilter %}{% endcall %}
                         </div>
                     </div>
@@ -451,10 +452,14 @@ script: |
                             {% call scan_sample('Rejected', 'rejected') %}{% filter highlight('netsuke') %}
 script: |
   cat <<$DELIM
+  body
+  $DELIM
 {% endfilter %}{% endcall %}
                             {% call scan_sample('Accepted', 'accepted') %}{% filter highlight('netsuke') %}
 script: |
   cat <<'$DELIM'
+  body
+  $DELIM
 {% endfilter %}{% endcall %}
                         </div>
                     </div>
@@ -590,7 +595,7 @@ command:
                                 <tr>
                                     <td class="px-4 py-3 font-semibold text-base-content whitespace-nowrap">Host &amp; network I/O</td>
                                     <td class="px-4 py-3">Confines file-reading filters to the workspace (8 MiB ceiling), revalidates <code>fetch()</code> redirects, and applies evaluation budgets.</td>
-                                    <td class="px-4 py-3">Set operator allow/block lists for <code>fetch()</code> and <code>env()</code> in user or system config; project files can only narrow policy.</td>
+                                    <td class="px-4 py-3">Set operator allow/block lists for <code>fetch()</code> and <code>env()</code> in user or system config; project files can only narrow policy unless <code>trust_project_fetch_policy</code> is enabled (blocklists still win).</td>
                                 </tr>
                                 <tr>
                                     <td class="px-4 py-3 font-semibold text-base-content whitespace-nowrap">Diagnostics &amp; logs</td>
@@ -608,7 +613,7 @@ command:
                     <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:migrate" aria-hidden="true"></span> Moving from a beta
                 </h2>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
-                    v{{ netsuke_version }} is the first full release; no v0.1.0-beta5 was published. Each beta includes the changes of those before it, so read from the entry for the beta in use to the end. The upstream <a href="https://github.com/leynos/netsuke/blob/v{{ netsuke_version }}/docs/v0-1-0-migration-guide.md" class="hm-link">v0.1.0 migration guide</a> carries the full checklist and a table of common errors and fixes; the security-relevant changes are summarized here.
+                    v{{ netsuke_version }} is the first full release; no v0.1.0-beta5 was published. The cards below run from newest to oldest: apply the <strong>From beta4</strong> card first, then add <strong>From beta3, also</strong> and <strong>From beta1 or beta2, also</strong> as applicable for the beta in use. The upstream <a href="https://github.com/leynos/netsuke/blob/v{{ netsuke_version }}/docs/v0-1-0-migration-guide.md" class="hm-link">v0.1.0 migration guide</a> carries the full checklist and a table of common errors and fixes; the security-relevant changes are summarized here.
                 </p>
                 <div class="grid lg:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-xl border border-base-300 shadow-xs min-w-0">

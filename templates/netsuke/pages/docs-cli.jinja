@@ -61,7 +61,7 @@
                                     <h3 class="font-mono text-lg font-bold text-base-content">generate</h3>
                                     <span class="px-2 py-0.5 rounded text-xs font-mono bg-primary/10 text-primary">Inspect</span>
                                 </div>
-                                <p class="text-charcoal-mid text-sm mb-4">Writes Ninja without running it. With no <code>--output</code>, the generated manifest is the only thing written to stdout; with <code>--output FILE</code> it goes to that file and stdout stays empty. Under <code>--json</code> the manifest travels in the result document's <code>result.content</code> instead. A manifest with a serial dependency list also gets its sidecars under <code>.netsuke/dyndep</code> in the Ninja working directory, so the emitted file is executable as it stands. On Windows with <code>NETSUKE_WINDOWS_SHELL=bash</code>, <code>generate</code> writes the absolute path of <code>bash.exe</code>, and fails without writing a plan when none is available.</p>
+                                <p class="text-charcoal-mid text-sm mb-4">Writes Ninja without running it. In human mode, the generated manifest is the only thing written to stdout when <code>--output</code> is omitted, while <code>--output FILE</code> writes it to that file and leaves stdout empty. Under <code>--json</code>, the JSON result is always written to stdout: <code>result.content</code> embeds the manifest only when stdout would otherwise receive it, and is <code>null</code> when <code>--output FILE</code> writes the plan to disk. A manifest with a serial dependency list also gets its sidecars under <code>.netsuke/dyndep</code> in the Ninja working directory, so the emitted file is executable as it stands. On Windows with <code>NETSUKE_WINDOWS_SHELL=bash</code>, <code>generate</code> writes the absolute path of <code>bash.exe</code>, and fails without writing a plan when none is available.</p>
 
                                 <div class="space-y-2 mb-4">
                                     <div class="flex items-start text-xs font-mono">
@@ -228,7 +228,7 @@ digraph netsuke {
     ('-v, --verbose', 'Diagnostic tracing, per-stage timing after a successful command, and a final metrics snapshot on stderr. Suppressed in JSON mode.'),
     ('--locale <LOCALE>', 'Language for help, diagnostics, and progress, as a BCP 47 tag. See Localization below.'),
     ('--no-input', 'Always in effect: Netsuke never prompts, and no_input = false is rejected. Pass it to make automation self-documenting.'),
-    ('--json', 'Emit exactly one versioned JSON document: a result on stdout, or a diagnostic on stderr. See JSON output below.'),
+    ('--json', 'Emit one versioned JSON document (result on stdout or diagnostic on stderr) for command runs, failures, and help targets; --help, --version, and help <topic> stay human text. See JSON output below.'),
     ('--color <POLICY>', 'auto, always, or never. ANSI styling of Netsuke’s own messages, diagnostics, and help.'),
     ('--emoji <POLICY>', 'auto, always, or never. Unicode status symbols or ASCII-safe prefixes.'),
     ('--progress <POLICY>', 'auto, always, or never. Stage and task progress reporting.'),
@@ -258,7 +258,7 @@ digraph netsuke {
                     <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:rule" aria-hidden="true"></span> Policy and budget flags
                 </h2>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    These global flags are operator policy: they sit above anything a project <code>.netsuke.toml</code> asks for. A project file may narrow a budget or add a block entry, but cannot widen a grant. Each flag has a configuration key and a <code>NETSUKE_</code> variable; see <a href="/netsuke/docs/configuration/#policy-exceptions" class="hm-link">configuration</a> for how the layers combine and the <a href="/netsuke/docs/security/" class="hm-link">security model</a> for what each one protects. Budget values must be positive; an invalid one is a configuration error.
+                    These global flags are operator policy: they sit above anything a project <code>.netsuke.toml</code> asks for. By default, a project file may narrow a budget or add a block entry, but cannot widen a grant (unless an operator explicitly enables <code>--trust-project-fetch-policy</code> for fetch policy). Each flag has a configuration key and a <code>NETSUKE_</code> variable; see <a href="/netsuke/docs/configuration/#policy-exceptions" class="hm-link">configuration</a> for how the layers combine and the <a href="/netsuke/docs/security/" class="hm-link">security model</a> for what each one protects. Budget values must be positive; an invalid one is a configuration error.
                 </p>
                 <div class="bg-white rounded-lg border border-base-300 shadow-xs overflow-x-auto [contain:inline-size] mb-6" tabindex="0">
                     <table class="min-w-full hm-rows prop-table">
@@ -391,7 +391,7 @@ $ netsuke generate | grep 'rule '
                     <span class="iconify text-primary mr-3 text-lg" data-icon="carbon:json" aria-hidden="true"></span> JSON output
                 </h2>
                 <p class="text-charcoal-mid mb-6 max-w-3xl">
-                    With <code>--json</code>, every invocation emits exactly one versioned document. Success writes a result document to stdout; failure writes a diagnostic document to stderr and leaves stdout empty. Text that would otherwise go to stdout, such as the Ninja manifest from <code>generate</code>, is carried inside the result. Diagnostics therefore stay on stderr in both modes. JSON mode also turns off configuration tracing, <code>--verbose</code> output, and the metrics snapshot, so a successful run writes nothing to stderr.
+                    With <code>--json</code>, command executions, errors, and <code>help targets</code> emit exactly one versioned JSON document (informational <code>--help</code>, <code>--version</code>, and <code>help &lt;topic&gt;</code> prose remain human-readable text). Success writes a result document to stdout; failure writes a diagnostic document to stderr and leaves stdout empty. Text that would otherwise go to stdout, such as the Ninja manifest from <code>generate</code> without <code>--output</code>, is carried inside the result. Diagnostics therefore stay on stderr in both modes. JSON mode also turns off configuration tracing, <code>--verbose</code> output, and the metrics snapshot, so a successful run writes nothing to stderr.
                 </p>
                 <p class="text-charcoal-mid mb-8 max-w-3xl">
                     JSON follows the normal precedence: <code>--json</code>, then <code>NETSUKE_JSON</code>, then <code>json = true</code> in a configuration file. <code>NETSUKE_JSON</code> must be exactly <code>true</code>, <code>false</code>, <code>1</code>, or <code>0</code>; a configuration file keeps strict Boolean typing, so <code>json = 1</code> is rejected there.
@@ -711,8 +711,8 @@ x Rule 'missing' referenced by target 'hello.o' was not found.
                             <tbody class="bg-white hm-rows text-xs text-charcoal-mid">
 {%- for code, when in [
     ('0', 'The command succeeded, including --help, --version, and a build whose output pipe closed early.'),
-    ('1', 'Netsuke reported a failure: configuration, manifest, graph, a Ninja that could not start or a failed build, or, in lint builds, findings at the --fail-on threshold. A command-line error under --json also exits 1, after its diagnostic document.'),
-    ('2', 'A command-line usage error in human mode, such as an unknown option or a rejected value, reported by the argument parser.'),
+    ('1', 'Netsuke reported a failure: configuration, manifest, graph, a Ninja that could not start or a failed build, or, in lint builds, findings at the --fail-on threshold. A command-line usage error also exits 1 with a JSON diagnostic when startup selects JSON via --json or NETSUKE_JSON.'),
+    ('2', 'A command-line usage error on the human parser path (including when json = true is set only in a configuration file, which has not loaded yet), such as an unknown option or a rejected value.'),
 ] %}
                                 <tr>
                                     <td class="px-4 py-3 font-mono whitespace-nowrap text-primary">{{ code }}</td>

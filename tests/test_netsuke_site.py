@@ -229,5 +229,8 @@ class TestReleaseAlignment:
     def test_netsuke_catalogue_entry_avoids_paternalistic_tagline(self) -> None:
         """The Netsuke catalogue description in pages.yaml stays Adult-Adult."""
         netsuke_doc = load_site_config(PAGES_YAML).pages["netsuke"]
-        desc = netsuke_doc.description_override or ""
-        assert "keep you honest" not in desc.lower()
+        desc = netsuke_doc.description_override
+        assert desc, "netsuke catalogue entry must set a description"
+        assert "keep you honest" not in desc.lower(), (
+            "netsuke catalogue description must avoid paternalistic phrasing"
+        )

@@ -826,3 +826,23 @@ class TestPreviewPagesAndTokens:
             "the accent chip draws from the vermillion token, not a literal"
         )
         assert "#" not in rule.group(1), "no arbitrary colour in the modifier"
+
+    def test_examples_catalogue_safe_fields_only_allow_code_tags(self) -> None:
+        """Catalogue descriptions and ledes with `| safe` carry only `<code>`."""
+        rendered = _render_macro(
+            "{% import 'examples_data.jinja' as exdata %}"
+            "{% for ex in exdata.examples %}"
+            "<div data-field='description'>{{ ex.description | safe }}</div>"
+            "<div data-field='lede'>{{ ex.lede | safe }}</div>"
+            "{% endfor %}"
+        )
+        fields = rendered.select("div[data-field]")
+        assert len(fields) == len(EXAMPLE_LEDES) * 2, (
+            "expected description and lede for every catalogue example"
+        )
+        for field in fields:
+            unexpected = [tag.name for tag in field.find_all() if tag.name != "code"]
+            assert not unexpected, (
+                f"examples_data.jinja {field['data-field']} rendered unexpected "
+                f"HTML tags: {unexpected}"
+            )

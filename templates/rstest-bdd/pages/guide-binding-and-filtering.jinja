@@ -58,7 +58,9 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
               scenario, and an Outline’s Examples table. Expressions use
               <code>and</code>, <code>or</code>, <code>not</code>, and
               parentheses, with <code>not</code> binding tightest and
-              <code>or</code> loosest.
+              <code>or</code> loosest. Tags match exactly, including colons and
+              full stops in names such as <code>@stage:draft</code> and
+              <code>@v1.2</code>.
             </p>
             {{ ui.sample('tests/features/auto/weather.feature') }}
             <p>

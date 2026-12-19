@@ -82,9 +82,9 @@ When 'the departure bell rings' (tests/counting.rs:20)
               and pattern. Across separate integration-test files, as in the
               sample crate, that is harmless: each file is its own test binary.
             </p>
-            {% call ui.note('Run it as cargo-bdd in 0.6.0', 'caveat') %}
+            {% call ui.note('Run cargo-bdd directly', 'caveat') %}
             <p>
-              Invoked through Cargo as <code>cargo bdd steps</code>, the 0.6.0
+              Invoked through Cargo as <code>cargo bdd steps</code>, the {{ rstest_bdd_version }}
               binary receives the word <code>bdd</code> as its first argument
               and stops with “unrecognized subcommand 'bdd'”. Call the binary
               directly, as above. Its <code>unused</code> and
@@ -127,10 +127,9 @@ Options:
             {% endcall %}
             {% call ui.note('Install from the tag', 'caveat') %}
             <p>
-              The <code>rstest-bdd-server</code> crate on crates.io is still
-              0.4.0, so <code>cargo install rstest-bdd-server</code> installs
-              a language server two releases behind. Install from the
-              {{ rstest_bdd_tag }} tag, as above.
+              The latest stable release of <code>rstest-bdd-server</code>
+              on crates.io is 0.4.0. Install from the {{ rstest_bdd_tag }} tag
+              to match the rest of the suite.
             </p>
             {% endcall %}
           </section>

@@ -40,7 +40,9 @@
             <p>
               A step receives its table through a <code>#[datatable]</code>
               parameter and its docstring through a parameter named
-              <code>docstring</code>. <code>Rows&lt;Item&gt;</code> parses each
+              <code>docstring</code>. The macros remove the opening fence’s
+              media type before stripping common indentation.
+              <code>Rows&lt;Item&gt;</code> parses each
               row into a struct that derives <code>DataTableRow</code>, matching
               columns to fields by the header; <code>#[datatable(truthy)]</code>
               reads “yes” and “no” as booleans.
@@ -59,10 +61,18 @@
             <h2 id="outline-title">Scenario Outlines</h2>
             <p>
               An Outline is a scenario with placeholders in angle brackets and
-              an <code>Examples</code> table. Each row becomes a test case, and
-              each <code>&lt;placeholder&gt;</code> is replaced by that row’s
-              value before any step is matched, so the steps see
+              an <code>Examples</code> table. Each non-empty row becomes a test case, and
+              each angle-bracket token named by an <code>Examples</code> column
+              is replaced once, before step matching. For the second row, the step reads
               <code>a trolley carrying 2 lanterns</code>.
+            </p>
+            <p>
+              Undeclared tokens stay literal, including XML and Rust types in
+              step text, doc strings, and data tables. Check the column name
+              if an intended placeholder does not expand. A row’s value is
+              substituted once, even when it looks like another placeholder.
+              Data tables also work on stable Rust, both in the Outline and
+              in its <code>Background</code>.
             </p>
             {{ ui.sample('tests/features/counting.feature') }}
             <p>

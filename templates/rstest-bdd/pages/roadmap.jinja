@@ -22,7 +22,7 @@
       <section class="rb-section" aria-labelledby="sewn-title">
         <div class="rb-shell">
           {{ ui.section_head('1', 'Sewn', 'Released.', 'sewn-title',
-             lede='Seven tagged releases, newest first. Each links to its notes.') }}
+             lede='Tagged releases, newest first. Follow a tag for its notes or source.') }}
           <ol class="rb-roadmap__releases">
             {% for release in releases %}
             <li class="rb-card rb-patch rb-patch--{{ release.patch }} rb-stitched">
@@ -39,7 +39,7 @@
       <section class="rb-section rb-surface-linen rb-blanket-top" aria-labelledby="frame-title">
         <div class="rb-shell">
           {{ ui.section_head('2', 'On the frame', 'Next, and compatible.', 'frame-title',
-             lede='The 0.6.1 line adds helpers, diagnostics, and tests without breaking a 0.6 suite.') }}
+             lede='The roadmap lists these helpers, diagnostics, and tests as future work.') }}
           <div class="rb-quilt">
             {% for item in frame %}
             <article class="rb-card rb-patch rb-stitched rb-roadmap__pinned">

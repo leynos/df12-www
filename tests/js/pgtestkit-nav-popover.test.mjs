@@ -44,10 +44,10 @@ function fakeHost(initialMatches) {
   };
 }
 
-/* Install a minimal `#pk-primary-nav` element with stubbed popover methods. */
+/* Install a minimal `[data-pk-nav-popover]` element with stubbed popover methods. */
 function mountNav(initiallyOpen) {
-  document.body.innerHTML = '<ul id="pk-primary-nav" popover></ul>';
-  const nav = document.getElementById("pk-primary-nav");
+  document.body.innerHTML = '<ul id="pk-primary-nav" data-pk-nav-popover popover></ul>';
+  const nav = document.querySelector("[data-pk-nav-popover]");
   let open = initiallyOpen;
   let hides = 0;
   nav.matches = (selector) => selector === ":popover-open" && open;
@@ -70,7 +70,8 @@ describe("pgtestkit navigation popover", () => {
     document.body.innerHTML = "";
   });
 
-  test("returns false when #pk-primary-nav is absent", () => {
+  test("returns false when [data-pk-nav-popover] is absent", () => {
+    document.body.innerHTML = '<ul id="pk-primary-nav" popover></ul>';
     const { host } = fakeHost(false);
     expect(wireNavPopover(document, host)).toBe(false);
   });

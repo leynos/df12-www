@@ -1,17 +1,19 @@
 /**
  * @file Closes the pgtestkit primary-navigation popover at desktop widths.
  *
- * Below `64rem`, `#pk-primary-nav` opens as a native popover in the browser's
- * top layer. If the visitor widens the viewport past `64rem` while it is open,
- * CSS alone cannot pull it out of the top layer: a top-layer element computes
- * `position: static` to `absolute`, leaving the list detached from the
- * masthead's flex row. Listening on the `(width >= 64rem)` media query and
- * calling `hidePopover()` returns the list to the bar.
+ * Below `64rem`, the navigation list marked with `data-pk-nav-popover` opens
+ * as a native popover in the browser's top layer. If the visitor widens the
+ * viewport past `64rem` while it is open, CSS alone cannot pull it out of the
+ * top layer: a top-layer element computes `position: static` to `absolute`,
+ * leaving the list detached from the masthead's flex row. Listening on the
+ * `(width >= 64rem)` media query and calling `hidePopover()` returns the list
+ * to the bar.
  */
 (() => {
   "use strict";
 
   var DESKTOP_QUERY = "(width >= 64rem)";
+  var NAV_SELECTOR = "[data-pk-nav-popover]";
 
   /* Minimal media-query surface the listener reads; supplied by `window` in
      the browser and by a small fake in the Bun tests. */
@@ -39,10 +41,10 @@
     }
   }
 
-  /* Wire `#pk-primary-nav` in `doc` to close whenever `host` reaches desktop
-     width. Returns whether the listener was attached. */
+  /* Wire the `[data-pk-nav-popover]` element in `doc` to close whenever `host`
+     reaches desktop width. Returns whether the listener was attached. */
   function wireNavPopover(doc: Document, host: PopoverHost): boolean {
-    const nav = doc.getElementById("pk-primary-nav");
+    const nav = doc.querySelector<HTMLElement>(NAV_SELECTOR);
     if (!nav || typeof host.matchMedia !== "function") {
       return false;
     }

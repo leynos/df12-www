@@ -120,6 +120,7 @@
     slot.append(button);
 
     var resetTimer = 0;
+    var announceTimer = 0;
     var latestAttempt = 0;
 
     /* Show and announce an outcome, then restore "Copy" after a pause. */
@@ -127,7 +128,8 @@
       var words = copyLabel(outcome);
       showLabel(words);
       announcer.textContent = "";
-      deps.clock.setTimeout(() => {
+      deps.clock.clearTimeout(announceTimer);
+      announceTimer = deps.clock.setTimeout(() => {
         announcer.textContent = words;
       }, ANNOUNCE_DELAY_MS);
       deps.clock.clearTimeout(resetTimer);

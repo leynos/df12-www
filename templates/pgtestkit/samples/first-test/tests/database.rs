@@ -1,5 +1,5 @@
-//! Quick-start integration test connecting to an ephemeral PostgreSQL
-//! server in the pgtestkit sample workspace.
+//! Quick-start integration test obtaining and checking an ephemeral
+//! PostgreSQL connection URL in the pgtestkit sample workspace.
 
 use pgtestkit::{TestCluster, fixtures::test_cluster};
 use rstest::rstest;

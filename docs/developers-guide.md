@@ -1704,8 +1704,8 @@ moves.
   `src/static/pgtestkit/assets/js/nav-popover.ts`, loaded by `_layout.jinja` on
   every page including legal pages, exports `DESKTOP_QUERY`,
   `closeIfOpen(nav)`, and `wireNavPopover(doc, host)` to close an open
-  `#pk-primary-nav` popover when the viewport crosses `64rem`. The Bun tests in
-  `tests/js/pgtestkit-*.test.mjs` drive all three modules.
+  `[data-pk-nav-popover]` popover when the viewport crosses `64rem`. The Bun
+  tests in `tests/js/pgtestkit-*.test.mjs` drive all three modules.
 
 `SKIP_PLAYWRIGHT=1` deselects the `playwright`-marked suites from `make test`.
 

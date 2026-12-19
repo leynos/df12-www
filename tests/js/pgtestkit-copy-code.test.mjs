@@ -262,8 +262,12 @@ describe("the copy controller", () => {
     expect(first.button.textContent).toBe("Copy");
   });
 
-  test("an older rejected copy does not overwrite a newer success", async () => {
+  /* Build the controller with a controllable deferred clipboard for interleaving tests. */
+  function deferredHarness() {
+    document.body.innerHTML = FIXTURE;
+    let available = true;
     const pending = [];
+    const clock = fakeClock();
     const clipboard = {
       writeText() {
         return new Promise((resolve, reject) => {
@@ -271,20 +275,168 @@ describe("the copy controller", () => {
         });
       },
     };
-    const { clock, controller } = harness(clipboard);
-    const [first] = controller.buttons;
+    const controller = createCopyController({
+      document,
+      clock,
+      getClipboard: () => (available ? clipboard : undefined),
+    });
+    return {
+      clock,
+      controller,
+      pending,
+      setAvailable(value) {
+        available = value;
+      },
+    };
+  }
+
+  /* Reference model for one button's label, announcer, and timer state. */
+  function createControllerModel() {
+    return {
+      now: 0,
+      latestAttempt: 0,
+      visible: copyLabel("idle"),
+      announced: "",
+      announceDue: null,
+      resetDue: null,
+      report(outcome) {
+        const words = copyLabel(outcome);
+        this.visible = words;
+        this.announced = "";
+        this.announceDue = { at: this.now + ANNOUNCE_DELAY_MS, words };
+        this.resetDue = { at: this.now + RESET_MS };
+      },
+      advance(ms) {
+        this.now += ms;
+        if (this.announceDue && this.announceDue.at <= this.now) {
+          this.announced = this.announceDue.words;
+          this.announceDue = null;
+        }
+        if (this.resetDue && this.resetDue.at <= this.now) {
+          this.visible = copyLabel("idle");
+          this.resetDue = null;
+        }
+      },
+    };
+  }
+
+  /* Assert that the real DOM matches the reference model. */
+  function assertModelMatches(button, announcer, model) {
+    expect(button.textContent).toBe(model.visible);
+    expect(button.getAttribute("aria-label")).toBe(`${model.visible} Run the tests`);
+    expect(announcer.textContent).toBe(model.announced);
+  }
+
+  /* Arbitrary actions exercising overlapping copies, out-of-order settlements, and clock steps. */
+  const controllerActionArb = fc.oneof(
+    fc.record({ kind: fc.constant("copy"), available: fc.boolean() }),
+    fc.record({
+      kind: fc.constant("settle"),
+      pick: fc.nat({ max: 16 }),
+      ok: fc.boolean(),
+    }),
+    fc.record({
+      kind: fc.constant("advance"),
+      ms: fc.oneof(
+        fc.constantFrom(
+          0,
+          1,
+          ANNOUNCE_DELAY_MS - 1,
+          ANNOUNCE_DELAY_MS,
+          RESET_MS - 1,
+          RESET_MS,
+          RESET_MS + 1,
+        ),
+        fc.integer({ min: 0, max: RESET_MS + 100 }),
+      ),
+    }),
+  );
+
+  /* Execute one generated action against both the real controller and the reference model. */
+  async function runControllerAction(action, env, model, inFlight) {
+    const [first] = env.controller.buttons;
+    if (action.kind === "copy") {
+      model.latestAttempt += 1;
+      const attempt = model.latestAttempt;
+      env.setAvailable(action.available);
+      const promise = first.copy();
+      if (!action.available) {
+        await promise;
+        model.report("unavailable");
+        return;
+      }
+      const deferred = env.pending.pop();
+      inFlight.push({ attempt, deferred, promise });
+      return;
+    }
+    if (action.kind === "advance") {
+      env.clock.advance(action.ms);
+      model.advance(action.ms);
+      return;
+    }
+    if (inFlight.length === 0) {
+      return;
+    }
+    const index = action.pick % inFlight.length;
+    const [entry] = inFlight.splice(index, 1);
+    if (action.ok) {
+      entry.deferred.resolve();
+    } else {
+      entry.deferred.reject(new Error("clipboard error"));
+    }
+    await entry.promise;
+    if (entry.attempt === model.latestAttempt) {
+      model.report(action.ok ? "copied" : "failed");
+    }
+  }
+
+  test("an older rejected copy does not overwrite a newer success", async () => {
+    const env = deferredHarness();
+    const [first] = env.controller.buttons;
     const firstAttempt = first.copy();
     const secondAttempt = first.copy();
 
-    pending[1].resolve();
+    env.pending[1].resolve();
     await secondAttempt;
     expect(first.button.textContent).toBe("Copied");
 
-    pending[0].reject(new Error("stale failure"));
+    env.pending[0].reject(new Error("stale failure"));
     await firstAttempt;
     expect(first.button.textContent).toBe("Copied");
     expect(first.button.getAttribute("aria-label")).toBe("Copied Run the tests");
-    clock.advance(ANNOUNCE_DELAY_MS);
-    expect(controller.announcer.textContent).toBe("Copied");
+    env.clock.advance(ANNOUNCE_DELAY_MS);
+    expect(env.controller.announcer.textContent).toBe("Copied");
+  });
+
+  test("only the latest attempt updates label and announcer across arbitrary interleavings", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(controllerActionArb, { minLength: 1, maxLength: 30 }),
+        async (actions) => {
+          const env = deferredHarness();
+          const [first] = env.controller.buttons;
+          const model = createControllerModel();
+          const inFlight = [];
+
+          for (const action of actions) {
+            await runControllerAction(action, env, model, inFlight);
+            assertModelMatches(first.button, env.controller.announcer, model);
+          }
+
+          if (model.resetDue !== null) {
+            const remaining = model.resetDue.at - model.now;
+            if (remaining > 1) {
+              env.clock.advance(remaining - 1);
+              model.advance(remaining - 1);
+              assertModelMatches(first.button, env.controller.announcer, model);
+            }
+            env.clock.advance(1);
+            model.advance(1);
+            assertModelMatches(first.button, env.controller.announcer, model);
+            expect(first.button.textContent).toBe("Copy");
+          }
+        },
+      ),
+    );
   });
 });

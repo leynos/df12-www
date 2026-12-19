@@ -297,10 +297,14 @@ carries a [harnesses](/rstest-bdd/harnesses/) page, a
 [comparison with cucumber-rs](/rstest-bdd/compare/), and a
 [roadmap](/rstest-bdd/roadmap/).
 
-The sub-site documents rstest-bdd 0.6.0. Every code panel that names a file was
-cut from a package that compiles and runs against that release from crates.io,
-and every transcript was copied from a run of it. Where the release and its
-documentation disagree, the pages say what the release does.
+The sub-site documents rstest-bdd 0.6.1. The
+[upgrade guide](/rstest-bdd/guides/migrate-to-0-6/#patch-upgrade) covers the
+matching harness and macro versions, literal Outline tokens, and doc string
+changes.
+
+Every code panel that names a file comes from a package that compiles and runs
+against that release from crates.io. The transcripts show its output. Where the
+release and its documentation disagree, the pages say what the release does.
 
 ## 8. femtologging
 

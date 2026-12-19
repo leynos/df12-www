@@ -24,6 +24,7 @@ fn on_stage(#[harness_context] stage: &TokioTestContext, trolley: &mut Trolley) 
 
 #[when("the departure bell rings")]
 async fn depart(trolley: &mut Trolley) {
+    tokio::task::yield_now().await;
     trolley.arrived = true;
 }
 

@@ -12,7 +12,7 @@
   {'id': 'own', 'label': 'A stage of your own'},
 ] %}
       {% call ui.page_head(
-        'New in ' ~ rstest_bdd_version,
+        'Introduced in 0.6',
         'Keep the story. Choose its stage.',
         'A harness adapter owns the environment a scenario runs in. The feature file and the steps stay the same; harness = picks the stage.',
         image={
@@ -77,14 +77,14 @@
             </p>
             {{ ui.sample('tests/features/stage.feature') }}
             {{ ui.sample('tests/stage.rs') }}
-            {% call ui.note('Steps under the harness must not wait', 'caveat') %}
+            {% call ui.note('The harness awaits the steps', 'caveat') %}
             <p>
-              The <code>async fn</code> step above completes without suspending,
-              so it runs. A step that awaits a timer or a channel fails with
-              “async step yielded Pending inside a harness-provided runtime”, and
-              an <code>async fn</code> scenario cannot take a harness at all.
-              For steps that wait on real work, use an async scenario under
-              <code>#[tokio::test]</code>; the
+              The <code>async fn</code> step above suspends and resumes on the
+              harness’s current-thread runtime. Steps can await timers,
+              channels, and tasks. Await a spawned task’s
+              <code>JoinHandle</code> when it must finish before the scenario
+              ends. An <code>async fn</code> scenario cannot take a harness.
+              The
               <a href="/rstest-bdd/guides/async/">async guide</a> shows both.
             </p>
             {% endcall %}

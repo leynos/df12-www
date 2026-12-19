@@ -1,6 +1,6 @@
 {% extends "pages/_guide.jinja" %}
 {% set guide_slug = 'async' %}
-{% set thesis = 'Steps can be async fn. Where they run, and whether they may wait on anything, depends on which of two forms binds the scenario.' %}
+{% set thesis = 'Steps can be async fn and await work. Choose whether the scenario owns its Tokio runtime or the harness supplies one.' %}
 {% set sections = [
   {'id': 'async-scenario', 'label': 'An async scenario'},
   {'id': 'harness', 'label': 'The Tokio harness'},
@@ -40,8 +40,8 @@ tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
               keeps the scenario function synchronous and runs the steps inside
               a Tokio runtime the harness owns. A step can reach the runtime
               through <code>#[harness_context]</code>, and an
-              <code>async fn</code> step that finishes without waiting runs as
-              written.
+              <code>async fn</code> step can await a timer, channel, or task.
+              The harness awaits the step until it completes.
             </p>
             {% call ui.code_panel('tests/stage.rs', sample='tests/stage.rs') %}
             {% filter highlight('rust', 'lantern-syntax') %}
@@ -54,14 +54,13 @@ fn tokio_stage(trolley: Trolley) {
 }
             {% endfilter %}
             {% endcall %}
-            {% call ui.note('The harness does not wait', 'caveat') %}
+            {% call ui.note('Await work that must finish', 'caveat') %}
             <p>
-              Under <code>TokioHarness</code>, an async step that has to wait —
-              on the kettle’s channel, say — fails the scenario with “async step
-              yielded Pending inside a harness-provided runtime”. And
+              The harness awaits the scenario body. A detached task may still
+              be running when the harness closes its runtime, so await its
+              <code>JoinHandle</code> in a step if its result matters.
               <code>harness</code> cannot be combined with an
-              <code>async fn</code> scenario; the macro refuses it at compile
-              time. The full sample is on the
+              <code>async fn</code> scenario. The full sample is on the
               <a href="/rstest-bdd/harnesses/#tokio">harnesses</a> page.
             </p>
             {% endcall %}
@@ -72,7 +71,7 @@ fn tokio_stage(trolley: Trolley) {
             {{ ui.matrix('Choosing between the two async forms',
               ['Need', 'Async scenario', 'Tokio harness'],
               [
-                ['Steps await timers, channels, or I/O', 'Yes', 'No: a waiting step fails'],
+                ['Steps await timers, channels, or I/O', 'Yes', 'Yes'],
                 ['Steps reach the runtime handle', 'Through Tokio itself', 'Through <code>#[harness_context]</code>'],
                 ['Scenario function', '<code>async fn</code>', '<code>fn</code>'],
                 ['Works with <code>scenarios!</code>', 'No', 'Yes: <code>harness = …</code>'],

@@ -858,8 +858,8 @@ pages:
   rstest-bdd:
     label: "rstest-bdd"
     repo: leynos/rstest-bdd
-    latest_release: v0.6.0
-    latest_release_published_at: '2026-09-14T01:10:24Z'
+    latest_release: v0.6.1
+    latest_release_published_at: '2026-12-19T12:57:34Z'
     language: rust
     category: library
     filename_prefix: docs-rstest-bdd-
@@ -1774,12 +1774,12 @@ sites:
       # the same versions; `make rstest-bdd-samples` runs it. Move these
       # together with that crate's Cargo.toml, after the samples pass, and
       # update the verification date.
-      rstest_bdd_version: "0.6.0"
-      rstest_bdd_tag: "v0.6.0"
-      rstest_bdd_released: "14 September 2026"
+      rstest_bdd_version: "0.6.1"
+      rstest_bdd_tag: "v0.6.1"
+      rstest_bdd_released: "19 December 2026"
       rstest_version: "0.26.1"
       rust_floor: "1.88"
-      samples_verified_on: "2026-09-27"
+      samples_verified_on: "2026-12-19"
       repository_url: "https://github.com/leynos/rstest-bdd"
       users_guide_url: "/docs-rstest-bdd-introduction.html"
     nav_links:

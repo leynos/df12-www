@@ -1,13 +1,46 @@
 {% extends "pages/_guide.jinja" %}
 {% set guide_slug = 'migrate-to-0-6' %}
-{% set thesis = 'Most suites move from 0.5 to 0.6 by bumping three versions. What follows is the list of what can still break, ordered by how many suites it touches.' %}
+{% set thesis = 'Upgrade from 0.5 to 0.6, then check the additional changes in 0.6.1. Keep the macros and harness crates at the same patch version.' %}
 {% set sections = [
+  {'id': 'patch-upgrade', 'label': 'From 0.6.0 to 0.6.1'},
   {'id': 'versions', 'label': 'Bump the versions'},
   {'id': 'every-suite', 'label': 'What any suite may hit'},
   {'id': 'harnesses', 'label': 'Custom harnesses'},
   {'id': 'direct-callers', 'label': 'Direct API callers'},
 ] %}
 {% block guide %}
+          <section id="patch-upgrade" aria-labelledby="patch-upgrade-title">
+            <h2 id="patch-upgrade-title">From 0.6.0 to 0.6.1</h2>
+            <p>
+              Update <code>rstest-bdd</code>, <code>rstest-bdd-macros</code>,
+              <code>rstest-bdd-harness</code>, and any harness adapter in one
+              <code>cargo update</code> invocation. The 0.6.1 macros call a
+              runner absent from the 0.6.0 harness, so mixed versions do not
+              compile.
+            </p>
+            <p>
+              Outline tokens without an <code>Examples</code> column now stay
+              literal. Check for misspelt placeholders, since they can now fail
+              during step matching or execution. Values are
+              substituted once. Put the final value in the table if a suite
+              depended on a second substitution. Fully empty rows remain
+              skipped, and later rows retain their own steps. Outlines with
+              data tables now compile on stable Rust.
+            </p>
+            <p>
+              Doc string media types are removed before dedenting. Remove
+              step code that manually strips the first line, or it may lose
+              content. Async steps can now suspend under
+              <code>TokioHarness</code> and its legacy runtime alias. Custom
+              adapters with their own executor can await
+              <code>request.run_async(context)</code>.
+            </p>
+            <p>
+              Tag filters accept names containing
+              colons and full stops, such as <code>@stage:draft</code> and
+              <code>@v1.2</code>.
+            </p>
+          </section>
           <section id="versions" aria-labelledby="versions-title">
             <h2 id="versions-title">Bump the versions</h2>
             <p>
@@ -35,7 +68,7 @@ rstest-bdd-macros = "{{ rstest_bdd_version }}"
               only to quiet the unused-variable lint needs no change. One that
               meant a fixture literally named <code>_world</code> now says so:
             </p>
-            {% call ui.code_panel('From the v0.6.0 migration guide', copy=false, foot='Quoted from the migration guide.') %}
+            {% call ui.code_panel('From the 0.6 migration guide', copy=false, foot='Quoted from the migration guide.') %}
             {% filter highlight('rust', 'lantern-syntax') %}
 #[scenario(path = "tests/features/search.feature")]
 fn search_works(#[from(_world)] world: SearchWorld) {}

@@ -1,0 +1,23 @@
+{#- Code panels. Import only from pages that show code: the shared legal-page
+    renderer has no highlight filter. `data-pk-copy` marks a panel for
+    assets/js/copy-code.ts, which adds its Copy button to the bar. -#}
+{% macro _panel(title, copy, body, output=none, sample=none) -%}
+<div class="pk-code" data-pk-copy="{{ copy }}" data-pk-copy-label="{{ title }}"{% if sample %} data-pk-sample="{{ sample }}"{% endif %}>
+  <div class="pk-code__bar"><span>{{ title }}</span><span data-pk-copy-slot></span></div>
+  <div class="pk-code__scroll" tabindex="0" role="region" aria-label="{{ title }}">{{ body }}</div>
+  {% if output %}<div class="pk-code__output"><samp>{{ output }}</samp></div>{% endif %}
+</div>
+{%- endmacro %}
+
+{#- A shell command, and optionally the line of output to look for. -#}
+{% macro command(line, output=none, title='Command') -%}
+{{ _panel(title, 'console', line | highlight('console', 'pk-syntax'), output) }}
+{%- endmacro %}
+
+{#- A file under samples/, which `make pgtestkit-samples` compiles and runs.
+    `start` drops every line before the one equal to it. -#}
+{% macro sample(path, title, lexer='rust', start=none) -%}
+{%- set source %}{% include 'samples/' ~ path %}{% endset -%}
+{%- if start %}{% set source = start ~ source.split(start)[1] %}{% endif -%}
+{{ _panel(title, 'text', source | highlight(lexer, 'pk-syntax'), sample=path) }}
+{%- endmacro %}

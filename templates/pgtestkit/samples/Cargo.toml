@@ -1,0 +1,7 @@
+[workspace]
+resolver = "3"
+members = ["first-test", "examples"]
+
+[profile.dev]
+incremental = false
+debug = 0

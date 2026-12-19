@@ -58,7 +58,7 @@ bun run build              # build:static, build:js, build:css, build:images, bu
 bun run build:static       # copy src/static/ verbatim, except .ts (scripts/copy-static.ts)
 bun run build:js           # compile the browser scripts to public/ (scripts/compile-browser-scripts.ts)
 bun run build:css          # compile every Tailwind entrypoint: main, mxd, Episodic, Weaver, Stilyagi, Netsuke,
-                           # Cuprum, rstest-bdd, and wireframe
+                           # Cuprum, rstest-bdd, femtologging, wireframe, and pgtestkit
 bun run build:css:mxd      # just the mxd entrypoint, for iterating on one sub-site
 bun run build:css:episodic # just the Episodic entrypoint
 bun run build:css:weaver   # just the Weaver entrypoint
@@ -67,6 +67,7 @@ bun run build:css:netsuke  # just the Netsuke entrypoint
 bun run build:css:cuprum   # just the Cuprum entrypoint
 bun run build:css:rstest-bdd # just the rstest-bdd entrypoint
 bun run build:css:wireframe # just the wireframe entrypoint
+bun run build:css:pgtestkit # just the pgtestkit entrypoint
 bun run build:images       # generate responsive image variants (scripts/generate-image-variants.ts)
 bun run build:pages        # uv run pages generate --all-sites
 bun run build:search       # build the Netsuke and Episodic search indices
@@ -308,20 +309,21 @@ ships; `make typecheck` is what fails it. Both run under `make all`.
 because the files are written by something other than a person, and every one
 carries its reasoning in the file:
 
-| Excluded                                                 | Why                                                                                                                                                                                                                                         |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/cassettes/`                                       | Betamax writes these HTTP recordings. A format gate over them would fail the moment anyone re-recorded a cassette.                                                                                                                          |
-| `reference/`                                             | Kept snapshots, neither built nor shipped. Their value is that they still read the way they did when they were written.                                                                                                                     |
-| `src/static/**/vendor`, `public/netsuke/assets/vendor`   | Third-party code. Not ours to restyle, and reformatting it would bury the next upstream diff.                                                                                                                                               |
-| `src/static/episodic/assets/styles/syntax.css`           | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked. |
-| `src/styles/netsuke/himotoshi.css`                       | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked. |
-| `src/static/stilyagi/assets/styles/syntax.css`           | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked. |
-| `src/static/cuprum/assets/styles/syntax.css`             | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked. |
-| `src/static/rstest-bdd/assets/styles/syntax.css`         | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked. |
-| `src/styles/wireframe/syntax.css`                        | The whole file is generated, one rule per line, from SignalStyle. Formatting it would put the formatter and the generator in a loop, each undoing the other — see section 4.4. The formatter is off for the whole file.                     |
-| `src/static/episodic/assets/search/episodic-search.json` | Episodic's MiniSearch builder owns the serialized index. Reformatting it would make the committed projection differ from its generator.                                                                                                     |
-| `**/*.svg`                                               | The a11y rules that fire on standalone SVGs are written for inline JSX, where the `<svg>` is part of a document's accessibility tree.                                                                                                       |
-| `**/*.css` (linter only)                                 | Formatting is enforced; the CSS lint rules belong to stylelint, see section 2.5.                                                                                                                                                            |
+| Excluded                                                 | Why                                                                                                                                                                                                                                          |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/cassettes/`                                       | Betamax writes these HTTP recordings. A format gate over them would fail the moment anyone re-recorded a cassette.                                                                                                                           |
+| `reference/`                                             | Kept snapshots, neither built nor shipped. Their value is that they still read the way they did when they were written.                                                                                                                      |
+| `src/static/**/vendor`, `public/netsuke/assets/vendor`   | Third-party code. Not ours to restyle, and reformatting it would bury the next upstream diff.                                                                                                                                                |
+| `src/static/episodic/assets/styles/syntax.css`           | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked.  |
+| `src/styles/netsuke/himotoshi.css`                       | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked.  |
+| `src/static/stilyagi/assets/styles/syntax.css`           | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked.  |
+| `src/static/cuprum/assets/styles/syntax.css`             | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked.  |
+| `src/static/rstest-bdd/assets/styles/syntax.css`         | The Pygments blocks are generated one rule per line. Formatting them would put the formatter and the generator in a loop, each undoing the other — see section 4.4. Only the formatter is disabled; the rest of each file is still checked.  |
+| `src/styles/wireframe/syntax.css`                        | The whole file is generated, one rule per line, from SignalStyle. Formatting it would put the formatter and the generator in a loop, each undoing the other — see section 4.4. The formatter is off for the whole file.                      |
+| `src/styles/pgtestkit/syntax.css`                        | The whole file is generated, one rule per line, from DraftingStyle and BlueprintStyle. Formatting it would put the formatter and the generator in a loop, each undoing the other — see section 4.4. The formatter is off for the whole file. |
+| `src/static/episodic/assets/search/episodic-search.json` | Episodic's MiniSearch builder owns the serialized index. Reformatting it would make the committed projection differ from its generator.                                                                                                      |
+| `**/*.svg`                                               | The a11y rules that fire on standalone SVGs are written for inline JSX, where the `<svg>` is part of a document's accessibility tree.                                                                                                        |
+| `**/*.css` (linter only)                                 | Formatting is enforced; the CSS lint rules belong to stylelint, see section 2.5.                                                                                                                                                             |
 
 _Table 2: The trees `biome.jsonc` holds out of scope, and why each is written
 by something other than a person._
@@ -417,6 +419,7 @@ Every published file has a source elsewhere in the repository:
 | `cuprum/assets/styles/cuprum.css`         | Tailwind compiling `src/styles/`                                              |
 | `rstest-bdd/assets/styles/rstest-bdd.css` | Tailwind compiling `src/styles/`                                              |
 | `wireframe/assets/styles/wireframe.css`   | Tailwind compiling `src/styles/`                                              |
+| `pgtestkit/assets/styles/pgtestkit.css`   | Tailwind compiling `src/styles/`                                              |
 | `images/*.webp`, `images/*.avif`          | `scripts/generate-image-variants.ts`                                          |
 | `*/assets/js/*.js`                        | `scripts/compile-browser-scripts.ts` compiling `src/static/**/assets/js/*.ts` |
 | `netsuke/assets/search/*.json`            | `scripts/build-netsuke-search-index.mjs`                                      |
@@ -441,27 +444,27 @@ local or in CI — discards it silently.
 ## 4. The Pygments CSS generators
 
 This is the source of truth for how build-time syntax highlighting is wired
-together on the Episodic, Netsuke, Stilyagi, Cuprum, rstest-bdd, and wireframe
-sub-sites, referenced from the
+together on the Episodic, Netsuke, Stilyagi, Cuprum, rstest-bdd, wireframe, and
+pgtestkit sub-sites, referenced from the
 [Netsuke update execution plan](execplans/netsuke-update.md).
 
 ### 4.1. Styles, lexers, and the highlight filter
 
-Code blocks on the Episodic, Netsuke, Stilyagi, Cuprum, rstest-bdd, and
-wireframe sub-sites are highlighted at build time by the MiniJinja filter block
-`{% filter highlight(lexer, css_class) %} ... {% endfilter %}`, implemented in
-`df12_pages/jinja_highlight.py`. The filter is `highlight_code()`; an unknown
-lexer alias raises `RuntimeError` naming the alias rather than silently
-rendering unhighlighted text. The filter dedents its body, runs it through
-`pygments.highlight` with the named lexer, and wraps the result in a
-`<div class="hm-syntax">` (or the named class, when a second argument is given)
-using `pygments.formatters.html.HtmlFormatter`. A wrapper class that the
-stylesheet makes scrollable (`SCROLLING_CSS_CLASSES`) also receives
-`tabindex="0"`. Source text containing Jinja syntax of its own — every
+Code blocks on the Episodic, Netsuke, Stilyagi, Cuprum, rstest-bdd, wireframe,
+and pgtestkit sub-sites are highlighted at build time by the MiniJinja filter
+block `{% filter highlight(lexer, css_class) %} ... {% endfilter %}`,
+implemented in `df12_pages/jinja_highlight.py`. The filter is
+`highlight_code()`; an unknown lexer alias raises `RuntimeError` naming the
+alias rather than silently rendering unhighlighted text. The filter dedents its
+body, runs it through `pygments.highlight` with the named lexer, and wraps the
+result in a `<div class="hm-syntax">` (or the named class, when a second
+argument is given) using `pygments.formatters.html.HtmlFormatter`. A wrapper
+class that the stylesheet makes scrollable (`SCROLLING_CSS_CLASSES`) also
+receives `tabindex="0"`. Source text containing Jinja syntax of its own — every
 `Netsukefile` example with `{{ ins }}` placeholders — must be wrapped in
 `{% raw %}` inside the filter block.
 
-Six Pygments styles supply the colours:
+Eight Pygments styles supply the colours:
 
 - `EpisodicStyle` in `df12_pages/episodic_highlighting.py`, for the Episodic
   sub-site.
@@ -478,16 +481,19 @@ Six Pygments styles supply the colours:
   rstest-bdd sub-site.
 - `SignalStyle` in `df12_pages/wireframe_highlighting.py`, for the wireframe
   sub-site.
+- `DraftingStyle` and `BlueprintStyle` in
+  `df12_pages/pgtestkit_highlighting.py`, for the pgtestkit sub-site's white
+  and blue grounds.
 
-`EpisodicStyle`, `CuprumStyle`, `LanternStyle`, and `SignalStyle` are imported
-directly by their generators; nothing resolves them by name, because the
-highlight filter emits token classes and the colours arrive from the generated
-stylesheet. The Netsuke custom lexers and the `HimotoshiStyle` and
-`StilyagiStyle` classes are registered with Pygments through the
-`pygments.lexers` and `pygments.styles` entry points in `pyproject.toml`, so
-`get_lexer_by_name("netsuke")` and `get_style_by_name("stilyagi")` resolve
-anywhere in the pipeline without an explicit import. `SignalStyle` has no entry
-point.
+`EpisodicStyle`, `CuprumStyle`, `LanternStyle`, `SignalStyle`, and pgtestkit's
+two styles are imported directly by their generators; nothing resolves them by
+name, because the highlight filter emits token classes and the colours arrive
+from the generated stylesheet. The Netsuke custom lexers and the
+`HimotoshiStyle` and `StilyagiStyle` classes are registered with Pygments
+through the `pygments.lexers` and `pygments.styles` entry points in
+`pyproject.toml`, so `get_lexer_by_name("netsuke")` and
+`get_style_by_name("stilyagi")` resolve anywhere in the pipeline without an
+explicit import. `SignalStyle` has no entry point.
 
 ### 4.2. The shared helper and the division of responsibility
 
@@ -498,8 +504,9 @@ translation from a Pygments `Style` to CSS rules, shared by
 `scripts/generate_himotoshi_pygments_css.py`,
 `scripts/generate_stilyagi_pygments_css.py`,
 `scripts/generate_cuprum_pygments_css.py`,
-`scripts/generate_rstest_bdd_pygments_css.py`, and
-`scripts/generate_wireframe_pygments_css.py`. The generated `:root` variables
+`scripts/generate_rstest_bdd_pygments_css.py`,
+`scripts/generate_wireframe_pygments_css.py`, and
+`scripts/generate_pgtestkit_pygments_css.py`. The generated `:root` variables
 and token rules are shared output. Site-specific chrome stays at each site's
 established boundary: Himotoshi's remains in its generator, while the layout
 rules for Stilyagi's `.code-scroll`, `.stilyagi-syntax`, and
@@ -529,6 +536,12 @@ scrolling, and chrome can be edited directly as CSS.
 The wireframe generator writes the whole of `src/styles/wireframe/syntax.css`,
 as the Episodic generator does, and adds a `.wf-syntax` background rule of its
 own. Its semantic panel layout lives in `src/styles/wireframe/content.css`.
+
+The pgtestkit generator also writes a whole file,
+`src/styles/pgtestkit/syntax.css`. It emits one set of rules and two sets of
+variables: `DraftingStyle` on `:root`, and `BlueprintStyle` on `.pk-examples`,
+the blue ground. The rules serve both only if the styles colour the same
+tokens, so the generator raises `ValueError` when they do not.
 
 `variable_name(token, prefix)` derives one custom-property name from a Pygments
 token type: `Literal.String.Escape` with the prefix `--netsuke-syntax-` gives
@@ -592,35 +605,39 @@ long as the style declares parents before children.
   `src/styles/netsuke/himotoshi.css`,
   `src/static/stilyagi/assets/styles/syntax.css`,
   `src/static/cuprum/assets/styles/syntax.css`,
-  `src/static/rstest-bdd/assets/styles/syntax.css`, and
-  `src/styles/wireframe/syntax.css` — never to `public/`. Writing to `public/`
-  would lose the change on the next clean build.
+  `src/static/rstest-bdd/assets/styles/syntax.css`,
+  `src/styles/wireframe/syntax.css`, and `src/styles/pgtestkit/syntax.css` —
+  never to `public/`. Writing to `public/` would lose the change on the next
+  clean build.
 - A test asserts the committed marked block matches what the generator would
   produce (`test_committed_stylesheet_matches_the_generator` in each test
   module below). The wireframe file has no marked block, so its check is
   `test_the_syntax_partial_is_generated` in `tests/test_wireframe_build.py`,
-  which compares the whole file. A stale stylesheet fails the commit gates.
-- All six generated stylesheets are excluded from the Biome formatter, in the
+  which compares the whole file, and pgtestkit's is
+  `test_the_syntax_partial_is_what_the_generator_writes` in
+  `tests/test_pgtestkit_highlight.py`. A stale stylesheet fails the commit
+  gates.
+- All seven generated stylesheets are excluded from the Biome formatter, in the
   `src/static/stilyagi/assets/styles/syntax.css`,
   `src/styles/netsuke/himotoshi.css`,
   `src/static/episodic/assets/styles/syntax.css`,
   `src/static/cuprum/assets/styles/syntax.css`,
-  `src/static/rstest-bdd/assets/styles/syntax.css`, and
-  `src/styles/wireframe/syntax.css` override in `biome.jsonc`. `token_rules`
-  emits one rule per line, which the formatter would expand; the next generator
-  run would collapse it again, and the tools would undo each other on alternate
-  runs — with the test above failing on whichever ran last. Formatting is the
-  generator's output shape, so if it needs to change, change
-  `scripts/pygments_css.py` and regenerate. Do not remove the exclusion to tidy
-  a diff.
+  `src/static/rstest-bdd/assets/styles/syntax.css`,
+  `src/styles/wireframe/syntax.css`, and `src/styles/pgtestkit/syntax.css`
+  override in `biome.jsonc`. `token_rules` emits one rule per line, which the
+  formatter would expand; the next generator run would collapse it again, and
+  the tools would undo each other on alternate runs — with the test above
+  failing on whichever ran last. Formatting is the generator's output shape, so
+  if it needs to change, change `scripts/pygments_css.py` and regenerate. Do
+  not remove the exclusion to tidy a diff.
 - Stylelint is handled by the generators themselves rather than by the config.
   `generate_himotoshi_pygments_css.py`, `generate_stilyagi_pygments_css.py`,
   `generate_cuprum_pygments_css.py`, and `generate_rstest_bdd_pygments_css.py`
   emit a `/* stylelint-disable */` marker after `BEGIN` and a
   `/* stylelint-enable */` marker before `END`; the Episodic generator, which
   writes the whole file, emits a `/* stylelint-disable */` in its header. The
-  wireframe generator, which also writes the whole file, opens its
-  `/* stylelint-disable -- ... */` on the second line and closes it with
+  wireframe and pgtestkit generators, which also write whole files, open with a
+  `/* stylelint-disable -- ... */` on the second line and close it with
   `/* stylelint-enable */` at the end. The rest of each file is still linted.
   `stylelint --fix` leaves a disabled range alone, so `make fmt` and the
   generators do not fight; a lint finding inside the markers means the
@@ -636,17 +653,19 @@ uv run python scripts/generate_stilyagi_pygments_css.py
 uv run python scripts/generate_cuprum_pygments_css.py
 uv run python scripts/generate_rstest_bdd_pygments_css.py
 uv run python scripts/generate_wireframe_pygments_css.py
+uv run python -m scripts.generate_pgtestkit_pygments_css
 uv run pytest tests/test_episodic_highlight.py tests/test_netsuke_highlight.py \
   tests/test_stilyagi_highlight.py tests/test_cuprum_highlight.py \
-  tests/test_rstest_bdd_highlight.py tests/test_wireframe_build.py
+  tests/test_rstest_bdd_highlight.py tests/test_wireframe_build.py \
+  tests/test_pgtestkit_highlight.py
 bunx biome check src/static/episodic/assets/styles src/styles/netsuke src/static/stilyagi/assets/styles \
   src/static/cuprum/assets/styles src/static/rstest-bdd/assets/styles \
-  src/styles/wireframe
+  src/styles/wireframe src/styles/pgtestkit
 ```
 
 Each script is idempotent: rerunning it without changing the corresponding
 style leaves the stylesheet untouched, and it reports whether it wrote a
-change. The wireframe generator writes its file unconditionally and reports
+change. The wireframe and pgtestkit generators write unconditionally and report
 nothing, so a rerun leaves the same bytes in place without saying so. The Biome
 check confirms the handwritten stylesheets beside each generated one are still
 formatted, and that the exclusion is holding: it should report the generated
@@ -658,14 +677,15 @@ block outright, so a run restores it without needing the previous content.
 
 ### 4.6. Per-site mapping
 
-| Site       | Style            | Lexers                                             | Wrapper class     | Variable prefix      | Bold weight | Stylesheet                                       |
-| ---------- | ---------------- | -------------------------------------------------- | ----------------- | -------------------- | ----------- | ------------------------------------------------ |
-| Episodic   | `EpisodicStyle`  | `bash`, `console`, `json`, `make`, `xml`           | `episodic-syntax` | `--episodic-syntax-` | `600`       | `src/static/episodic/assets/styles/syntax.css`   |
-| Netsuke    | `HimotoshiStyle` | `netsuke`, `netsuke-console`, `toml`, `powershell` | `hm-syntax`       | `--netsuke-syntax-`  | `600`       | `src/styles/netsuke/himotoshi.css`               |
-| Stilyagi   | `StilyagiStyle`  | `python`                                           | `stilyagi-syntax` | `--stilyagi-syntax-` | `700`       | `src/static/stilyagi/assets/styles/syntax.css`   |
-| Cuprum     | `CuprumStyle`    | `python`, `console`                                | `cuprum-syntax`   | `--cuprum-syntax-`   | `600`       | `src/static/cuprum/assets/styles/syntax.css`     |
-| rstest-bdd | `LanternStyle`   | `rust`, `gherkin`, `toml`, `console`               | `lantern-syntax`  | `--lantern-syntax-`  | `600`       | `src/static/rstest-bdd/assets/styles/syntax.css` |
-| wireframe  | `SignalStyle`    | `rust`, `toml`                                     | `wf-syntax`       | `--wf-syntax-`       | `600`       | `src/styles/wireframe/syntax.css`                |
+| Site       | Style                             | Lexers                                             | Wrapper class     | Variable prefix      | Bold weight | Stylesheet                                       |
+| ---------- | --------------------------------- | -------------------------------------------------- | ----------------- | -------------------- | ----------- | ------------------------------------------------ |
+| Episodic   | `EpisodicStyle`                   | `bash`, `console`, `json`, `make`, `xml`           | `episodic-syntax` | `--episodic-syntax-` | `600`       | `src/static/episodic/assets/styles/syntax.css`   |
+| Netsuke    | `HimotoshiStyle`                  | `netsuke`, `netsuke-console`, `toml`, `powershell` | `hm-syntax`       | `--netsuke-syntax-`  | `600`       | `src/styles/netsuke/himotoshi.css`               |
+| Stilyagi   | `StilyagiStyle`                   | `python`                                           | `stilyagi-syntax` | `--stilyagi-syntax-` | `700`       | `src/static/stilyagi/assets/styles/syntax.css`   |
+| Cuprum     | `CuprumStyle`                     | `python`, `console`                                | `cuprum-syntax`   | `--cuprum-syntax-`   | `600`       | `src/static/cuprum/assets/styles/syntax.css`     |
+| rstest-bdd | `LanternStyle`                    | `rust`, `gherkin`, `toml`, `console`               | `lantern-syntax`  | `--lantern-syntax-`  | `600`       | `src/static/rstest-bdd/assets/styles/syntax.css` |
+| wireframe  | `SignalStyle`                     | `rust`, `toml`                                     | `wf-syntax`       | `--wf-syntax-`       | `600`       | `src/styles/wireframe/syntax.css`                |
+| pgtestkit  | `DraftingStyle`, `BlueprintStyle` | `rust`, `toml`, `console`                          | `pk-syntax`       | `--pk-syntax-`       | `600`       | `src/styles/pgtestkit/syntax.css`                |
 
 _Table 4: Pygments styles, the lexers each sub-site's templates actually name
 in a `highlight` filter, and the generator parameters that produce each
@@ -1672,6 +1692,41 @@ what the build suite asserts in full.
   controller under a manual clock, and the clipboard behaviour, and holds
   `stripPrompts` to a line-wise oracle.
 
+### 5.11. pgtestkit's drawings, samples, and examples
+
+The pgtestkit sub-site at `/pgtestkit/` is one page and the shared legal pages.
+[pgtestkit sub-site](pgtestkit-site.md)
+records its identity, its photographs, and what to change when the release
+moves.
+
+- **Drawings.** `templates/pgtestkit/_drawings.jinja` builds each line drawing
+  from small private macros for an entity, a relationship's ends, and a line.
+  `draw(name)` picks one by name, for the lists in `data/`.
+- **Code panels.** The `command` and `sample` macros in `_code.jinja` render a
+  shell command and a file from the Cargo workspace under `samples/`. `sample`
+  includes the file verbatim, and `make pgtestkit-samples` runs the workspace.
+  The target needs a Rust toolchain, network access for the first run, and the
+  `pg_worker` binary matching pgtestkit 0.9.0 on `PATH` (or
+  `PG_EMBEDDED_WORKER` set to its path), so it is not a commit gate; see
+  [pgtestkit sub-site](pgtestkit-site.md#code-samples) for the installation
+  steps.
+- **Guide links.** `data/guide.jinja` names every section of the users' guide
+  the page links to. A build test follows each one to its heading.
+- **Examples.** The examples are switched by radio buttons and `:has()`, so
+  they need no script. `choose-example.ts` adds the one thing CSS cannot do: a
+  link that names an example, `data-pk-choose="diesel"`, checks its button.
+- **Browser-side APIs.** `src/static/pgtestkit/assets/js/copy-code.ts` exports
+  `stripPrompts`, `copyLabel`, `panelText`, `createCopyController(deps)` (with
+  its `CopyDeps` contract of `document`, `clock`, and `getClipboard()`),
+  `RESET_MS`, and `ANNOUNCE_DELAY_MS`.
+  `src/static/pgtestkit/assets/js/choose-example.ts` exports
+  `chooseExample(doc, key)` and `wireLinks(doc)`.
+  `src/static/pgtestkit/assets/js/nav-popover.ts`, loaded by `_layout.jinja` on
+  every page including legal pages, exports `DESKTOP_QUERY`,
+  `closeIfOpen(nav)`, and `wireNavPopover(doc, host)` to close an open
+  `[data-pk-nav-popover]` popover when the viewport crosses `64rem`. The Bun
+  tests in `tests/js/pgtestkit-*.test.mjs` drive all three modules.
+
 `SKIP_PLAYWRIGHT=1` deselects the `playwright`-marked suites from `make test`.
 
 ## 6. Browser-side components
@@ -1679,21 +1734,22 @@ what the build suite asserts in full.
 Browser-side scripts under `src/static/<site>/assets/js/` are TypeScript files
 that follow one shared convention: a plain immediately invoked function
 expression (IIFE) module, guarded by the same `module.exports` hook described
-below. Loading and bootstrap otherwise differ by site. Nineteen of the
-twenty-three scripts (Netsuke, Stilyagi, Episodic, Cuprum, rstest-bdd's
-`copy-code.ts` and `storybook.ts`, and Wireframe's `copy-code.ts`) are loaded
-with `<script defer>` and guard their own initialization on
-`document.readyState` (running immediately if the document has already finished
-loading, or waiting for `DOMContentLoaded` otherwise). Weaver's `telemetry.ts`
-and `mobile-nav.ts`, and rstest-bdd's `telemetry.ts`. Each is loaded with a
-plain `<script>` at the end of `<body>` and runs immediately and
-unconditionally, with no `readyState`/`DOMContentLoaded` gate. Wireframe's
-`plates.ts` runs as a plain script in the head so it can set motion mode before
-the browser paints a poster. It waits for `DOMContentLoaded` when
-`document.readyState` says the parser is still running. Where a component's
-behaviour has a pure decision worth testing in isolation — no DOM, no timers —
-that function is exported via `module.exports` at the end of the IIFE, guarded
-by `typeof module !== "undefined"` so the same file still runs unmodified as a
+below. Loading and bootstrap otherwise differ by site. Twenty-two of the
+twenty-six scripts (Netsuke, Stilyagi, Episodic, Cuprum, rstest-bdd's
+`copy-code.ts` and `storybook.ts`, Wireframe's `copy-code.ts`, and pgtestkit's
+`copy-code.ts`, `choose-example.ts`, and `nav-popover.ts`) are loaded with
+`<script defer>` and guard their own initialization on `document.readyState`
+(running immediately if the document has already finished loading, or waiting
+for `DOMContentLoaded` otherwise). Weaver's `telemetry.ts` and `mobile-nav.ts`,
+and rstest-bdd's `telemetry.ts` are each loaded with a plain `<script>` at the
+end of `<body>` and run immediately and unconditionally, with no
+`readyState`/`DOMContentLoaded` gate. Wireframe's `plates.ts` runs as a plain
+script in the head so it can set motion mode before the browser paints a
+poster. It waits for `DOMContentLoaded` when `document.readyState` says the
+parser is still running. Where a component's behaviour has a pure decision
+worth testing in isolation — no DOM, no timers — that function is exported via
+`module.exports` at the end of the IIFE, guarded by
+`typeof module !== "undefined"` so the same file still runs unmodified as a
 plain browser script. `docs-scrollspy.ts` exports `pickActiveIndex` (which
 heading is currently being read); `config-keys.ts` exports `nextTabIndex`
 (which tab an arrow/Home/End keypress should move to). `mobile-nav.ts` has no
@@ -3027,7 +3083,7 @@ newer; with an older uv, running the tool once with `uvx` warms the cache.
 ## Deploy commands and the credential pre-flight
 
 The `pages preflight`, `init`, `plan`, and `apply` commands deploy the site
-with OpenTofu. The [users' guide](users-guide.md#9-deploying-the-site)
+with OpenTofu. The [users' guide](users-guide.md#10-deploying-the-site)
 summarizes them for operators, and the [deployment guide](deploy.md) holds the
 full procedure; this section covers the code and the behaviour a maintainer
 needs before changing it.

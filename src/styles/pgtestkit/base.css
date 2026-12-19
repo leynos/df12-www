@@ -1,0 +1,102 @@
+/* Element defaults for the pgtestkit site, beside Tailwind's preflight.
+ *
+ * The four roles below are read by every partial. The blueprint re-points
+ * them for everything inside it (see home.css), so a rule written once reads
+ * correctly on paper and on blue.
+ */
+
+:root {
+  --pk-link: var(--color-primary);
+  --pk-muted: var(--color-secondary);
+  --pk-rule: var(--color-rule);
+  --pk-heading: var(--color-base-content);
+
+  /* The masthead's height, and the side margin every section shares. */
+  --pk-mast: 4.5rem;
+  --pk-gutter: clamp(1.25rem, 4.5vw, 5rem);
+}
+
+html {
+  background: var(--color-base-100);
+  scroll-behavior: smooth;
+
+  /* The masthead and the docked scale cover this much of the top. */
+  scroll-padding-top: calc(var(--pk-mast) + 3.5rem);
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  background: var(--color-base-100);
+  color: var(--color-body);
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  line-height: 1.55;
+  font-synthesis: none;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--pk-heading);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+p,
+li,
+dd {
+  text-wrap: pretty;
+}
+
+strong {
+  color: var(--pk-heading);
+  font-weight: 600;
+}
+
+a {
+  color: var(--pk-link);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+code,
+pre,
+samp {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+
+:not(pre) > code {
+  color: var(--pk-heading);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+a > code {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

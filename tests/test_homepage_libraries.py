@@ -162,12 +162,18 @@ class TestBuildLibrariesConfig:
 
 
 def test_shipped_config_lists_local_library_subsites() -> None:
-    """The homepage lists all three local library sub-sites."""
+    """The homepage lists every local library sub-site."""
     libraries = _homepage().systems.libraries
 
     assert libraries is not None, "homepage.systems.libraries should be configured"
     by_label = {link.label: link for link in libraries.links}
-    assert set(by_label) == {"femtologging", "Cuprum", "rstest-bdd", "wireframe"}
+    assert set(by_label) == {
+        "femtologging",
+        "Cuprum",
+        "rstest-bdd",
+        "wireframe",
+        "pgtestkit",
+    }, f"unexpected homepage library labels: {sorted(by_label)}"
     assert by_label["femtologging"].href == "femtologging/"
     assert not by_label["femtologging"].external
     assert by_label["Cuprum"].href == "cuprum/"
@@ -176,6 +182,10 @@ def test_shipped_config_lists_local_library_subsites() -> None:
     assert not by_label["rstest-bdd"].external, "rstest-bdd is a local sub-site"
     assert by_label["wireframe"].href == "wireframe/"
     assert not by_label["wireframe"].external, "wireframe is a local sub-site"
+    assert by_label["pgtestkit"].href == "pgtestkit/", (
+        f"pgtestkit href {by_label['pgtestkit'].href!r} should be 'pgtestkit/'"
+    )
+    assert not by_label["pgtestkit"].external, "pgtestkit is a local sub-site"
 
 
 def test_rendered_homepage_lists_libraries_in_the_tools_section(tmp_path: Path) -> None:

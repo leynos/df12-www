@@ -1,0 +1,178 @@
+{% extends '_layout.jinja' %}
+{% import 'components.jinja' as ui %}
+{% import '_code.jinja' as code %}
+{% import '_drawings.jinja' as drawings %}
+{% from 'data/guide.jinja' import guide %}
+{% from 'data/examples.jinja' import examples %}
+{% block title %}{{ homepage.title }}{% endblock %}
+{% block content %}
+{% set features = [
+  {'drawing': 'each', 'title': 'A server for each test',
+   'body': 'A test that changes a database can affect the next one. With pgtestkit, each test can start a server of its own. The first run downloads PostgreSQL, and later runs reuse that download.'},
+  {'drawing': 'share', 'title': 'Or share one server',
+   'body': 'If starting a server for every test takes too long, several tests can share one. Give each test its own database, so that one test’s changes stay out of the others.'},
+  {'drawing': 'where', 'title': 'Where it runs',
+   'body': 'PostgreSQL runs on the machine that runs the tests, and a container is optional. The default setup needs network access, a writable folder, and permission to start a local process.'},
+] %}
+{% set endings = [
+  {'when': 'An assertion fails',
+   'then': 'Rust releases the <code>TestCluster</code> value as the test unwinds, and the server stops. A failing test needs no extra code.'},
+  {'when': 'The process is killed',
+   'then': 'Rust never gets the chance. On Linux, a small watcher process stops the server at once. On other systems, the next run finds it and <a href="' ~ guide.reclaim ~ '">reclaims it</a>.'},
+  {'when': 'The test is async',
+   'then': 'A test that calls <code>start_async()</code> has to <a href="' ~ guide.tokio ~ '">await <code>stop_async()</code></a> before it ends, pass or fail. Otherwise pgtestkit tries to clean up, but the server may be left running.'},
+] %}
+{% set questions = [
+  {'q': 'Can tests share a server safely?',
+   'a': 'Yes, if each has its own database. The <code>shared_test_cluster</code> fixture starts one server for all the tests in the same executable, and tests that write to the same database can still affect each other. Give each test a uniquely named temporary database, and close its connections before removing it.',
+   'link': 'Temporary databases', 'href': guide.temporary},
+  {'q': 'Which systems can run the tests?',
+   'a': 'Linux, macOS, and Windows on x86-64, and Linux and macOS on ARM. On Linux, test jobs can also start as root: the helper then switches to the restricted <code>nobody</code> account. Ubuntu 26.04 lacks a library that the PostgreSQL download needs, so keep those CI jobs on <code>ubuntu-24.04</code> for now.',
+   'link': 'Supported hosts', 'href': guide.hosts},
+  {'q': 'What if the test machine restricts downloads?',
+   'a': 'The default setup fetches PostgreSQL from its archive on GitHub. Before adopting pgtestkit on a machine with limited network access, check whether it can use a cache filled in advance.',
+   'link': 'Cache and download settings', 'href': guide.downloads},
+  {'q': 'Can a test check recovery after a crash?',
+   'a': 'Yes, with one setting. By default pgtestkit skips the disk writes that protect data in a crash, because they slow the setup down. For a test that depends on those writes, set <code>PG_EMBED_DURABLE=1</code> before starting the server.',
+   'link': 'Durability', 'href': guide.durability},
+  {'q': 'Can tests use different settings?',
+   'a': 'Yes. Pass a separate <code>TestBootstrapConfig</code> to <code>TestCluster::new_with()</code> for each server that needs its own port, directory, or PostgreSQL version. Other tests keep their existing settings.',
+   'link': 'Configure a server in Rust', 'href': guide.settings},
+  {'q': 'What if a test needs an extension?',
+   'a': 'For extensions such as pgvector, pgtestkit can check a prebuilt package against a published checksum and install it before the server starts. The package has to match the PostgreSQL version and the platform. Each database then enables it with <code>CREATE EXTENSION</code>.',
+   'link': 'Prebuilt extensions', 'href': guide.extensions},
+  {'q': 'How can I tell where startup failed?',
+   'a': 'The logs show whether the problem arose while preparing folders, launching the helper, or starting PostgreSQL. Passwords are redacted.',
+   'link': 'Logging and metrics', 'href': guide.observability},
+] %}
+
+<section class="pk-hero" aria-labelledby="hero-title">
+  {#- Stacked, the template is cropped close; beside the copy, the whole sheet. -#}
+  <picture class="pk-hero__photo">
+    <source media="(width < 64rem)" srcset="/pgtestkit/assets/images/stencil-crop-768.webp 768w, /pgtestkit/assets/images/stencil-crop-1200.webp 1200w" sizes="100vw" width="1200" height="813">
+    {{ ui.photo('stencil', [2560, 1600], 2560, 1104, 'A clear acrylic drawing template printed “PGTESTKIT”, cut with database-diagram symbols, lying on a pencilled diagram beside two blue 2H pencils. One pencil’s point has snapped.', eager=true) }}
+  </picture>
+  <div class="pk-hero__copy">
+    <h1 id="hero-title">Real PostgreSQL. <em>For Rust tests.</em></h1>
+    <p class="pk-hero__deck">pgtestkit is a Rust library that starts a local PostgreSQL server for a test and stops it when the test ends.</p>
+    <p class="pk-hero__credit">By default, it uses <a href="https://docs.rs/postgresql_embedded/0.22.0/postgresql_embedded/"><code>postgresql_embedded</code></a> to download and run the server.</p>
+    <div class="pk-actions">{{ ui.button('See the first test', '#start') }}{{ ui.button('Read the guide', guide.introduction, outline=true) }}</div>
+    <p class="pk-hero__former">Previously <a href="{{ source_base }}/docs/v0-9-0-migration-guide.md#moving-from-pg-embed-setup-unpriv">pg-embed-setup-unpriv</a></p>
+  </div>
+</section>
+
+{#- The scale. It docks under the masthead, and its cursor measures how far
+    down the sheet the reader is. -#}
+<div class="pk-scale" aria-hidden="true"></div>
+
+<section id="features" class="pk-features" aria-label="Features">
+  {% for feature in features %}
+  <article class="pk-feature">
+    {{ drawings.draw(feature.drawing) }}
+    <h2>{{ feature.title }}</h2>
+    <p>{{ feature.body }}</p>
+  </article>
+  {% endfor %}
+</section>
+
+<section id="start" class="pk-start" aria-labelledby="start-title">
+  <div class="pk-start__intro">
+    <h2 id="start-title">Start a test server.</h2>
+    <p class="pk-lead">Four steps take a Rust project to a passing test against a real PostgreSQL server.</p>
+    <p>The project needs Rust {{ rust_floor }} or later, and network access for the first download. <a href="{{ guide.prerequisites }}">Check the system requirements</a>.</p>
+    <p class="pk-note"><a href="{{ repository_url }}/releases/tag/v{{ pgtestkit_version }}">Version {{ pgtestkit_version }}</a> was released on {{ pgtestkit_released }}.</p>
+  </div>
+  <ol class="pk-steps">
+    <li class="pk-step">
+      <h3>Install the helper program</h3>
+      <p>pgtestkit uses a program called <code>pg_worker</code> to start and stop PostgreSQL. Adding the library to a project doesn’t install it. This command does, and it needs <a href="https://github.com/cargo-bins/cargo-binstall">cargo-binstall</a>, a separate tool for installing prebuilt programs.</p>
+      {{ code.command('$ cargo binstall pgtestkit@' ~ pgtestkit_version, title='Install pg_worker') }}
+      <p class="pk-note">Keep <code>pg_worker</code> on <code>PATH</code>, the list of folders searched for programs, or set <code>PG_EMBEDDED_WORKER</code> to its full path.</p>
+    </li>
+    <li class="pk-step">
+      <h3>Add the test libraries</h3>
+      <p>Add two entries to the project’s <code>Cargo.toml</code>. If it already has a <code>[dev-dependencies]</code> heading, put them under that one.</p>
+      {{ code.sample('first-test/Cargo.toml', 'Cargo.toml', lexer='toml', start='[dev-dependencies]') }}
+    </li>
+    <li class="pk-step">
+      <h3>Write the test</h3>
+      <p>Save this as <code>tests/database.rs</code>. The <code>test_cluster</code> parameter is a <strong>fixture</strong>: something the test needs, prepared for it in advance. The <code>rstest</code> library sees the parameter, starts a PostgreSQL server, and passes it in.</p>
+      {{ code.sample('first-test/tests/database.rs', 'tests/database.rs') }}
+      <p class="pk-note">PostgreSQL calls a server and the databases it manages a cluster, hence the name.</p>
+    </li>
+    <li class="pk-step">
+      <h3>Run the test</h3>
+      <p>The first run downloads PostgreSQL, so allow it a minute or two.</p>
+      {{ code.command('$ cargo test', 'test connects_to_postgres ... ok', title='Run the tests') }}
+      <p class="pk-note">A pass means the server started and gave the test its address. This test stops short of running a query. <a href="#examples" data-pk-choose="diesel">See one with Diesel</a>, or <a href="{{ guide.first_run_fails }}">find out why a first run failed</a>.</p>
+    </li>
+  </ol>
+</section>
+
+{{ ui.photo('tape', [2560, 1600, 960], 2560, 1072, 'Brown magnetic tape running from a large frosted reel, around two steel rollers, to a second reel. A blue splice marks where one length joins the next.', class='pk-band') }}
+
+<section id="examples" class="pk-examples" aria-labelledby="examples-title">
+  <h2 id="examples-title">Examples that run.</h2>
+  <p class="pk-lead">Each one compiles and passes against pgtestkit {{ pgtestkit_version }}.</p>
+  {#- Radio buttons choose the example, and home.css shows the one in the same
+      position, so the switch needs no script. -#}
+  <fieldset class="pk-choices">
+    <legend class="sr-only">Choose an example</legend>
+    {% for example in examples %}
+    <label class="pk-choice"><input class="sr-only" type="radio" name="example" value="{{ example.key }}"{% if loop.first %} checked{% endif %}>{{ example.tab }}</label>
+    {% endfor %}
+  </fieldset>
+  <div class="pk-examples__sheets">
+    {% for example in examples %}
+    <article class="pk-example" data-pk-example="{{ example.key }}">
+      <div class="pk-example__copy">
+        {{ drawings.draw(example.key) }}
+        <h3>{{ example.title }}</h3>
+        <p>{{ example.body | safe }}</p>
+        {% if example.needs %}<p class="pk-note">Needs {{ example.needs | safe }}.</p>{% endif %}
+        <p class="pk-note"><a href="{{ guide[example.guide] }}">{{ example.link }}</a></p>
+      </div>
+      {{ code.sample('examples/tests/' ~ example.file, 'tests/' ~ example.file) }}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="pk-split" aria-labelledby="endings-title">
+  {{ ui.photo('pencils', [1920, 960], 1920, 1440, 'A sharpened blue pencil beside one whose point has snapped, above a pencilled diagram of two boxes joined by a crow’s-foot line.', sizes='(width < 64rem) 100vw, 50vw', class='pk-split__photo') }}
+  <div class="pk-split__copy">
+    <h2 id="endings-title">What if the test fails?</h2>
+    <p class="pk-lead">A failed test stops its server like any other. Two cases work differently.</p>
+    <dl class="pk-endings">
+      {% for ending in endings %}
+      <div><dt>{{ ending.when }}</dt><dd>{{ ending.then | safe }}</dd></div>
+      {% endfor %}
+    </dl>
+  </div>
+</section>
+
+<section class="pk-split pk-split--reverse" aria-labelledby="fit-title">
+  <div class="pk-split__copy">
+    <h2 id="fit-title">Will it fit?</h2>
+    <div class="pk-questions">
+      {% for item in questions %}
+      <details name="fit"{% if loop.first %} open{% endif %}>
+        <summary>{{ item.q }}</summary>
+        <p>{{ item.a | safe }} <a href="{{ item.href }}">{{ item.link }}</a></p>
+      </details>
+      {% endfor %}
+    </div>
+    <p class="pk-note">For a setup the guide doesn’t cover, <a href="{{ repository_url }}/issues">search or open a GitHub issue</a>. The operating system, the pgtestkit version, and the expected behaviour all help.</p>
+  </div>
+  {{ ui.photo('kit', [1440, 720], 1440, 1920, 'The whole drawing kit laid out square on white paper: tape reel, dividers, the pgtestkit template, two blue pencils, a steel rule, and an eraser.', sizes='(width < 64rem) 100vw, 47vw', class='pk-split__photo') }}
+</section>
+
+<section class="pk-close" aria-labelledby="close-title">
+  <h2 id="close-title">Start with one test.</h2>
+  <div class="pk-actions">{{ ui.button('Try the first test', '#start') }}{{ ui.button('Migrate from pg-embed-setup-unpriv', source_base ~ '/docs/v0-9-0-migration-guide.md', outline=true) }}</div>
+</section>
+{% endblock %}
+{% block scripts %}
+    <script src="/pgtestkit/assets/js/copy-code.js" defer></script>
+    <script src="/pgtestkit/assets/js/choose-example.js" defer></script>
+{% endblock %}

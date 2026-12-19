@@ -1,0 +1,25 @@
+{#- The Rust examples, in tab order; the first is shown first. `file` is the
+    integration test under samples/examples/tests/ the code is cut from,
+    `drawing` a macro in _drawings.jinja, and `guide` a key in guide.jinja. -#}
+{%- set examples = [
+  {'key': 'templates', 'tab': 'Templates', 'title': 'Start with the same data.',
+   'body': 'If several tests need the same tables and rows, prepare one database as a template and copy it. The copies are independent, and PostgreSQL makes each one without running the migrations again.',
+   'needs': none,
+   'file': 'templates.rs', 'guide': 'templates', 'link': 'Template databases in the guide'},
+  {'key': 'shared', 'tab': 'Shared server', 'title': 'Share a server. Keep the data apart.',
+   'body': 'The shared fixture starts one server for every test in the file. Each test asks for a temporary database under its own name, and that database is removed when the value is dropped.',
+   'needs': none,
+   'file': 'shared.rs', 'guide': 'temporary', 'link': 'Temporary databases in the guide'},
+  {'key': 'plain', 'tab': 'Plain Rust', 'title': 'Start a server from Rust.',
+   'body': 'A test can start a server without <code>rstest</code>. <code>TestCluster::new()</code> starts it, and <code>drop(cluster)</code> stops it at a chosen point rather than at the end of the test.',
+   'needs': none,
+   'file': 'plain.rs', 'guide': 'clusters', 'link': 'Test clusters in the guide'},
+  {'key': 'tokio', 'tab': 'Tokio', 'title': 'Run an async test.',
+   'body': 'Inside Tokio, start and stop the server with the async methods. The explicit stop matters: dropping an async cluster cannot guarantee that PostgreSQL stops.',
+   'needs': 'the <code>async-api</code> feature of pgtestkit, and Tokio with <code>macros</code> and <code>rt</code>',
+   'file': 'tokio.rs', 'guide': 'tokio', 'link': 'The async API in the guide'},
+  {'key': 'diesel', 'tab': 'Diesel', 'title': 'Run a query with Diesel.',
+   'body': 'Diesel is a Rust library for working with databases. This test connects to PostgreSQL, asks for <code>SELECT 1</code>, and checks the answer.',
+   'needs': 'the <code>diesel-support</code> feature of pgtestkit, and Diesel with <code>postgres</code>',
+   'file': 'diesel.rs', 'guide': 'diesel', 'link': 'Diesel connections in the guide'},
+] -%}

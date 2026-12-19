@@ -129,6 +129,11 @@ homepage:
           href: "wireframe/"
           meta_label: Learn more
           external: false
+        - label: pgtestkit
+          description: PostgreSQL fixtures for Rust tests. Start a real server for a test, or share one between them.
+          href: "pgtestkit/"
+          meta_label: Learn more
+          external: false
   worlds:
     heading: Worlds We Dream
     kicker: Narratives that map the strange and human in the system.
@@ -835,18 +840,20 @@ pages:
       Rust services without losing type safety or your mind.
 
   pg-embedded-setup-unpriv:
-    label: "pg-embedded-setup-unpriv"
+    # The library was renamed at v0.9.0. The key, the repository, and the
+    # filename prefix keep the old name so that published URLs still resolve.
+    label: "pgtestkit"
     repo: leynos/pg-embed-setup-unpriv
-    latest_release: v0.6.3
-    latest_release_published_at: '2026-09-30T13:15:53Z'
+    latest_release: v0.9.0
+    latest_release_published_at: '2026-12-17T17:03:51Z'
     language: rust
     category: library
     filename_prefix: docs-pg-embedded-
-    page_title_suffix: "pg-embedded-setup-unpriv"
+    page_title_suffix: "pgtestkit"
     description: >
-      Bootstrap `postgresql_embedded` clusters as root while delegating
-      filesystem work to unprivileged users. Keep CI environments reproducible
-      without burning down your permissions tree.
+      PostgreSQL fixtures for Rust tests. Start a real server for a test, or
+      share one between them, and stop it when the work is done. Formerly
+      pg-embed-setup-unpriv.
 
   rstest-bdd:
     label: "rstest-bdd"
@@ -1969,4 +1976,43 @@ sites:
       - {key: examples, label: "Worked examples", template: pages/examples.jinja, output_slug: examples}
       - {key: roadmap, label: "Released, next, and further out.", template: pages/roadmap.jinja, output_slug: roadmap}
       - {key: scope, label: "The scope", template: pages/scope.jinja, output_slug: scope}
+    pages: {}
+
+  pgtestkit:
+    output_dir: public/pgtestkit
+    templates_dir: templates/pgtestkit
+    stylesheet: /pgtestkit/assets/styles/pgtestkit.css
+    base_path: /pgtestkit/
+    theme:
+      site_name: pgtestkit
+      hero_eyebrow: pgtestkit Documentation
+      hero_tagline: Real PostgreSQL. For Rust tests.
+    parent_link:
+      label: "← df12 Productions"
+      href: /
+    template_vars:
+      # The release every sample on the page is compiled and run against. The
+      # workspace under templates/pgtestkit/samples/ pins the same version;
+      # `make pgtestkit-samples` runs it. The guide links go to the
+      # documentation bundle `pg-embedded-setup-unpriv` above, whose
+      # latest_release has to move with this one.
+      pgtestkit_version: "0.9.0"
+      pgtestkit_released: "17 December 2026"
+      rust_floor: "1.94"
+      rstest_version: "0.28"
+      repository_url: "https://github.com/leynos/pg-embed-setup-unpriv"
+      source_base: "https://github.com/leynos/pg-embed-setup-unpriv/blob/v0.9.0"
+      api_url: "https://docs.rs/pgtestkit/0.9.0/pgtestkit/"
+    nav_links:
+      - {label: Features, href: "/pgtestkit/#features"}
+      - {label: Quick start, href: "/pgtestkit/#start"}
+      - {label: Examples, href: "/pgtestkit/#examples"}
+      - {label: Documentation, href: /docs-pg-embedded-introduction.html}
+    shared_content:
+      - terms-of-use
+      - privacy-policy
+      - code-of-conduct
+    homepage:
+      title: "pgtestkit – PostgreSQL fixtures for Rust tests"
+    content_pages: []
     pages: {}

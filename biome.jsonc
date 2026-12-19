@@ -87,7 +87,8 @@
         "src/static/episodic/assets/styles/syntax.css",
         "src/static/cuprum/assets/styles/syntax.css",
         "src/static/rstest-bdd/assets/styles/syntax.css",
-        "src/styles/wireframe/syntax.css"
+        "src/styles/wireframe/syntax.css",
+        "src/styles/pgtestkit/syntax.css"
       ],
       "formatter": { "enabled": false }
     },

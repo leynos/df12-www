@@ -5,7 +5,7 @@ release), rendering it with shared templates, and writing themed HTML bundles.
 It exposes :class:`PageContentGenerator`, which consumes a
 :class:`~df12_pages.config.PageConfig`, renders each section with
 ``HtmlContentRenderer``, and persists both HTML and metadata that power
-``public/docs-*.html`` and ``docs.html``.
+``public/docs/<bundle>/*.html`` and ``public/docs/index.html``.
 
 The work either side of the generator has its own module.
 :mod:`df12_pages.generator.document_fetch` resolves and fetches a document,
@@ -34,7 +34,7 @@ Example
 >>> page = config.get_page("getting-started")  # doctest: +SKIP
 >>> generator = PageContentGenerator(page)  # doctest: +SKIP
 >>> generator.run()  # doctest: +SKIP
-[PosixPath('public/docs-getting-started.html'), ...]
+[PosixPath('public/docs/getting-started/introduction.html'), ...]
 """
 
 from __future__ import annotations
@@ -239,7 +239,8 @@ class PageContentGenerator:
         source_url : str, optional
             Override for the document source URL; falls back to the page config.
         output_dir : Path, optional
-            Override for the HTML output directory; defaults to the page config output.
+            Override for the output root; sections are written beneath it at the
+            page's ``output_slug``. Defaults to the page config output.
         github_token : str, optional
             Token used for the commit-date lookup. The caller reads it at the
             command boundary so this module never consults the environment.
@@ -462,8 +463,6 @@ class PageContentGenerator:
             msg = "No second-level sections were found in the upstream markdown."
             raise RuntimeError(msg)
 
-        out_dir = self.output_dir_override or self.page.output_dir
-
         doc_updated_at = updated_at or generated_at
         section_bundle: list[tuple[Section, SectionModel, str]] = []
         for section in sections:
@@ -493,15 +492,20 @@ class PageContentGenerator:
                 "footer_note": self.page.footer_note,
             }
             html = prepared.template.render_template(DOCUMENT_TEMPLATE, **context)
-            filename = f"{self.page.filename_prefix}{section.slug}.html"
+            filename = f"{section.slug}.html"
             rendered.append((filename, html))
-        return RenderedDocument(out_dir, self._metadata_path(), rendered)
+        return RenderedDocument(self._document_dir(), self._metadata_path(), rendered)
 
     def _resolve_description(self) -> str:
         """Return the page description override or fetch it from the manifest."""
         if self.page.description_override:
             return self.page.description_override
         return self._description_resolver.resolve(self.page)
+
+    def _document_dir(self) -> Path:
+        """Return where this bundle's sections go, honouring an output override."""
+        output_root = self.output_dir_override or self.page.output_dir
+        return output_root / self.page.output_slug
 
     def _metadata_path(self) -> Path:
         """Return the path to the metadata JSON file for this page."""
@@ -514,7 +518,7 @@ class PageContentGenerator:
         """Build sidebar navigation groups and entries for the rendered sections."""
         groups: list[dict[str, typ.Any]] = []
         for model in section_models:
-            page_url = f"/{self.page.filename_prefix}{model.slug}.html"
+            page_url = self.page.section_url(model.slug)
             group_label = self._clean_nav_label(model.short_title)
             entries: list[dict[str, typ.Any]] = [
                 {

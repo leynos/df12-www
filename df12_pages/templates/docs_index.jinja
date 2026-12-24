@@ -6,7 +6,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link href="assets/site.css" rel="stylesheet" />
+  <link href="/assets/site.css" rel="stylesheet" />
   <title>df12 — Documentation</title>
 </head>
 <body class="bg-base-100 text-base-content">
@@ -57,10 +57,10 @@
   {% endmacro %}
   {% set doc_label = theme.doc_label if theme and theme.doc_label else 'Docs' %}
   {% set docs_nav_links = [
-    {'label': 'Tools', 'href': 'index.html#systems'},
-    {'label': 'Creative', 'href': 'index.html#worlds', 'variant': 'accent'},
+    {'label': 'Tools', 'href': '/index.html#systems'},
+    {'label': 'Creative', 'href': '/index.html#worlds', 'variant': 'accent'},
     {'label': doc_label, 'href': '#main-content', 'variant': 'neutral', 'current': True},
-    {'label': 'About', 'href': 'about.html', 'variant': 'neutral'}
+    {'label': 'About', 'href': '/about.html', 'variant': 'neutral'}
   ] %}
   {% set docs_site_name = theme.site_name if theme and theme.site_name else 'df12 Productions' %}
   {% set docs_blurb = 'Serious systems, playful worlds. We ship tools that cut build times and stories that map the human edge of complex networks.' %}
@@ -77,7 +77,7 @@
   ] %}
   {% set docs_closing = 'Built for curious builders and storytellers everywhere. ©&nbsp;' ~ generated_at.year ~ '&nbsp;' ~ docs_site_name.replace(' ', '&nbsp;') ~ '.' %}
   <a href="#main-content" class="skip-link sr-only-focusable">Skip to content</a>
-{{ site_header('index.html', 'df12', docs_nav_links) | indent(2, true) }}
+{{ site_header('/index.html', 'df12', docs_nav_links) | indent(2, true) }}
   <main id="main-content" class="site-main site-main--docs-index">
     <section class="layout-shell px-4 md:px-8">
       <div class="text-center">

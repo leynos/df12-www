@@ -392,7 +392,7 @@ def test_main_site_publishes_refreshed_weaver_metadata(
         drive,
         "JSON.stringify(document.body.innerText.replace(/\\s+/g, ' ').trim())",
     )
-    drive("open", f"{served}/docs.html")
+    drive("open", f"{served}/docs/")
     reference_library = _evaluate(
         drive,
         "JSON.stringify(document.body.innerText.replace(/\\s+/g, ' ').trim())",

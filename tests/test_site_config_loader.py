@@ -24,7 +24,7 @@ def test_shared_content_sources_resolve_relative_to_config_file(tmp_path: Path) 
     pages_yaml.write_text(
         """
 defaults:
-  docs_index_output: public/docs.html
+  docs_index_output: public/docs/index.html
 pages:
   getting-started:
     title: Getting started
@@ -46,7 +46,7 @@ shared_content:
 
 _SITE_YAML_PREFIX = """\
 defaults:
-  docs_index_output: public/docs.html
+  docs_index_output: public/docs/index.html
 pages:
   getting-started:
     source_url: https://example.com/guide.md
@@ -140,7 +140,7 @@ def test_page_category_defaults_to_tool(tmp_path: Path) -> None:
     pages_yaml.write_text(
         """\
 defaults:
-  docs_index_output: public/docs.html
+  docs_index_output: public/docs/index.html
 pages:
   getting-started:
     source_url: https://example.com/guide.md
@@ -157,7 +157,7 @@ def test_page_category_parsed_and_default_overridable(tmp_path: Path) -> None:
     pages_yaml.write_text(
         """\
 defaults:
-  docs_index_output: public/docs.html
+  docs_index_output: public/docs/index.html
   category: library
 pages:
   getting-started:
@@ -179,7 +179,7 @@ def test_page_category_invalid_raises(tmp_path: Path) -> None:
     pages_yaml.write_text(
         """\
 defaults:
-  docs_index_output: public/docs.html
+  docs_index_output: public/docs/index.html
 pages:
   getting-started:
     source_url: https://example.com/guide.md
@@ -189,3 +189,28 @@ pages:
     )
     with pytest.raises(SiteConfigError, match="unknown category 'gadget'"):
         load_site_config(pages_yaml)
+
+
+def test_documentation_bundles_live_under_a_docs_directory(tmp_path: Path) -> None:
+    """A bundle's path is ``docs/<key>`` unless its entry names another slug."""
+    pages_yaml = tmp_path / "pages.yaml"
+    pages_yaml.write_text(
+        """\
+pages:
+  netsuke:
+    source_url: https://example.com/guide.md
+  pg-embedded-setup-unpriv:
+    source_url: https://example.com/guide.md
+    output_slug: docs/pg-embedded
+""",
+        encoding="utf-8",
+    )
+
+    config = load_site_config(pages_yaml)
+
+    netsuke = config.pages["netsuke"]
+    renamed = config.pages["pg-embedded-setup-unpriv"]
+    assert netsuke.document_dir.as_posix() == "public/docs/netsuke"
+    assert netsuke.section_url("introduction") == "/docs/netsuke/introduction.html"
+    assert renamed.document_dir.as_posix() == "public/docs/pg-embedded"
+    assert config.docs_index_output.as_posix() == "public/docs/index.html"

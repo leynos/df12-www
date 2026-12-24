@@ -48,7 +48,7 @@ def _base_page(
         source_url="https://example.invalid/docs.md",
         source_label="src",
         page_title_suffix="suffix",
-        filename_prefix="docs-test-",
+        output_slug="docs/test",
         output_dir=output_dir,
         pygments_style="monokai",
         footer_note="",
@@ -108,13 +108,15 @@ def test_group_entries_by_category_orders_and_omits_empty() -> None:
 def test_gather_entries_carries_category(tmp_path: Path) -> None:
     """Docs index entries expose the page category for template grouping."""
     page = _base_page(tmp_path, overrides={"category": "library"})
-    (page.output_dir / "docs-test-introduction.html").write_text(
+    page.document_dir.mkdir(parents=True)
+    (page.document_dir / "introduction.html").write_text(
         "<html></html>", encoding="utf-8"
     )
     site = SiteConfig(
         pages={"test": page},
-        docs_index_output=page.output_dir / "docs.html",
+        docs_index_output=page.output_dir / "docs" / "index.html",
     )
     builder = DocsIndexBuilder(site)
     entries = builder._gather_entries()
     assert entries[0]["category"] == "library"
+    assert entries[0]["href"] == "test/introduction.html"

@@ -323,7 +323,7 @@ class PageConfig:
     source_url: str
     source_label: str
     page_title_suffix: str
-    filename_prefix: str
+    output_slug: str
     output_dir: Path
     pygments_style: str
     footer_note: str
@@ -338,6 +338,15 @@ class PageConfig:
     latest_release: str | None
     latest_release_published_at: dt.datetime | None
     category: str = "tool"
+
+    @property
+    def document_dir(self) -> Path:
+        """Return the directory holding this bundle's rendered sections."""
+        return self.output_dir / self.output_slug
+
+    def section_url(self, section_slug: str) -> str:
+        """Return the site-absolute URL of one rendered section."""
+        return f"/{self.output_slug}/{section_slug}.html"
 
 
 @dc.dataclass(slots=True)
@@ -420,7 +429,8 @@ class SiteConfig:
 
     pages: dict[str, PageConfig]
     default_page: str | None = None
-    docs_index_output: Path = Path("public/docs.html")
+    docs_index_output: Path = Path("public/docs/index.html")
+    output_dir: Path = Path("public")
     theme: ThemeConfig | None = None
     homepage: HomepageConfig | None = None
     about: AboutPageConfig | None = None

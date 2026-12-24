@@ -20,13 +20,14 @@ import pytest
 
 from df12_pages import cli, site_build
 from df12_pages.cli import GenerateOptions
+from df12_pages.config import SharedContentConfig, SiteConfig
 from df12_pages.releases import ReleaseInfo
 from df12_pages.site_build import BuildSettings, GenerateRequest, PagesUsageError
 
 if typ.TYPE_CHECKING:
     from pytest_mock import MockerFixture
 
-    from df12_pages.config import SiteConfig, SubSiteConfig
+    from df12_pages.config import SubSiteConfig
 
 REPO_CONFIG = Path(__file__).resolve().parents[1] / "config" / "pages.yaml"
 
@@ -469,3 +470,37 @@ def test_release_label_describes_what_bump_recorded(
 ) -> None:
     """Test that each recorded release is reported as `pages bump` prints it."""
     assert cli._release_label(release) == label
+
+
+def test_shared_content_is_written_to_the_site_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The docs hub's own directory must not capture the legal pages."""
+    roots: list[Path] = []
+
+    class RecordingGenerator:
+        """Record the output root and render nothing."""
+
+        def __init__(self, _shared: object, output_root: Path) -> None:
+            """Keep the root this page would be written beneath."""
+            roots.append(output_root)
+
+        def run(self) -> Path:
+            """Return a path without writing it."""
+            return roots[-1]
+
+    monkeypatch.setattr(site_build, "SharedContentGenerator", RecordingGenerator)
+    shared = SharedContentConfig(
+        key="terms", label="Terms", source="terms.md", output_slug="terms-of-use"
+    )
+    site_config = SiteConfig(
+        pages={},
+        docs_index_output=tmp_path / "docs" / "index.html",
+        output_dir=tmp_path,
+        shared_content={"terms": shared},
+    )
+
+    site_build._write_main_site_pages(site_config)
+
+    assert roots == [tmp_path]
+    assert (tmp_path / "docs" / "index.html").is_file()

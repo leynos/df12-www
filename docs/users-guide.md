@@ -415,8 +415,8 @@ databases, a shared server, plain Rust, Tokio, and Diesel. Choose an example
 with the buttons above it.
 
 The users' guide is part of the main site, beginning at
-[its introduction](/docs-pg-embedded-introduction.html). Its addresses keep the
-library's former name, `pg-embed-setup-unpriv`, so that older links still work.
+[its introduction](/docs/pg-embedded/introduction.html). Its addresses sit under
+`/docs/pg-embedded/`, after the library's former name, `pg-embed-setup-unpriv`.
 
 ## 10. Deploying the site
 

@@ -287,13 +287,6 @@ def _main_site_pages(site_config: SiteConfig, page: str | None) -> list[PageConf
     return list(site_config.pages.values())
 
 
-def _shared_output_root(site_config: SiteConfig) -> Path:
-    """Return where the main site's shared content is written."""
-    if site_config.docs_index_output is not None:
-        return site_config.docs_index_output.parent
-    return Path("public")
-
-
 def _write_main_site_pages(site_config: SiteConfig) -> None:
     """Write the main site's docs index, homepage, about page, and shared content."""
     _report(DocsIndexBuilder(site_config).run())
@@ -301,9 +294,8 @@ def _write_main_site_pages(site_config: SiteConfig) -> None:
         _report(HomePageBuilder(site_config.homepage).run())
     if site_config.about:
         _report(AboutPageBuilder(site_config.about).run())
-    output_root = _shared_output_root(site_config)
     for shared in site_config.shared_content.values():
-        _report(SharedContentGenerator(shared, output_root).run())
+        _report(SharedContentGenerator(shared, site_config.output_dir).run())
 
 
 def _reject_overrides_for_several_pages(

@@ -2,24 +2,24 @@
     names one page per second-level heading and prefixes each anchor with its
     page's slug. tests/test_pgtestkit_build.py checks that every one of these
     links lands. -#}
-{%- set _raii = '/docs-pg-embedded-resource-acquisition-is-initialization-raii-test-clusters.html' -%}
-{%- set _faster = '/docs-pg-embedded-faster-test-suites.html' -%}
+{%- set _raii = '/docs/pg-embedded/resource-acquisition-is-initialization-raii-test-clusters.html' -%}
+{%- set _faster = '/docs/pg-embedded/faster-test-suites.html' -%}
 {%- set guide = {
-  'introduction': '/docs-pg-embedded-introduction.html',
-  'prerequisites': '/docs-pg-embedded-prerequisites.html',
-  'worker': '/docs-pg-embedded-prerequisites.html#prerequisites-give-test-runs-a-path-to-pg-worker',
-  'first_run_fails': '/docs-pg-embedded-first-test.html#first-test-if-the-first-run-fails',
+  'introduction': '/docs/pg-embedded/introduction.html',
+  'prerequisites': '/docs/pg-embedded/prerequisites.html',
+  'worker': '/docs/pg-embedded/prerequisites.html#prerequisites-give-test-runs-a-path-to-pg-worker',
+  'first_run_fails': '/docs/pg-embedded/first-test.html#first-test-if-the-first-run-fails',
   'clusters': _raii,
   'tokio': _raii ~ '#resource-acquisition-is-initialization-raii-test-clusters-async-api-for-tokio-test-contexts',
-  'reclaim': '/docs-pg-embedded-per-cluster-data-directories.html',
+  'reclaim': '/docs/pg-embedded/per-cluster-data-directories.html',
   'shared': _faster ~ '#faster-test-suites-shared-cluster-fixture-for-fast-test-isolation',
   'templates': _faster ~ '#faster-test-suites-template-databases-for-fast-test-isolation',
   'diesel': _faster ~ '#faster-test-suites-connection-helpers-and-diesel-integration',
   'temporary': _faster ~ '#faster-test-suites-automatic-cleanup-with-temporarydatabase',
-  'hosts': '/docs-pg-embedded-supported-host-images-and-runtime-packages.html',
-  'downloads': '/docs-pg-embedded-explicit-configuration.html#explicit-configuration-binary-cache-and-release-sources',
-  'durability': '/docs-pg-embedded-test-clusters-are-non-durable-by-default.html',
-  'settings': '/docs-pg-embedded-explicit-configuration.html',
-  'extensions': '/docs-pg-embedded-prebuilt-extensions.html',
-  'observability': '/docs-pg-embedded-observability.html',
+  'hosts': '/docs/pg-embedded/supported-host-images-and-runtime-packages.html',
+  'downloads': '/docs/pg-embedded/explicit-configuration.html#explicit-configuration-binary-cache-and-release-sources',
+  'durability': '/docs/pg-embedded/test-clusters-are-non-durable-by-default.html',
+  'settings': '/docs/pg-embedded/explicit-configuration.html',
+  'extensions': '/docs/pg-embedded/prebuilt-extensions.html',
+  'observability': '/docs/pg-embedded/observability.html',
 } -%}

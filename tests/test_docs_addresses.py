@@ -61,49 +61,101 @@ def test_the_hub_opens_a_page_of_every_bundle(published: Path) -> None:
     }
 
 
-def test_section_pages_link_within_their_bundle(published: Path) -> None:
-    """Each sidebar lists its bundle's own pages and leads back to the hub."""
-    pages = sorted((published / "docs").glob("*/*.html"))
-    assert pages, "the build should publish section pages"
-    for page in pages:
-        soup = BeautifulSoup(page.read_text(encoding="utf-8"), "html.parser")
-        listed = {
-            str(link["href"]).partition("#")[0]
-            for link in soup.select(".doc-sidebar__groups a[href]")
-        }
-        bundle = page.parent.name
-        assert f"/docs/{bundle}/{page.name}" in listed, page
-        assert all(
-            href.startswith(f"/docs/{bundle}/")
-            and (published / href.lstrip("/")).is_file()
-            for href in listed
-        ), (page, listed)
-        assert soup.select_one('.doc-sidebar__back[href="/docs/"]'), page
+@pytest.fixture(scope="module")
+def sections(published: Path) -> dict[str, BeautifulSoup]:
+    """Parse every published section page, keyed by its address."""
+    return {
+        f"/{path.relative_to(published).as_posix()}": BeautifulSoup(
+            path.read_text(encoding="utf-8"), "html.parser"
+        )
+        for path in sorted((published / "docs").glob("*/*.html"))
+    }
+
+
+def _sidebar_links(soup: BeautifulSoup) -> set[str]:
+    """Return the addresses a section page's sidebar lists."""
+    return {str(a["href"]) for a in soup.select(".doc-sidebar__groups a[href]")}
+
+
+def test_each_sidebar_leads_to_its_own_page_and_the_hub(
+    sections: dict[str, BeautifulSoup],
+) -> None:
+    """A section page lists itself and has a way back to ``/docs/``."""
+    assert sections, "the build should publish section pages"
+    unlisted = [
+        url for url, soup in sections.items() if url not in _sidebar_links(soup)
+    ]
+    stranded = [
+        url
+        for url, soup in sections.items()
+        if not soup.select_one('.doc-sidebar__back[href="/docs/"]')
+    ]
+    assert not unlisted, unlisted
+    assert not stranded, stranded
+
+
+def test_sidebar_links_land_within_their_bundle(
+    sections: dict[str, BeautifulSoup],
+) -> None:
+    """Every sidebar link finds a page and anchor of the bundle it is in."""
+    bundles: dict[str, set[str]] = {}
+    for url, soup in sections.items():
+        anchors = {f"{url}#{tag['id']}" for tag in soup.select("[id]")}
+        bundles.setdefault(url.rpartition("/")[0], set()).update({url}, anchors)
+
+    links = {
+        (url, link) for url, soup in sections.items() for link in _sidebar_links(soup)
+    }
+    broken = [
+        (url, link)
+        for url, link in links
+        if link not in bundles[url.rpartition("/")[0]]
+    ]
+    assert any("#" in link for _, link in links), (
+        "some sidebar should list a subsection"
+    )
+    assert not broken, broken
+
+
+def _docs_link_lands(root: Path, path: str, fragment: str) -> bool:
+    """Return whether ``/docs/<path>#<fragment>`` names a page and an anchor."""
+    target = root / "docs" / path
+    if target.is_dir():
+        target /= "index.html"
+    if not target.is_file():
+        return False
+    if not fragment:
+        return True
+    return f'id="{fragment}"' in target.read_text(encoding="utf-8")
 
 
 def test_links_into_the_documentation_land(published: Path) -> None:
     """Every link from the sites into ``/docs/`` finds its page and anchor."""
-    broken = []
-    found = 0
-    for page, html in _pages_outside_docs(published):
-        for path, fragment in _DOCS_LINK.findall(html):
-            found += 1
-            target = published / "docs" / path
-            target = target / "index.html" if target.is_dir() else target
-            if not target.is_file() or (
-                fragment and f'id="{fragment}"' not in target.read_text("utf-8")
-            ):
-                broken.append(f"{page}: /docs/{path}#{fragment}")
+    links = {
+        (page, path, fragment)
+        for page, html in _pages_outside_docs(published)
+        for path, fragment in _DOCS_LINK.findall(html)
+    }
+    broken = [
+        f"{page}: /docs/{path}#{fragment}"
+        for page, path, fragment in links
+        if not _docs_link_lands(published, path, fragment)
+    ]
 
-    assert found, "the sub-sites should link into the documentation"
+    assert links, "the sub-sites should link into the documentation"
     assert not broken, broken
 
 
 def test_no_page_links_to_an_old_address(published: Path) -> None:
-    """Nothing on the site still points at the flat ``docs-*.html`` files."""
+    """Nothing, the documentation included, links to a flat ``docs-*.html``.
+
+    The build never prunes ``public/``, so files a local tree still holds from
+    before the move are skipped rather than read as published pages.
+    """
     stale = [
-        str(page)
-        for page, html in _pages_outside_docs(published)
-        if _OLD_ADDRESS.search(html)
+        str(path.relative_to(published))
+        for path in sorted(published.rglob("*.html"))
+        if not (path.parent == published and path.name.startswith("docs"))
+        and _OLD_ADDRESS.search(path.read_text(encoding="utf-8"))
     ]
     assert not stale, stale

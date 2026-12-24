@@ -844,8 +844,8 @@ pages:
     # filename prefix keep the old name so that published URLs still resolve.
     label: "pgtestkit"
     repo: leynos/pg-embed-setup-unpriv
-    latest_release: v0.9.0
-    latest_release_published_at: '2026-12-17T17:03:51Z'
+    latest_release: v0.9.1
+    latest_release_published_at: '2026-12-23T09:21:11Z'
     language: rust
     category: library
     filename_prefix: docs-pg-embedded-
@@ -1996,13 +1996,13 @@ sites:
       # `make pgtestkit-samples` runs it. The guide links go to the
       # documentation bundle `pg-embedded-setup-unpriv` above, whose
       # latest_release has to move with this one.
-      pgtestkit_version: "0.9.0"
-      pgtestkit_released: "17 December 2026"
+      pgtestkit_version: "0.9.1"
+      pgtestkit_released: "23 December 2026"
       rust_floor: "1.94"
       rstest_version: "0.28"
       repository_url: "https://github.com/leynos/pg-embed-setup-unpriv"
-      source_base: "https://github.com/leynos/pg-embed-setup-unpriv/blob/v0.9.0"
-      api_url: "https://docs.rs/pgtestkit/0.9.0/pgtestkit/"
+      source_base: "https://github.com/leynos/pg-embed-setup-unpriv/blob/v0.9.1"
+      api_url: "https://docs.rs/pgtestkit/0.9.1/pgtestkit/"
     nav_links:
       - {label: Features, href: "/pgtestkit/#features"}
       - {label: Quick start, href: "/pgtestkit/#start"}

@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import typing as typ
 
+from bs4 import BeautifulSoup
+
 from df12_pages.config import PageConfig, SiteConfig, ThemeConfig
 from df12_pages.docs_index import (
     DocsIndexBuilder,
@@ -120,3 +122,22 @@ def test_gather_entries_carries_category(tmp_path: Path) -> None:
     entries = builder._gather_entries()
     assert entries[0]["category"] == "library"
     assert entries[0]["href"] == "test/introduction.html"
+
+
+def test_hub_chrome_links_do_not_depend_on_its_directory(tmp_path: Path) -> None:
+    """The hub sits below the site root, so its own links are root-absolute."""
+    page = _base_page(tmp_path)
+    page.document_dir.mkdir(parents=True)
+    (page.document_dir / "introduction.html").write_text("", encoding="utf-8")
+    site = SiteConfig(
+        pages={"test": page},
+        docs_index_output=page.output_dir / "docs" / "index.html",
+    )
+
+    html = DocsIndexBuilder(site).run().read_text(encoding="utf-8")
+
+    soup = BeautifulSoup(html, "html.parser")
+    assert soup.select_one('link[href="/assets/site.css"]') is not None
+    chrome = {str(link["href"]) for link in soup.select("header a[href]")}
+    assert {"/index.html", "/about.html"} <= chrome
+    assert all(href.startswith(("/", "#")) for href in chrome), chrome

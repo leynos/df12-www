@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import string
 import typing as typ
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from df12_pages.config import SiteConfigError, load_site_config
+from df12_pages.config.loader import _resolve_output_slug
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -214,3 +218,47 @@ pages:
     assert netsuke.section_url("introduction") == "/docs/netsuke/introduction.html"
     assert renamed.document_dir.as_posix() == "public/docs/pg-embedded"
     assert config.docs_index_output.as_posix() == "public/docs/index.html"
+
+
+@pytest.mark.parametrize("slug", ["", "/", "//"])
+def test_an_empty_output_slug_is_refused(tmp_path: Path, slug: str) -> None:
+    """An empty slug would give ``//section.html``, which leaves the site."""
+    pages_yaml = tmp_path / "pages.yaml"
+    pages_yaml.write_text(
+        f"""\
+pages:
+  netsuke:
+    source_url: https://example.com/guide.md
+    output_slug: "{slug}"
+""",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(SiteConfigError, match="'netsuke' has an empty 'output_slug'"):
+        load_site_config(pages_yaml)
+
+
+_SEGMENTS = st.text(string.ascii_lowercase + string.digits + "-", min_size=1)
+_OUTER_SLASHES = st.text("/", max_size=2)
+
+
+@given(
+    segments=st.lists(_SEGMENTS, min_size=1, max_size=4),
+    before=_OUTER_SLASHES,
+    after=_OUTER_SLASHES,
+)
+def test_an_output_slug_only_loses_its_outer_slashes(
+    segments: list[str], before: str, after: str
+) -> None:
+    """However a path is delimited, it resolves to the same inner path."""
+    path = "/".join(segments)
+
+    resolved = _resolve_output_slug("key", {"output_slug": f"{before}{path}{after}"})
+
+    assert resolved == path
+
+
+@given(key=_SEGMENTS)
+def test_a_bundle_without_a_slug_uses_its_key(key: str) -> None:
+    """The default path is always the key beneath ``docs/``."""
+    assert _resolve_output_slug(key, {}) == f"docs/{key}"

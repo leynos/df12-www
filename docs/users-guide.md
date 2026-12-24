@@ -48,6 +48,17 @@ characters to show matching pages, sections, and upstream documents. The
 category listing remains available when JavaScript or the search index is
 unavailable.
 
+### Documentation addresses
+
+The reference library is at [/docs/](/docs/). Each project has a directory
+there, and each section of its guide is a page in that directory, such as
+[/docs/netsuke/introduction.html](/docs/netsuke/introduction.html).
+
+These addresses replaced `/docs.html` and names such as
+`/docs-netsuke-introduction.html`. The old addresses do not redirect. To update
+a bookmark or an external link, open the project from the reference library and
+copy the new address.
+
 ## 2. Supported behaviour
 
 The current checkout is useful for three things:

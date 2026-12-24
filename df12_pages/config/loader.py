@@ -185,6 +185,15 @@ class _PageDefaults:
     shared_layouts: typ.Mapping[str, typ.Any]
 
 
+def _resolve_output_slug(key: str, payload: typ.Mapping[str, typ.Any]) -> str:
+    """Return the bundle's path beneath the output root, without outer slashes."""
+    slug = str(payload.get("output_slug", f"docs/{key}")).strip("/")
+    if not slug:
+        msg = f"Page '{key}' has an empty 'output_slug'."
+        raise SiteConfigError(msg)
+    return slug
+
+
 def _build_page_config(
     *,
     key: str,
@@ -206,7 +215,7 @@ def _build_page_config(
     label = payload.get("label") or key.replace("-", " ").title()
     source_label = payload.get("source_label", defaults.source_label)
     title_suffix = payload.get("page_title_suffix", defaults.page_title_suffix)
-    output_slug = str(payload.get("output_slug", f"docs/{key}")).strip("/")
+    output_slug = _resolve_output_slug(key, payload)
     output_dir = Path(payload.get("output_dir", defaults.output_dir))
     pygments_style = payload.get("pygments_style", defaults.pygments_style)
     footer_note = payload.get("footer_note", defaults.footer_note)

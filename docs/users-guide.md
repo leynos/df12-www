@@ -57,7 +57,8 @@ there, and each section of its guide is a page in that directory, such as
 These addresses replaced `/docs.html` and names such as
 `/docs-netsuke-introduction.html`. The old addresses do not redirect. To update
 a bookmark or an external link, open the project from the reference library and
-copy the new address.
+copy the new address. If you maintain a site configuration, see
+[Documentation addresses have moved](upgrading-to-0.2.0.md#documentation-addresses-have-moved).
 
 ## 2. Supported behaviour
 

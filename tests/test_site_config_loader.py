@@ -238,6 +238,39 @@ pages:
         load_site_config(pages_yaml)
 
 
+@pytest.mark.parametrize(
+    "slug",
+    [
+        "../outside",
+        "docs/../../outside",
+        "docs/.",
+        "docs//netsuke",
+        "docs/c#sharp",
+        "docs/what?",
+        "docs/50%25",
+        "docs/two words",
+        "docs\\netsuke",
+        "docs/netsuke\n",
+    ],
+)
+def test_a_slug_that_is_not_a_plain_path_is_refused(slug: str) -> None:
+    """A slug must name one place, whether read as a directory or a URL."""
+    with pytest.raises(SiteConfigError, match="'key' has an invalid 'output_slug'"):
+        _resolve_output_slug("key", {"output_slug": slug})
+
+
+def test_a_key_that_is_not_a_plain_path_is_refused() -> None:
+    """The default slug is held to the same rule as an explicit one."""
+    with pytest.raises(SiteConfigError, match="invalid 'output_slug'"):
+        _resolve_output_slug("c#", {})
+
+
+@pytest.mark.parametrize("slug", ["docs/v0.2", "docs/..hidden", "a_b/~c"])
+def test_a_dot_within_a_segment_is_kept(slug: str) -> None:
+    """Only a segment that is itself ``.`` or ``..`` changes the path."""
+    assert _resolve_output_slug("key", {"output_slug": slug}) == slug
+
+
 _SEGMENTS = st.text(string.ascii_lowercase + string.digits + "-", min_size=1)
 _OUTER_SLASHES = st.text("/", max_size=2)
 

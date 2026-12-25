@@ -2890,8 +2890,10 @@ follows from it:
 The slug defaults to `docs/<key>`, so an entry in `config/pages.yaml` sets it
 only to publish under another name. The loader strips outer slashes and raises
 `SiteConfigError` for a slug that is then empty, because that would produce a
-`//section.html` link to another host. `--output-dir` replaces `output_dir`,
-not the slug.
+`//section.html` link to another host. It also refuses a slug that would name
+one place as a directory and another as a URL: a `.` or `..` segment, a doubled
+slash, or any character other than ASCII letters, digits, `-`, `_`, `.` and `~`.
+`--output-dir` replaces `output_dir`, not the slug.
 
 The docs hub is written to `docs_index_output`, and its links to the rest of
 the site are root-absolute because it is not at the site root. Shared content,

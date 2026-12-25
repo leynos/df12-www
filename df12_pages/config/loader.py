@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses as dc
+import re
 import typing as typ
 from pathlib import Path
 
@@ -185,11 +186,25 @@ class _PageDefaults:
     shared_layouts: typ.Mapping[str, typ.Any]
 
 
+# A slug is both a directory and a URL path, so each segment is limited to
+# characters that mean the same in both, and may not be `.` or `..`.
+_OUTPUT_SLUG = re.compile(
+    r"(?!\.{1,2}(?:/|\Z))[\w.~-]+(?:/(?!\.{1,2}(?:/|\Z))[\w.~-]+)*", re.ASCII
+)
+
+
 def _resolve_output_slug(key: str, payload: typ.Mapping[str, typ.Any]) -> str:
     """Return the bundle's path beneath the output root, without outer slashes."""
     slug = str(payload.get("output_slug", f"docs/{key}")).strip("/")
     if not slug:
         msg = f"Page '{key}' has an empty 'output_slug'."
+        raise SiteConfigError(msg)
+    if not _OUTPUT_SLUG.fullmatch(slug):
+        msg = (
+            f"Page '{key}' has an invalid 'output_slug' {slug!r}: use letters, "
+            "digits, '-', '_', '.' and '~' in segments separated by single "
+            "slashes, with no '.' or '..' segment."
+        )
         raise SiteConfigError(msg)
     return slug
 

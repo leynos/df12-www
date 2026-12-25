@@ -80,7 +80,7 @@
     <h2 id="start-title">Start a test server.</h2>
     <p class="pk-lead">Four steps take a Rust project to a passing test against a real PostgreSQL server.</p>
     <p>The project needs Rust {{ rust_floor }} or later, and network access for the first download. <a href="{{ guide.prerequisites }}">Check the system requirements</a>.</p>
-    <p class="pk-note"><a href="{{ repository_url }}/releases/tag/v{{ pgtestkit_version }}">Version {{ pgtestkit_version }}</a> was released on {{ pgtestkit_released }}. It no longer reads YAML configuration files: projects that use one should read the <a href="{{ source_base }}/docs/v0-9-1-migration-guide.md">upgrade note</a> first.</p>
+    <p class="pk-note"><a href="{{ repository_url }}/releases/tag/v{{ pgtestkit_version }}">Version {{ pgtestkit_version }}</a> was released on {{ pgtestkit_released }}. It no longer reads YAML configuration files, and it reads JSON and JSON5 ones only with the <code>json5</code> feature, which is on by default. Projects that use a YAML file, or that set <code>default-features = false</code> and use a JSON or JSON5 file, should read the <a href="{{ source_base }}/docs/v0-9-1-migration-guide.md">upgrade note</a> first.</p>
   </div>
   <ol class="pk-steps">
     <li class="pk-step">

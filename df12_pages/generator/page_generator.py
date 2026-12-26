@@ -51,6 +51,7 @@ from github3 import exceptions as gh_exc
 
 from df12_pages._constants import PAGE_META_TEMPLATE
 from df12_pages.config import PageConfig, SectionLayout
+from df12_pages.doc_addresses import bundle_dir, section_url
 from df12_pages.docs_index import ManifestDescriptionResolver
 from df12_pages.generator.commit_date import (
     fetch_latest_doc_commit,
@@ -505,7 +506,7 @@ class PageContentGenerator:
     def _document_dir(self) -> Path:
         """Return where this bundle's sections go, honouring an output override."""
         output_root = self.output_dir_override or self.page.output_dir
-        return output_root / self.page.output_slug
+        return bundle_dir(output_root, self.page.output_slug)
 
     def _metadata_path(self) -> Path:
         """Return the path to the metadata JSON file for this page."""
@@ -518,7 +519,7 @@ class PageContentGenerator:
         """Build sidebar navigation groups and entries for the rendered sections."""
         groups: list[dict[str, typ.Any]] = []
         for model in section_models:
-            page_url = self.page.section_url(model.slug)
+            page_url = section_url(self.page.output_slug, model.slug)
             group_label = self._clean_nav_label(model.short_title)
             entries: list[dict[str, typ.Any]] = [
                 {

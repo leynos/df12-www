@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import posixpath
 import string
 import typing as typ
+from urllib.parse import quote
 
 import pytest
 from hypothesis import given
@@ -214,9 +216,8 @@ pages:
 
     netsuke = config.pages["netsuke"]
     renamed = config.pages["pg-embedded-setup-unpriv"]
-    assert netsuke.document_dir.as_posix() == "public/docs/netsuke"
-    assert netsuke.section_url("introduction") == "/docs/netsuke/introduction.html"
-    assert renamed.document_dir.as_posix() == "public/docs/pg-embedded"
+    assert netsuke.output_slug == "docs/netsuke"
+    assert renamed.output_slug == "docs/pg-embedded"
     assert config.docs_index_output.as_posix() == "public/docs/index.html"
 
 
@@ -289,6 +290,34 @@ def test_an_output_slug_only_loses_its_outer_slashes(
     resolved = _resolve_output_slug("key", {"output_slug": f"{before}{path}{after}"})
 
     assert resolved == path
+
+
+_PATH_PARTS = st.one_of(
+    st.sampled_from([".", "..", "/", "docs"]),
+    st.text(string.ascii_letters + string.digits + "-_.~/#?%\\ \né", max_size=6),
+)
+
+
+def _names_one_place(slug: str) -> bool:
+    """Return whether a slug is unchanged by URL quoting and path normalization."""
+    return (
+        slug != ""
+        and quote(slug) == slug
+        and posixpath.normpath(slug) == slug
+        and slug.split("/", maxsplit=1)[0] not in {".", ".."}
+    )
+
+
+@given(raw=st.lists(_PATH_PARTS, max_size=6).map("".join))
+def test_a_slug_is_accepted_only_if_it_names_one_place(raw: str) -> None:
+    """The loader's rule agrees with the URL and path libraries on any input."""
+    slug = raw.strip("/")
+
+    if _names_one_place(slug):
+        assert _resolve_output_slug("key", {"output_slug": raw}) == slug
+    else:
+        with pytest.raises(SiteConfigError, match="'output_slug'"):
+            _resolve_output_slug("key", {"output_slug": raw})
 
 
 @given(key=_SEGMENTS)

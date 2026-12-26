@@ -36,6 +36,7 @@ from markdown import markdown
 
 from ._constants import PAGE_META_TEMPLATE
 from .config import PAGE_CATEGORIES
+from .doc_addresses import bundle_dir
 from .templating import build_timestamp, template_environment
 
 if typ.TYPE_CHECKING:  # pragma: no cover - import for type hints only
@@ -192,8 +193,8 @@ def _discover_entry_href(page: PageConfig, relative_to: Path) -> str | None:
     Parameters
     ----------
     page : PageConfig
-        Fully resolved page metadata whose generated HTML files live under
-        ``page.document_dir``.
+        Fully resolved page metadata whose generated HTML files live in
+        the directory :func:`~df12_pages.doc_addresses.bundle_dir` gives.
     relative_to : Path
         Directory that serves as the reference for relative hyperlinks in the
         docs index (typically ``public/docs``).
@@ -208,7 +209,7 @@ def _discover_entry_href(page: PageConfig, relative_to: Path) -> str | None:
     -----
     The function favors explicit metadata recorded in
     ``.df12-pages-<key>-meta.json`` (via ``first_file``) and only falls back to
-    globbing ``page.document_dir`` for ``*.html`` when that metadata is absent
+    globbing the bundle's directory for ``*.html`` when that metadata is absent
     or stale.
     """
     meta_candidate = _read_page_metadata(page)
@@ -217,7 +218,8 @@ def _discover_entry_href(page: PageConfig, relative_to: Path) -> str | None:
         if rel:
             return rel
 
-    files = sorted(page.document_dir.glob("*.html"), key=_doc_file_score)
+    directory = bundle_dir(page.output_dir, page.output_slug)
+    files = sorted(directory.glob("*.html"), key=_doc_file_score)
     if not files:
         return None
     target = files[0]
@@ -247,7 +249,7 @@ def _read_page_metadata(page: PageConfig) -> Path | None:
     candidate = payload.get("first_file")
     if not candidate:
         return None
-    full_path = page.document_dir / candidate
+    full_path = bundle_dir(page.output_dir, page.output_slug) / candidate
     if not full_path.exists():
         return None
     return full_path

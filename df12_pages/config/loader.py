@@ -194,7 +194,7 @@ _OUTPUT_SLUG = re.compile(
 
 
 def _resolve_output_slug(key: str, payload: typ.Mapping[str, typ.Any]) -> str:
-    """Return the bundle's path beneath the output root, without outer slashes."""
+    """Return the bundle's path, valid as both a directory and a URL."""
     slug = str(payload.get("output_slug", f"docs/{key}")).strip("/")
     if not slug:
         msg = f"Page '{key}' has an empty 'output_slug'."

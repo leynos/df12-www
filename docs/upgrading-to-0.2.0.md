@@ -47,6 +47,8 @@ with a prefix at the site root.
 | Docs hub     | `/docs.html`                    | `/docs/`                        |
 | Section page | `/docs-<bundle>-<section>.html` | `/docs/<bundle>/<section>.html` |
 
+_Table 1: Documentation addresses before and after the move._
+
 The old addresses do not redirect. The next deployment removes the old files
 from the bucket, because it deletes whatever is no longer built. Update links
 from other sites before deploying.

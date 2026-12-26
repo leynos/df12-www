@@ -16,6 +16,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 from df12_pages.config import load_site_config
+from df12_pages.doc_addresses import bundle_dir
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -57,7 +58,8 @@ def test_the_hub_opens_a_page_of_every_bundle(published: Path) -> None:
 
     assert all(target.is_file() for target in targets), targets
     assert {target.parent for target in targets} == {
-        (REPO_ROOT / page.document_dir).resolve() for page in SITE.pages.values()
+        bundle_dir(REPO_ROOT / page.output_dir, page.output_slug).resolve()
+        for page in SITE.pages.values()
     }
 
 

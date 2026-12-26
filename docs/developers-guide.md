@@ -2881,11 +2881,13 @@ page contains is a query over values:
 
 #### Where a bundle is published
 
-A main-site bundle has one path, `PageConfig.output_slug`, and everything else
-follows from it:
+A main-site bundle has one path, `PageConfig.output_slug`. The functions in
+`df12_pages/doc_addresses.py` derive everything else from it:
 
-- `document_dir` is `output_dir / output_slug`, where the sections are written.
-- `section_url(slug)` is `/<output_slug>/<slug>.html`, which the sidebar uses.
+- `bundle_dir(output_root, output_slug)` is the directory the sections are
+  written to.
+- `section_url(output_slug, section_slug)` is
+  `/<output_slug>/<section_slug>.html`, which the sidebar uses.
 
 The slug defaults to `docs/<key>`, so an entry in `config/pages.yaml` sets it
 only to publish under another name. The loader strips outer slashes and raises

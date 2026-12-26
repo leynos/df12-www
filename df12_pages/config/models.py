@@ -339,15 +339,6 @@ class PageConfig:
     latest_release_published_at: dt.datetime | None
     category: str = "tool"
 
-    @property
-    def document_dir(self) -> Path:
-        """Return the directory holding this bundle's rendered sections."""
-        return self.output_dir / self.output_slug
-
-    def section_url(self, section_slug: str) -> str:
-        """Return the site-absolute URL of one rendered section."""
-        return f"/{self.output_slug}/{section_slug}.html"
-
 
 @dc.dataclass(slots=True)
 class SharedContentConfig:

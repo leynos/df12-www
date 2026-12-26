@@ -106,6 +106,7 @@ from df12_pages import cli, site_build
 from df12_pages._constants import PAGE_META_TEMPLATE
 from df12_pages.cli import GenerateOptions, _require_free_threaded_cpython, generate
 from df12_pages.config import PageConfig, ThemeConfig
+from df12_pages.doc_addresses import bundle_dir
 from df12_pages.generator import PageContentGenerator
 from df12_pages.generator.document_fetch import _retrying_session
 from df12_pages.generator.page_generator import (
@@ -1876,9 +1877,9 @@ def test_publish_documents_runs_only_the_injected_render(
     )
     for index, page in enumerate(pages):
         group = paths[index * per_bundle : (index + 1) * per_bundle]
-        assert {path.parent for path in group} == {page.document_dir}, (
-            "publication must stay in configuration order"
-        )
+        assert {path.parent for path in group} == {
+            bundle_dir(page.output_dir, page.output_slug)
+        }, "publication must stay in configuration order"
         metadata = page.output_dir / PAGE_META_TEMPLATE.format(key=page.key)
         assert json.loads(metadata.read_text()) == {"first_file": group[0].name}
 

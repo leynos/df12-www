@@ -24,6 +24,7 @@ import typing as typ
 from bs4 import BeautifulSoup
 
 from df12_pages.config import PageConfig, SiteConfig, ThemeConfig
+from df12_pages.doc_addresses import bundle_dir
 from df12_pages.docs_index import (
     DocsIndexBuilder,
     _build_package_url,
@@ -110,10 +111,9 @@ def test_group_entries_by_category_orders_and_omits_empty() -> None:
 def test_gather_entries_carries_category(tmp_path: Path) -> None:
     """Docs index entries expose the page category for template grouping."""
     page = _base_page(tmp_path, overrides={"category": "library"})
-    page.document_dir.mkdir(parents=True)
-    (page.document_dir / "introduction.html").write_text(
-        "<html></html>", encoding="utf-8"
-    )
+    directory = bundle_dir(page.output_dir, page.output_slug)
+    directory.mkdir(parents=True)
+    (directory / "introduction.html").write_text("<html></html>", encoding="utf-8")
     site = SiteConfig(
         pages={"test": page},
         docs_index_output=page.output_dir / "docs" / "index.html",
@@ -127,8 +127,9 @@ def test_gather_entries_carries_category(tmp_path: Path) -> None:
 def test_hub_chrome_links_do_not_depend_on_its_directory(tmp_path: Path) -> None:
     """The hub sits below the site root, so its own links are root-absolute."""
     page = _base_page(tmp_path)
-    page.document_dir.mkdir(parents=True)
-    (page.document_dir / "introduction.html").write_text("", encoding="utf-8")
+    directory = bundle_dir(page.output_dir, page.output_slug)
+    directory.mkdir(parents=True)
+    (directory / "introduction.html").write_text("", encoding="utf-8")
     site = SiteConfig(
         pages={"test": page},
         docs_index_output=page.output_dir / "docs" / "index.html",

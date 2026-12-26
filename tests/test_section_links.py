@@ -7,16 +7,25 @@ publishes, and that everything that is not such a link is left alone.
 
 from __future__ import annotations
 
+import typing as typ
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from df12_pages.generator.models import SectionModel
+from df12_pages.generator.renderer import HtmlContentRenderer
 from df12_pages.generator.section_links import (
+    anchor_headings,
     github_anchor,
-    link_headings,
+    link_section,
+    point_links,
     subsection_anchors,
 )
 from df12_pages.markdown_parser import parse_sections
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 GUIDE = """\
 # The guide
@@ -44,10 +53,33 @@ Text.
 Text.
 """
 
+RENDERER = HtmlContentRenderer()
 
-def _linked(link: str) -> str:
-    """Return ``link`` as it reads at the end of the linked guide."""
-    return link_headings(f"{GUIDE}\n{link}\n", "docs/tool").splitlines()[-1]
+#: Lines that, stacked in any order, make prose, code, lists, and tables.
+LINES = (
+    "",
+    "[text](#usage)",
+    "Write `a",
+    "b` here",
+    "`[text](#usage)`",
+    "- [text](#usage)",
+    "- a stray ` tick",
+    "| [text](#usage) | ` |",
+    "| - | - |",
+    "    [text](#usage)",
+    "        [text](#usage)",
+    "```",
+)
+
+
+def _addresses(guide: str) -> cabc.Mapping[str, str]:
+    """Return the address of each heading in ``guide``."""
+    return anchor_headings(guide, "docs/tool").addresses
+
+
+def _linked(markdown: str) -> str:
+    """Render ``markdown`` as part of the guide, with its links replaced."""
+    return point_links(RENDERER.markdown(markdown), _addresses(GUIDE))
 
 
 @pytest.mark.parametrize(
@@ -82,17 +114,30 @@ def test_a_link_reaches_the_page_that_holds_its_heading(
     anchor: str, address: str
 ) -> None:
     """Every heading level has an address, and repeated headings stay distinct."""
-    assert _linked(f"[text](#{anchor})") == f"[text]({address})"
+    assert _linked(f"[text](#{anchor})") == f'<p><a href="{address}">text</a></p>'
 
 
 def test_a_reference_definition_is_rewritten() -> None:
     """A link defined apart from its text reaches the same address."""
-    assert _linked("[usage]: #usage") == "[usage]: /docs/tool/usage.html"
+    linked = _linked("See [usage].\n\n[usage]: #usage")
+
+    assert linked == '<p>See <a href="/docs/tool/usage.html">usage</a>.</p>'
+
+
+def test_an_anchor_outside_ascii_is_found() -> None:
+    """A link may give the anchor's letters as they are or percent-encoded."""
+    addresses = _addresses("## Café\n\nText")
+
+    for anchor in ("café", "caf%C3%A9"):
+        linked = point_links(f'<a href="#{anchor}">', addresses)
+        assert linked == f'<a href="{addresses["café"]}">'
 
 
 def test_link_text_may_hold_code() -> None:
     """Code in a link's text does not hide the link."""
-    assert _linked("[`run`](#usage)") == "[`run`](/docs/tool/usage.html)"
+    linked = _linked("[`run`](#usage)")
+
+    assert linked == '<p><a href="/docs/tool/usage.html"><code>run</code></a></p>'
 
 
 @pytest.mark.parametrize(
@@ -102,73 +147,81 @@ def test_link_text_may_hold_code() -> None:
         "[elsewhere](https://example.com/#usage)",
         "[file](other.md#usage)",
         "Write `[text](#usage)` to link.",
+        'Write `<a href="#usage">` to link.',
+        "    [text](#usage)",
+        "```markdown\n[text](#usage)\n```",
+        "```html\n<a href='#usage'>text</a>\n```",
+        "Write `sample\n| [text](#usage)\nend` here.",
+        "Write `sample\n- [text](#usage)\nend` here.",
     ],
 )
 def test_other_text_is_left_alone(text: str) -> None:
     """Only a link to a heading of this document has an address to give."""
-    assert _linked(text) == text
+    assert _linked(text) == RENDERER.markdown(text)
 
 
-def test_fenced_code_is_left_alone() -> None:
-    """A code sample keeps its links, and its comments are not headings."""
-    fence = "```markdown\n#### Usage\n[text](#usage)\n```"
-    guide = f"## Setup\n\n{fence}\n\n## Usage\n\nText"
+@given(lines=st.lists(st.sampled_from(LINES), max_size=6))
+def test_only_the_target_of_a_link_changes(lines: list[str]) -> None:
+    """However code and prose are mixed, a sample of a link is never altered."""
+    rendered = RENDERER.markdown("\n".join(lines))
 
-    assert link_headings(guide, "docs/tool") == guide
+    linked = point_links(rendered, _addresses(GUIDE))
 
-
-@pytest.mark.parametrize(
-    "code",
-    [
-        "    [text](#usage)",
-        "\t[text](#usage)",
-        "    first\n\n    [text](#usage)",
-        "- item\n\n        [text](#usage)",
-        "- item\n\nText.\n\n    [text](#usage)",
-        "### Example\n    [text](#usage)",
-        "Write `[text](#usage)\nand more` to link.",
-        "Write `a\n[text]: #usage\nb` to link.",
-    ],
-)
-def test_other_forms_of_code_are_left_alone(code: str) -> None:
-    """Indented code and a code span over several lines are samples too."""
-    guide = f"## Usage\n\n{code}\n\nText."
-
-    assert link_headings(guide, "docs/tool") == guide
+    assert linked == rendered.replace(
+        '<a href="#usage">', '<a href="/docs/tool/usage.html">'
+    )
 
 
-@pytest.mark.parametrize(
-    "prose",
-    [
-        "- item\n\n    {link}",
-        "- item\n    - nested\n\n        {link}",
-        "Text\n    {link}",
-        "    code\n{link}",
-        "- a stray ` tick\n- {link} and another `",
-        "| a stray ` | tick |\n| {link} | ` |",
-        "An escaped \\` tick, {link}, and another \\`",
-    ],
-)
-def test_prose_that_resembles_code_is_still_linked(prose: str) -> None:
-    """Indentation in a list, and unpaired backticks, do not make code."""
-    guide = f"## Usage\n\n{prose.format(link='[text](#usage)')}"
-    expected = prose.format(link="[text](/docs/tool/usage.html)")
+def test_every_part_of_a_section_is_linked() -> None:
+    """Whichever layout shows the section, its links are the published ones."""
+    link = '<a href="#usage">text</a>'
+    section = SectionModel(
+        title="Setup",
+        short_title="Setup",
+        slug="setup",
+        order=1,
+        layout="default",
+        intro_html=link,
+        default_html=link,
+        numbered_steps=[
+            {
+                "title": "Step",
+                "number": 1,
+                "html": link,
+                "anchor": "setup-step-1",
+                "content_anchor": "setup-step",
+            }
+        ],
+        split_panel={"primary_html": link, "secondary_html": link},
+        subsections=[{"title": "Step", "anchor": "setup-step", "html": link}],
+        toc_items=[],
+    )
 
-    assert link_headings(guide, "docs/tool") == f"## Usage\n\n{expected}"
+    linked = link_section(section, _addresses(GUIDE))
+
+    assert str(linked) == str(section).replace("#usage", "/docs/tool/usage.html")
+
+
+def test_fenced_code_holds_no_headings() -> None:
+    """A comment in a code sample is neither anchored nor given an address."""
+    guide = "## Setup\n\n```sh\n#### Usage\n```\n"
+
+    document = anchor_headings(guide, "docs/tool")
+
+    assert document.markdown == guide
+    assert set(document.addresses) == {"setup"}
 
 
 def test_a_real_introduction_is_not_mistaken_for_the_opening_prose() -> None:
     """Prose above the first section has a page of its own, named the same."""
-    guide = "# Guide\n\nProse.\n\n## Introduction\n\n[top](#introduction)"
+    addresses = _addresses("# Guide\n\nProse.\n\n## Introduction\n\nText")
 
-    linked = link_headings(guide, "docs/tool")
-
-    assert linked.endswith("[top](/docs/tool/introduction-2.html)")
+    assert addresses["introduction"] == "/docs/tool/introduction-2.html"
 
 
 def test_a_deep_heading_is_given_its_github_anchor() -> None:
     """The page templates anchor only the second and third levels."""
-    lines = link_headings(GUIDE, "docs/tool").splitlines()
+    lines = anchor_headings(GUIDE, "docs/tool").markdown.splitlines()
 
     assert '#### <span id="deep-detail"></span>Deep detail' in lines
     assert '#### <span id="deep-detail-1"></span>Deep detail' in lines
@@ -185,21 +238,14 @@ def test_a_deep_heading_is_given_its_github_anchor() -> None:
 )
 def test_a_deep_heading_avoids_the_ids_its_page_has(heading: str, anchor: str) -> None:
     """A deep heading never takes the id of a subsection or a page element."""
-    guide = f"## 1. Use\n\n#### {heading}\n\nText\n\n### Run\n\n[run](#run)"
+    guide = f"## 1. Use\n\n#### {heading}\n\nText\n\n### Run\n\nText"
 
-    linked = link_headings(guide, "docs/tool")
+    document = anchor_headings(guide, "docs/tool")
 
-    assert f'#### <span id="{anchor}"></span>{heading}' in linked
-    assert linked.endswith("[run](/docs/tool/use.html#use-run)")
-
-
-def test_a_link_follows_a_renumbered_deep_heading() -> None:
-    """The link and the id it names are renumbered together."""
-    guide = "## Use\n\n[detail](#use-run)\n\n#### Use Run\n\n### Run\n\nText"
-
-    linked = link_headings(guide, "docs/tool")
-
-    assert "[detail](/docs/tool/use.html#use-run-2)" in linked
+    assert f'#### <span id="{anchor}"></span>{heading}' in document.markdown
+    address = document.addresses[github_anchor(heading)]
+    assert address == f"/docs/tool/use.html#{anchor}"
+    assert document.addresses["run"] == "/docs/tool/use.html#use-run"
 
 
 @given(titles=st.lists(st.sampled_from(["A", "a", "A!", "B c", "é"]), min_size=1))

@@ -2908,20 +2908,20 @@ documentation against the built site.
 An upstream guide is one file, and its links to its own headings use the
 anchors GitHub gives them. Splitting the guide puts those headings on several
 pages, under anchors of the generator's own.
-`df12_pages/generator/section_links.py` reconciles the two before the guide is
-split:
+`df12_pages/generator/section_links.py` reconciles the two:
 
-- `link_headings(markdown, output_slug)` replaces each such link with the
-  address of the page and anchor that hold the heading. It also gives headings
-  below the third level their GitHub anchors, because the templates give them
-  none. An anchor that the page already uses as an `id` is numbered instead, so
-  an `id` added to the page templates belongs in `PAGE_IDS` too.
+- `anchor_headings(markdown, output_slug)` runs before the guide is split and
+  records the page and anchor that will hold each heading. It also gives
+  headings below the third level their GitHub anchors, because the templates
+  give them none. An anchor that the page already uses as an `id` is numbered
+  instead, so an `id` added to the page templates belongs in `PAGE_IDS` too.
+- `link_section(section, addresses)` runs once a section is rendered and
+  replaces its links with those addresses. Working on the HTML leaves the
+  renderer to decide what is code, so a sample of a link is never changed.
 - `subsection_anchors(section)` names the third-level anchors. The page
-  templates and `link_headings()` both use it, so they cannot disagree.
+  templates and `anchor_headings()` both use it, so they cannot disagree.
 
-Code is left alone, and so is a link to a heading the guide does not have.
-`prose_blocks(lines)` in `df12_pages/generator/prose_blocks.py` tells prose
-from fenced and indented code, dividing the document as Python-Markdown does.
+A link to a heading the guide does not have is left alone.
 `tests/test_docs_addresses.py` checks the rewritten links against the built
 site.
 

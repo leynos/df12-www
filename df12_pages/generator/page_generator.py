@@ -73,7 +73,11 @@ from df12_pages.generator.renderer import (
     MermaidRenderer,
     PreparedMarkdown,
 )
-from df12_pages.generator.section_links import link_headings, subsection_anchors
+from df12_pages.generator.section_links import (
+    anchor_headings,
+    link_section,
+    subsection_anchors,
+)
 from df12_pages.generator.section_render import (
     prepare_numbered_steps,
     prepare_split_panel,
@@ -121,11 +125,14 @@ class PreparedDocument:
     ``sections`` is the parsed document whose markdown has already been
     prepared, and ``template`` renders it. Both are values, so rendering the
     document reads no file, consults no environment and starts no subprocess.
+    ``addresses`` maps each heading's anchor in the upstream document to the
+    page and anchor that will hold it, for the links between headings.
     """
 
     sections: list[Section]
     template: DocumentTemplate
     markdown: PreparedMarkdown
+    addresses: cabc.Mapping[str, str] = dc.field(default_factory=dict)
 
 
 @dc.dataclass(frozen=True)
@@ -370,8 +377,9 @@ class PageContentGenerator:
         This is a command, not a query. It registers every template in
         :attr:`templates_dir` with the environment, so rendering never returns
         to the filesystem, and it compiles the document's Mermaid fences to
-        figures. Links to the document's own headings are pointed at the pages
-        that will hold them. What it returns is therefore safe to render anywhere.
+        figures. It also records the page that will hold each heading, so that
+        rendering can point links between headings at it. What it returns is
+        therefore safe to render anywhere.
 
         Parameters
         ----------
@@ -394,12 +402,13 @@ class PageContentGenerator:
             If a template file cannot be read.
         """
         self._register_templates()
-        linked = link_headings(markdown, self.page.output_slug)
-        content = self.renderer.prepare_markdown(linked, link_ref=link_ref)
+        anchored = anchor_headings(markdown, self.page.output_slug)
+        content = self.renderer.prepare_markdown(anchored.markdown, link_ref=link_ref)
         return PreparedDocument(
             sections=parse_sections(content.markdown),
             template=self.env,
             markdown=content,
+            addresses=anchored.addresses,
         )
 
     def _register_templates(self) -> None:
@@ -473,8 +482,8 @@ class PageContentGenerator:
             section_model = self._build_section_model(
                 section, layout, prepared.markdown.figures, prepared.markdown.link_ref
             )
-            html_title = self._format_page_title(section)
-            section_bundle.append((section, section_model, html_title))
+            linked = link_section(section_model, prepared.addresses)
+            section_bundle.append((section, linked, self._format_page_title(section)))
 
         nav_groups = self._build_nav_groups([bundle[1] for bundle in section_bundle])
         rendered = []

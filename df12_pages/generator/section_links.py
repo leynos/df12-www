@@ -3,37 +3,43 @@ r"""Point a document's links to its own headings at the published pages.
 An upstream guide is one file, and its author links to a heading with the
 anchor GitHub gives it: ``[Errors](#handle-errors)``. The generator splits that
 file into a page for each second-level heading and names anchors its own way,
-so the same link would find nothing. :func:`link_headings` rewrites the
-markdown before it is split. Each such link becomes the address of the page and
-anchor that now hold the heading, and each heading below the third level, which
-the page templates give no anchor, is given its GitHub one, or a numbered form
-of it if the page already uses that name.
+so the same link would find nothing. Two steps put that right:
+
+- :func:`anchor_headings` reads the markdown before it is split, and records
+  the address of the page and anchor that will hold each heading. The page
+  templates give headings below the third level no anchor, so each is given its
+  GitHub one, or a numbered form of it if the page already uses that name.
+- :func:`link_section` replaces the links once a section is rendered. By then
+  the renderer has settled what is a link and what is a sample of one, and
+  code, being escaped, holds no link to replace.
 
 A link to a heading the document does not have is left as it is, because there
 is no right address to give it.
 
 Example
 -------
->>> guide = "## Setup\n\nSee [errors](#errors).\n\n## Errors\n\nText\n"
->>> link_headings(guide, "docs/tool").splitlines()[2]
-'See [errors](/docs/tool/errors.html).'
+>>> guide = "## Setup\n\nText\n\n## Errors\n\nText\n"
+>>> addresses = anchor_headings(guide, "docs/tool").addresses
+>>> point_links('See <a href="#errors">errors</a>.', addresses)
+'See <a href="/docs/tool/errors.html">errors</a>.'
 """
 
 from __future__ import annotations
 
 import collections
-import itertools
+import dataclasses as dc
+import html
 import re
 import typing as typ
 from urllib.parse import unquote
 
 from df12_pages.doc_addresses import section_url
-from df12_pages.generator.prose_blocks import prose_blocks
 from df12_pages.markdown_parser import SECTION_PATTERN, parse_sections
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+    from df12_pages.generator.models import SectionModel
     from df12_pages.markdown_parser import Section
 
 #: The heading level that opens a page, and the deepest the templates anchor.
@@ -48,13 +54,26 @@ PAGE_IDS = frozenset(
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")
 _INLINE_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 _HTML_TAG = re.compile(r"<[^>]+>")
-#: A code span, which is kept, or the target of a link to an anchor. A span may
-#: run over several lines, but an escaped backtick does not open one.
-_CODE_OR_LINK = re.compile(
-    r"(?P<code>(?<![\\`])(?P<ticks>`+)(?!`).*?(?<!`)(?P=ticks)(?!`))"
-    r"|(?P<before>\]\(|^[ ]{0,3}\[[^\]\n]+\]:[ \t]*)#(?P<target>[^)\s]+)",
-    re.DOTALL | re.MULTILINE,
+_FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+#: The target of a rendered link to an anchor on its own page.
+_ANCHOR_LINK = re.compile(
+    r"""(?P<before><a\b[^>]*?\shref=(?P<quote>["']))#(?P<target>.+?)(?=(?P=quote))"""
 )
+
+
+class AnchoredDocument(typ.NamedTuple):
+    """A document whose headings can be linked to once it is split.
+
+    Attributes
+    ----------
+    markdown : str
+        The document, with its fourth-level and deeper headings anchored.
+    addresses : Mapping[str, str]
+        The published address of each heading, by its GitHub anchor.
+    """
+
+    markdown: str
+    addresses: cabc.Mapping[str, str]
 
 
 def github_anchor(heading: str) -> str:
@@ -118,8 +137,8 @@ def _unused(base: str, taken: cabc.Container[str]) -> str:
     return candidate
 
 
-def link_headings(markdown: str, output_slug: str) -> str:
-    r"""Rewrite a document's links to its own headings as published addresses.
+def anchor_headings(markdown: str, output_slug: str) -> AnchoredDocument:
+    r"""Give every heading of a document an address on the published site.
 
     Parameters
     ----------
@@ -130,32 +149,22 @@ def link_headings(markdown: str, output_slug: str) -> str:
 
     Returns
     -------
-    str
-        The document with its links rewritten and its fourth-level and deeper
-        headings anchored. Code is left alone.
+    AnchoredDocument
+        The document with its deep headings anchored, and the addresses.
 
     Examples
     --------
-    >>> link_headings("## A\n\n[b](#b)\n\n#### B\n", "docs/x").splitlines()
-    ['## A', '', '[b](/docs/x/a.html#b)', '', '#### <span id="b"></span>B']
+    >>> document = anchor_headings("## A\n\n#### B\n", "docs/x")
+    >>> document.markdown.splitlines()
+    ['## A', '', '#### <span id="b"></span>B']
+    >>> document.addresses["b"]
+    '/docs/x/a.html#b'
     """
     lines = markdown.split("\n")
-    blocks = prose_blocks(lines)
     pages = _HeadingAddresses(markdown, output_slug)
-    addresses = _anchor_headings(lines, blocks, pages)
-    for block in blocks:
-        text = "\n".join(lines[block.start : block.stop])
-        lines[block.start : block.stop] = _rewrite_links(text, addresses).split("\n")
-    return "\n".join(lines)
-
-
-def _anchor_headings(
-    lines: list[str], blocks: cabc.Iterable[range], pages: _HeadingAddresses
-) -> dict[str, str]:
-    """Anchor the deep headings in place, and return each heading's address."""
     addresses: dict[str, str] = {}
     seen: collections.Counter[str] = collections.Counter()
-    for number in itertools.chain.from_iterable(blocks):
+    for number in _unfenced_lines(lines):
         heading = _HEADING.match(lines[number])
         if heading is None:
             continue
@@ -168,7 +177,90 @@ def _anchor_headings(
         if len(marks) > _DEEPEST_TEMPLATE_LEVEL:
             fragment = address.partition("#")[2]
             lines[number] = f'{marks} <span id="{fragment}"></span>{text}'
-    return addresses
+    return AnchoredDocument("\n".join(lines), addresses)
+
+
+def link_section(
+    section: SectionModel, addresses: cabc.Mapping[str, str]
+) -> SectionModel:
+    """Return a rendered section with its links to headings pointed at pages.
+
+    Parameters
+    ----------
+    section : SectionModel
+        The section, with its markdown already converted to HTML.
+    addresses : Mapping[str, str]
+        The addresses from :func:`anchor_headings`.
+
+    Returns
+    -------
+    SectionModel
+        A copy of the section in which every piece of HTML has been through
+        :func:`point_links`.
+    """
+    return dc.replace(
+        section,
+        intro_html=point_links(section.intro_html, addresses),
+        default_html=point_links(section.default_html, addresses),
+        numbered_steps=[
+            {**step, "html": point_links(step["html"], addresses)}
+            for step in section.numbered_steps
+        ],
+        split_panel={
+            name: point_links(panel, addresses)
+            for name, panel in section.split_panel.items()
+        },
+        subsections=[
+            {**block, "html": point_links(block["html"], addresses)}
+            for block in section.subsections
+        ],
+    )
+
+
+def point_links(rendered: str, addresses: cabc.Mapping[str, str]) -> str:
+    """Return HTML with its links to known headings given their addresses.
+
+    Parameters
+    ----------
+    rendered : str
+        HTML converted from part of the document.
+    addresses : Mapping[str, str]
+        The addresses from :func:`anchor_headings`.
+
+    Returns
+    -------
+    str
+        The HTML, with links to unknown anchors left as they are.
+
+    Examples
+    --------
+    >>> point_links('<a href="#b">b</a>', {"b": "/docs/x/a.html#b"})
+    '<a href="/docs/x/a.html#b">b</a>'
+    """
+
+    def _point(match: re.Match[str]) -> str:
+        """Replace the target if its heading is known."""
+        anchor = unquote(html.unescape(match["target"])).lower()
+        address = addresses.get(anchor)
+        return match[0] if address is None else f"{match['before']}{address}"
+
+    return _ANCHOR_LINK.sub(_point, rendered)
+
+
+def _unfenced_lines(lines: cabc.Sequence[str]) -> list[int]:
+    """Return the numbers of the lines that are not part of a fenced block."""
+    unfenced: list[int] = []
+    fence = ""
+    for number, line in enumerate(lines):
+        match = _FENCE.match(line)
+        if fence:
+            closes = match and match[1].startswith(fence) and not match[2].strip()
+            fence = "" if closes else fence
+        elif match and "`" not in match[2]:
+            fence = match[1]
+        else:
+            unfenced.append(number)
+    return unfenced
 
 
 class _HeadingAddresses:
@@ -225,17 +317,3 @@ def _page_ids(section: Section) -> set[str]:
     anchors = subsection_anchors(section)
     steps = {f"{section.slug}-step-{number}" for number in range(1, len(anchors) + 1)}
     return {section.slug, *PAGE_IDS, *anchors, *steps}
-
-
-def _rewrite_links(text: str, addresses: cabc.Mapping[str, str]) -> str:
-    """Return a block with links to known headings given their addresses."""
-
-    def _rewrite(match: re.Match[str]) -> str:
-        """Keep a code span, and rewrite the target of a link."""
-        if match["code"]:
-            return match["code"]
-        target = match["target"]
-        address = addresses.get(unquote(target).lower(), f"#{target}")
-        return f"{match['before']}{address}"
-
-    return _CODE_OR_LINK.sub(_rewrite, text)

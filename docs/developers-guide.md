@@ -1706,7 +1706,7 @@ moves.
   shell command and a file from the Cargo workspace under `samples/`. `sample`
   includes the file verbatim, and `make pgtestkit-samples` runs the workspace.
   The target needs a Rust toolchain, network access for the first run, and the
-  `pg_worker` binary matching pgtestkit 0.9.0 on `PATH` (or
+  `pg_worker` binary matching pgtestkit 0.9.1 on `PATH` (or
   `PG_EMBEDDED_WORKER` set to its path), so it is not a commit gate; see
   [pgtestkit sub-site](pgtestkit-site.md#code-samples) for the installation
   steps.

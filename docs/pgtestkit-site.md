@@ -36,6 +36,10 @@ is called. `stencil-crop` is the hero cropped close, for widths where the copy
 and the photograph stack. A new version of a photograph needs every width
 replaced, and the crop and `cover.webp` as well when it is the hero.
 
+Both pencils in the hero are whole and sharpened, and match the pair in the
+flat lay. The snapped point belongs only to `pencils`, the close-up beside
+"What if the test fails?".
+
 ## Code samples
 
 `templates/pgtestkit/samples/` is a Cargo workspace. `first-test` is the quick
@@ -48,7 +52,7 @@ published crate. It needs the matching `pg_worker` on `PATH`, or
 `PG_EMBEDDED_WORKER` set to its path, and network access for the first run:
 
 ```bash
-cargo binstall pgtestkit@0.9.0
+cargo binstall pgtestkit@0.9.1
 make pgtestkit-samples
 ```
 
@@ -72,8 +76,11 @@ uv run python -m scripts.generate_pgtestkit_pygments_css
 3. Update both manifests under `samples/`, refresh `Cargo.lock`, install the
    matching worker, and run `make pgtestkit-samples`.
 4. Read the answers under "Will it fit?" and "What if the test fails?" against
-   the new users' guide. The Ubuntu 26.04 limit is the one most likely to lapse.
-5. Rebuild and run the tests below. They fail if the versions disagree, or if a
+   the new users' guide. The PostgreSQL versions named for Ubuntu 26.04 are the
+   ones most likely to change.
+5. Point the upgrade note under "Start a test server" at the new release's
+   migration guide, and rewrite its summary.
+6. Rebuild and run the tests below. They fail if the versions disagree, or if a
    link into the guide no longer lands because a heading was renamed.
 
 ## Checks

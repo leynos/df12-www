@@ -24,10 +24,10 @@
 ] %}
 {% set questions = [
   {'q': 'Can tests share a server safely?',
-   'a': 'Yes, if each has its own database. The <code>shared_test_cluster</code> fixture starts one server for all the tests in the same executable, and tests that write to the same database can still affect each other. Give each test a uniquely named temporary database, and close its connections before removing it.',
+   'a': 'Yes, if each has its own database. The <code>shared_test_cluster</code> fixture starts one server for all the tests in the same process, and tests that write to the same database can still affect each other. <code>cargo test</code> runs a test file in one process; <code>cargo nextest</code> gives every test its own, so there each test starts its own server. Give each test a uniquely named temporary database, and close its connections before removing it.',
    'link': 'Temporary databases', 'href': guide.temporary},
   {'q': 'Which systems can run the tests?',
-   'a': 'Linux, macOS, and Windows on x86-64, and Linux and macOS on ARM. On Linux, test jobs can also start as root: the helper then switches to the restricted <code>nobody</code> account. Ubuntu 26.04 lacks a library that the PostgreSQL download needs, so keep those CI jobs on <code>ubuntu-24.04</code> for now.',
+   'a': 'Linux, macOS, and Windows on x86-64, and Linux and macOS on ARM. On Linux, test jobs can also start as root: the helper then switches to the restricted <code>nobody</code> account. On Ubuntu 26.04, use PostgreSQL 18.6.1 or 19.0.0. Some older downloads, 17.11.0 among them, need a library that Ubuntu 26.04 lacks, so run those on <code>ubuntu-24.04</code>.',
    'link': 'Supported hosts', 'href': guide.hosts},
   {'q': 'What if the test machine restricts downloads?',
    'a': 'The default setup fetches PostgreSQL from its archive on GitHub. Before adopting pgtestkit on a machine with limited network access, check whether it can use a cache filled in advance.',
@@ -50,7 +50,7 @@
   {#- Stacked, the template is cropped close; beside the copy, the whole sheet. -#}
   <picture class="pk-hero__photo">
     <source media="(width < 64rem)" srcset="/pgtestkit/assets/images/stencil-crop-768.webp 768w, /pgtestkit/assets/images/stencil-crop-1200.webp 1200w" sizes="100vw" width="1200" height="813">
-    {{ ui.photo('stencil', [2560, 1600], 2560, 1104, 'A clear acrylic drawing template printed “PGTESTKIT”, cut with database-diagram symbols, lying on a pencilled diagram beside two blue 2H pencils. One pencil’s point has snapped.', eager=true) }}
+    {{ ui.photo('stencil', [2560, 1600], 2560, 1104, 'A clear acrylic drawing template printed “PGTESTKIT”, cut with database-diagram symbols, lying on a pencilled diagram beside two sharpened blue 2H pencils.', eager=true) }}
   </picture>
   <div class="pk-hero__copy">
     <h1 id="hero-title">Real PostgreSQL. <em>For Rust tests.</em></h1>
@@ -80,14 +80,14 @@
     <h2 id="start-title">Start a test server.</h2>
     <p class="pk-lead">Four steps take a Rust project to a passing test against a real PostgreSQL server.</p>
     <p>The project needs Rust {{ rust_floor }} or later, and network access for the first download. <a href="{{ guide.prerequisites }}">Check the system requirements</a>.</p>
-    <p class="pk-note"><a href="{{ repository_url }}/releases/tag/v{{ pgtestkit_version }}">Version {{ pgtestkit_version }}</a> was released on {{ pgtestkit_released }}.</p>
+    <p class="pk-note"><a href="{{ repository_url }}/releases/tag/v{{ pgtestkit_version }}">Version {{ pgtestkit_version }}</a> was released on {{ pgtestkit_released }}. It no longer reads YAML configuration files, and it reads JSON and JSON5 ones only with the <code>json5</code> feature, which is on by default. Projects that use a YAML file, or that set <code>default-features = false</code> and use a JSON or JSON5 file, should read the <a href="{{ source_base }}/docs/v0-9-1-migration-guide.md">upgrade note</a> first.</p>
   </div>
   <ol class="pk-steps">
     <li class="pk-step">
       <h3>Install the helper program</h3>
       <p>pgtestkit uses a program called <code>pg_worker</code> to start and stop PostgreSQL. Adding the library to a project doesn’t install it. This command does, and it needs <a href="https://github.com/cargo-bins/cargo-binstall">cargo-binstall</a>, a separate tool for installing prebuilt programs.</p>
       {{ code.command('$ cargo binstall pgtestkit@' ~ pgtestkit_version, title='Install pg_worker') }}
-      <p class="pk-note">Keep <code>pg_worker</code> on <code>PATH</code>, the list of folders searched for programs, or set <code>PG_EMBEDDED_WORKER</code> to its full path.</p>
+      <p class="pk-note">Keep <code>pg_worker</code> on <code>PATH</code>, the list of folders searched for programs, or set <code>PG_EMBEDDED_WORKER</code> to its full path. Editors and CI jobs often have a different <code>PATH</code>, so <a href="{{ guide.worker }}">set the path for them</a>.</p>
     </li>
     <li class="pk-step">
       <h3>Add the test libraries</h3>

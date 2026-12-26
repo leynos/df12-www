@@ -2879,6 +2879,30 @@ page contains is a query over values:
 `PageContentGenerator.run()` remains the convenience entry point; it is
 `publish_document(self.render())` for a single bundle.
 
+#### Where a bundle is published
+
+A main-site bundle has one path, `PageConfig.output_slug`. The functions in
+`df12_pages/doc_addresses.py` derive everything else from it:
+
+- `bundle_dir(output_root, output_slug)` is the directory the sections are
+  written to.
+- `section_url(output_slug, section_slug)` is
+  `/<output_slug>/<section_slug>.html`, which the sidebar uses.
+
+The slug defaults to `docs/<key>`, so an entry in `config/pages.yaml` sets it
+only to publish under another name. The loader strips outer slashes and raises
+`SiteConfigError` for a slug that is then empty, because that would produce a
+`//section.html` link to another host. It also refuses a slug that would name
+one place as a directory and another as a URL: a `.` or `..` segment, a doubled
+slash, or any character other than ASCII letters, digits, `-`, `_`, `.` and `~`.
+`--output-dir` replaces `output_dir`, not the slug.
+
+The docs hub is written to `docs_index_output`, and its links to the rest of
+the site are root-absolute because it is not at the site root. Shared content,
+such as the legal pages, goes to `SiteConfig.output_dir`, wherever the hub is.
+`tests/test_docs_addresses.py` checks the hub and the sub-sites' links into the
+documentation against the built site.
+
 #### Fetching a document
 
 `df12_pages/generator/document_fetch.py` owns the network call.

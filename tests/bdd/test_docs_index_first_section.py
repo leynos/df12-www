@@ -83,14 +83,14 @@ def given_docs_config(tmp_path: Path, scenario_state: dict[str, object]) -> None
         This step registers the configuration path in ``scenario_state`` for
         later steps and does not return a value.
     """
-    docs_root = tmp_path / "docs"
+    docs_root = tmp_path / "public"
     docs_root.mkdir()
     config_path = tmp_path / "pages.yaml"
     config_path.write_text(
         f"""
 defaults:
   output_dir: {docs_root}
-  docs_index_output: {tmp_path / "docs.html"}
+  docs_index_output: {docs_root / "docs" / "index.html"}
 pages:
   ordering:
     label: Ordering Docs
@@ -191,8 +191,8 @@ def then_index_links_first_section(scenario_state: dict[str, object]) -> None:
     href = entry.get("href")
     assert href is not None, "expected href attribute on product-card meta link"
     assert isinstance(href, str)
-    assert href.endswith("docs-zebra-start.html"), (
-        f"expected href to end with 'docs-zebra-start.html', got {href!r}"
+    assert href == "ordering/zebra-start.html", (
+        f"expected href 'ordering/zebra-start.html', got {href!r}"
     )
 
 

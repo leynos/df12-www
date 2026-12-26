@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses as dc
+import re
 import typing as typ
 from pathlib import Path
 
@@ -33,6 +34,9 @@ from .models import (
     SubSiteHomepageConfig,
     ThemeConfig,
 )
+
+#: Where the documentation hub is written when the YAML does not say.
+DEFAULT_DOCS_INDEX = "public/docs/index.html"
 
 
 def load_site_config(path: Path) -> SiteConfig:
@@ -89,7 +93,6 @@ def load_site_config(path: Path) -> SiteConfig:
 
     default_theme = _build_theme_config(defaults.get("theme", {}) or {})
     default_output_dir = Path(defaults.get("output_dir", "public"))
-    default_filename_prefix = defaults.get("filename_prefix", "docs-")
     default_pygments_style = defaults.get("pygments_style", "monokai")
     default_page_title_suffix = defaults.get("page_title_suffix", "Docs")
     default_source_label = defaults.get("source_label", "Source material")
@@ -100,7 +103,7 @@ def load_site_config(path: Path) -> SiteConfig:
     default_repo = defaults.get("repo")
     default_language = defaults.get("language")
     default_category = defaults.get("category", PAGE_CATEGORIES[0])
-    docs_index_output = Path(defaults.get("docs_index_output", "public/docs.html"))
+    docs_index_output = Path(defaults.get("docs_index_output", DEFAULT_DOCS_INDEX))
 
     shared_layouts = raw.get("layouts", {}) or {}
     pages_raw = raw.get("pages") or {}
@@ -111,7 +114,6 @@ def load_site_config(path: Path) -> SiteConfig:
     page_defaults = _PageDefaults(
         theme=default_theme,
         output_dir=default_output_dir,
-        filename_prefix=default_filename_prefix,
         pygments_style=default_pygments_style,
         page_title_suffix=default_page_title_suffix,
         source_label=default_source_label,
@@ -157,6 +159,7 @@ def load_site_config(path: Path) -> SiteConfig:
         pages=pages,
         default_page=default_page,
         docs_index_output=docs_index_output,
+        output_dir=default_output_dir,
         theme=default_theme,
         homepage=homepage_config,
         about=about_config,
@@ -171,7 +174,6 @@ class _PageDefaults:
 
     theme: ThemeConfig
     output_dir: Path
-    filename_prefix: str
     pygments_style: str
     page_title_suffix: str
     source_label: str
@@ -182,6 +184,29 @@ class _PageDefaults:
     language: str | None
     category: str
     shared_layouts: typ.Mapping[str, typ.Any]
+
+
+# A slug is both a directory and a URL path, so each segment is limited to
+# characters that mean the same in both, and may not be `.` or `..`.
+_OUTPUT_SLUG = re.compile(
+    r"(?!\.{1,2}(?:/|\Z))[\w.~-]+(?:/(?!\.{1,2}(?:/|\Z))[\w.~-]+)*", re.ASCII
+)
+
+
+def _resolve_output_slug(key: str, payload: typ.Mapping[str, typ.Any]) -> str:
+    """Return the bundle's path, valid as both a directory and a URL."""
+    slug = str(payload.get("output_slug", f"docs/{key}")).strip("/")
+    if not slug:
+        msg = f"Page '{key}' has an empty 'output_slug'."
+        raise SiteConfigError(msg)
+    if not _OUTPUT_SLUG.fullmatch(slug):
+        msg = (
+            f"Page '{key}' has an invalid 'output_slug' {slug!r}: use letters, "
+            "digits, '-', '_', '.' and '~' in segments separated by single "
+            "slashes, with no '.' or '..' segment."
+        )
+        raise SiteConfigError(msg)
+    return slug
 
 
 def _build_page_config(
@@ -205,7 +230,7 @@ def _build_page_config(
     label = payload.get("label") or key.replace("-", " ").title()
     source_label = payload.get("source_label", defaults.source_label)
     title_suffix = payload.get("page_title_suffix", defaults.page_title_suffix)
-    filename_prefix = payload.get("filename_prefix", defaults.filename_prefix)
+    output_slug = _resolve_output_slug(key, payload)
     output_dir = Path(payload.get("output_dir", defaults.output_dir))
     pygments_style = payload.get("pygments_style", defaults.pygments_style)
     footer_note = payload.get("footer_note", defaults.footer_note)
@@ -236,7 +261,7 @@ def _build_page_config(
         source_url=source_url,
         source_label=source_label,
         page_title_suffix=title_suffix,
-        filename_prefix=filename_prefix,
+        output_slug=output_slug,
         output_dir=output_dir,
         pygments_style=pygments_style,
         footer_note=footer_note,
@@ -377,7 +402,6 @@ def _build_subsite_config(
         page_defaults,
         theme=theme,
         output_dir=output_dir,
-        filename_prefix=payload.get("filename_prefix", page_defaults.filename_prefix),
     )
     pages_raw = payload.get("pages") or {}
     pages: dict[str, PageConfig] = {}

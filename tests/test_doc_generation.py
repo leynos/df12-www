@@ -4,7 +4,7 @@ This module exercises the full documentation pipeline driven by
 ``df12_pages.generator.PageContentGenerator``, whose document writers and
 publishing are owned by ``df12_pages.site_build``. The tests use a
 representative markdown fixture together with a minimal ``PageConfig``
-to verify that the generated ``docs-*.html`` pages:
+to verify that the generated ``docs/<bundle>/*.html`` pages:
 
 * Render the sidebar layout correctly, including grouped navigation
   for top-level sections and their subsections.
@@ -106,6 +106,7 @@ from df12_pages import cli, site_build
 from df12_pages._constants import PAGE_META_TEMPLATE
 from df12_pages.cli import GenerateOptions, _require_free_threaded_cpython, generate
 from df12_pages.config import PageConfig, ThemeConfig
+from df12_pages.doc_addresses import bundle_dir
 from df12_pages.generator import PageContentGenerator
 from df12_pages.generator.document_fetch import _retrying_session
 from df12_pages.generator.page_generator import (
@@ -228,7 +229,7 @@ def page_config(tmp_path_factory: pytest.TempPathFactory) -> PageConfig:
         source_url="https://example.invalid/docs.md",
         source_label="Fixture Source",
         page_title_suffix="Fixture",
-        filename_prefix="docs-test-",
+        output_slug="docs/test",
         output_dir=output_dir,
         pygments_style="monokai",
         footer_note="",
@@ -378,7 +379,7 @@ def test_sidebar_groups_include_top_and_child_links(
     generated_docs: dict[str, BeautifulSoup],
 ) -> None:
     """Sidebar groups should render top-level sections plus subsections."""
-    soup = generated_docs["docs-test-introduction.html"]
+    soup = generated_docs["introduction.html"]
     groups = soup.select(".doc-sidebar__groups .doc-nav-group")
     headings = [h.get_text(strip=True) for g in groups if (h := g.select_one("h3"))]
     assert headings == [
@@ -411,10 +412,10 @@ def test_only_one_sidebar_link_flagged_active(
     generated_docs: dict[str, BeautifulSoup],
 ) -> None:
     """Exactly one nav link should be marked as active for a page."""
-    soup = generated_docs["docs-test-getting-started.html"]
+    soup = generated_docs["getting-started.html"]
     active_titles = soup.select(".doc-nav-group__title.is-active")
     assert len(active_titles) == 1, (
-        "Expected exactly one active nav title in 'docs-test-getting-started.html', "
+        "Expected exactly one active nav title in 'getting-started.html', "
         f"found {len(active_titles)}"
     )
 
@@ -423,7 +424,7 @@ def test_bold_heading_promoted_to_nav_entry(
     generated_docs: dict[str, BeautifulSoup],
 ) -> None:
     """Standalone bold headings must surface within the contents nav."""
-    soup = generated_docs["docs-test-introduction.html"]
+    soup = generated_docs["introduction.html"]
     nav_labels = [
         span.get_text(strip=True) for span in soup.select(".doc-nav__list a span")
     ]
@@ -437,7 +438,7 @@ def test_bold_heading_promoted_to_nav_entry(
 
 def test_hero_title_strips_numbering(generated_docs: dict[str, BeautifulSoup]) -> None:
     """Hero titles should omit numbering prefixes from H2 markdown."""
-    soup = generated_docs["docs-test-introduction.html"]
+    soup = generated_docs["introduction.html"]
     title_tag = soup.select_one(".doc-hero__title")
     assert title_tag is not None, "Expected hero title element to exist"
     hero_title = title_tag.get_text(strip=True)
@@ -657,7 +658,7 @@ def test_indented_fenced_block_renders_codehilite(
     generated_docs: dict[str, BeautifulSoup],
 ) -> None:
     """Indented fenced code blocks should render as highlighted HTML."""
-    soup = generated_docs["docs-test-introduction.html"]
+    soup = generated_docs["introduction.html"]
     code_blocks = soup.select(".doc-article .codehilite code")
     assert any("use figment" in block.get_text() for block in code_blocks), (
         "expected at least one code block to contain 'use figment'"
@@ -673,7 +674,7 @@ def test_default_layout_content_not_duplicated(
     generated_docs: dict[str, BeautifulSoup],
 ) -> None:
     """Sections without headings should render body content exactly once."""
-    soup = generated_docs["docs-test-introduction.html"]
+    soup = generated_docs["introduction.html"]
     article = soup.select_one(".doc-article")
     assert article is not None, "expected .doc-article element in generated doc"
     html = article.decode_contents()
@@ -686,7 +687,7 @@ def test_relative_links_rewritten_to_github(
     generated_docs: dict[str, BeautifulSoup],
 ) -> None:
     """Relative links should point to the original GitHub repository blob URL."""
-    soup = generated_docs["docs-test-introduction.html"]
+    soup = generated_docs["introduction.html"]
     link = soup.select_one("a[href*='github.com']")
     assert link is not None, "expected GitHub link in generated docs"
     href = link.get("href")
@@ -704,8 +705,8 @@ def test_first_section_metadata_written(
     meta_path = page_config.output_dir / PAGE_META_TEMPLATE.format(key=page_config.key)
     assert meta_path.exists(), f"expected meta file to exist at {meta_path!s}"
     metadata = json.loads(meta_path.read_text(encoding="utf-8"))
-    assert metadata.get("first_file") == "docs-test-introduction.html", (
-        "expected metadata['first_file'] to be 'docs-test-introduction.html', "
+    assert metadata.get("first_file") == "introduction.html", (
+        "expected metadata['first_file'] to be 'introduction.html', "
         f"got {metadata.get('first_file')!r} in {metadata!r}"
     )
 
@@ -714,7 +715,7 @@ def test_sidebar_shows_label_and_description(
     generated_docs: dict[str, BeautifulSoup],
 ) -> None:
     """Sidebar should highlight the tool label and description."""
-    soup = generated_docs["docs-test-introduction.html"]
+    soup = generated_docs["introduction.html"]
     eyebrow = soup.select_one(".doc-sidebar__eyebrow")
     assert eyebrow is not None, "expected .doc-sidebar__eyebrow element to be present"
     assert eyebrow.get_text(strip=True) == "Test Docs", (
@@ -766,7 +767,7 @@ def test_doc_prose_code_spans_have_expected_computed_style(
     css_build_artifact: Path,
 ) -> None:
     """Inline code tokens should apply the shared DaisyUI capsule styling."""
-    doc_path = generated_doc_paths["docs-test-introduction.html"]
+    doc_path = generated_doc_paths["introduction.html"]
     assets_dir = doc_path.parent / "assets"
     assets_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(css_build_artifact, assets_dir / "site.css")
@@ -1359,11 +1360,10 @@ def _stub_render_in_order(  # noqa: PLR0913 -- one knob per ordering scenario
         if key in successors:
             assert pools, "the concurrent writer created no pool to wait on"
             wait_for_future(pools[0], successors[key], key)
-        prefix = generator.page.filename_prefix
         sections = []
         if distinct_paths:
-            sections.append((f"{prefix}{key}.html", f"Content from {key}."))
-        sections.append((f"{prefix}shared-heading.html", f"Content from {key}."))
+            sections.append((f"{key}.html", f"Content from {key}."))
+        sections.append(("shared-heading.html", f"Content from {key}."))
         return RenderedDocument(
             generator.page.output_dir,
             generator.page.output_dir / PAGE_META_TEMPLATE.format(key=key),
@@ -1513,9 +1513,7 @@ def test_any_worker_count_publishes_in_configuration_order(
 
     paths = list(site_build._write_documents(pages, workers))
 
-    assert [path.name for path in paths] == ["docs-test-shared-heading.html"] * (
-        page_count
-    )
+    assert [path.name for path in paths] == ["shared-heading.html"] * (page_count)
     assert paths[-1].read_text() == f"Content from {keys[-1]}."
     for page in pages:
         metadata = tmp_path / PAGE_META_TEMPLATE.format(key=page.key)
@@ -1567,18 +1565,15 @@ def test_any_completion_permutation_publishes_in_configuration_order(
 
     paths = list(site_build._write_documents(pages, workers))
 
-    prefix = page_config.filename_prefix
-    shared_name = f"{prefix}shared-heading.html"
+    shared_name = "shared-heading.html"
     expected = [
-        tmp_path / filename
-        for key in keys
-        for filename in (f"{prefix}{key}.html", shared_name)
+        tmp_path / filename for key in keys for filename in (f"{key}.html", shared_name)
     ]
     assert paths == expected, (
         "publication must follow configuration order, not completion order"
     )
     for key in keys:
-        own = tmp_path / f"{prefix}{key}.html"
+        own = tmp_path / f"{key}.html"
         assert own.read_text() == f"Content from {key}.", (
             "each bundle's own file must hold that bundle's document"
         )
@@ -1587,9 +1582,7 @@ def test_any_completion_permutation_publishes_in_configuration_order(
     )
     for page in pages:
         metadata = tmp_path / PAGE_META_TEMPLATE.format(key=page.key)
-        assert json.loads(metadata.read_text()) == {
-            "first_file": f"{prefix}{page.key}.html"
-        }
+        assert json.loads(metadata.read_text()) == {"first_file": f"{page.key}.html"}
 
 
 #: The calls the no-I/O tests forbid: the clock, the environment and the CLI.
@@ -1817,7 +1810,7 @@ def test_render_document_renders_prepared_markdown_without_publishing(
     )
 
     assert document.sections, "the fixture must render at least one section"
-    assert document.output_dir == output_dir
+    assert document.output_dir == output_dir / page_config.output_slug
     assert not output_dir.exists(), "render_document() must not touch the disk"
 
 
@@ -1884,9 +1877,9 @@ def test_publish_documents_runs_only_the_injected_render(
     )
     for index, page in enumerate(pages):
         group = paths[index * per_bundle : (index + 1) * per_bundle]
-        assert {path.parent for path in group} == {page.output_dir}, (
-            "publication must stay in configuration order"
-        )
+        assert {path.parent for path in group} == {
+            bundle_dir(page.output_dir, page.output_slug)
+        }, "publication must stay in configuration order"
         metadata = page.output_dir / PAGE_META_TEMPLATE.format(key=page.key)
         assert json.loads(metadata.read_text()) == {"first_file": group[0].name}
 
@@ -1901,7 +1894,7 @@ def test_document_workers_publish_overlaps_in_order(
         for key in ("first", "second")
     ]
     paths = list(site_build._write_documents(pages, 2))
-    assert paths == [tmp_path / "docs-test-shared-heading.html"] * 2
+    assert paths == [tmp_path / "shared-heading.html"] * 2
     assert "Content from second." in paths[0].read_text()
     for page in pages:
         metadata = tmp_path / PAGE_META_TEMPLATE.format(key=page.key)

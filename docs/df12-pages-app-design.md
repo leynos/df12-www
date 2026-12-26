@@ -187,12 +187,12 @@ readable, and reduces churn whenever Tailwind/DaisyUI upgrades land.
   `.site-footer*` helpers. This follows the Tailwind v4 and DaisyUI guidance
   referenced in `docs/tailwind-v4-guide.md` and `docs/daisyui-v5-guide.md`,
   keeping repeated utility stacks out of the templates.
-- Main-content shells across `index.html`, `docs.html`, and every `docs-*.html`
-  now use a shared `.site-main` base (padding, stacking context) with modifiers
-  like `.site-main--home`, `.site-main--docs-index`, and `.site-main--doc` to
-  encode their spacing/layout differences. When a new page variant appears,
-  extend the semantic helper set instead of sprinkling raw `pt-*`/`flex`
-  utilities so the macros keep these surfaces consistent.
+- Main-content shells across `index.html`, `docs/index.html`, and every
+  `docs/<bundle>/*.html` now use a shared `.site-main` base (padding, stacking
+  context) with modifiers like `.site-main--home`, `.site-main--docs-index`, and
+  `.site-main--doc` to encode their spacing/layout differences. When a new
+  page variant appears, extend the semantic helper set instead of sprinkling raw
+  `pt-*`/`flex` utilities so the macros keep these surfaces consistent.
 - When extending the chrome, add new semantic helpers to the stylesheet once
   (instead of sprinkling raw utilities) and reference them via
   `partials/site_macros.jinja`. This ensures the landing page, docs index, and

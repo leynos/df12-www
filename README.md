@@ -57,8 +57,10 @@ uv run pages generate --page netsuke
 
 The CLI uses Cyclopts and honours `INPUT_`-prefixed environment variables such
 as `INPUT_PAGE`, `INPUT_CONFIG`, and `INPUT_OUTPUT_DIR`. Each run emits the
-sectioned HTML (e.g. `public/docs-netsuke-getting-started.html`) and also
-regenerates `public/docs.html`, a docs hub styled to match `public/index.html`.
+sectioned HTML (e.g. `public/docs/netsuke/introduction.html`), and a run without
+`--page` also regenerates `public/docs/index.html`, a docs hub styled to match
+`public/index.html`. The developers' guide explains
+[where a bundle is published](docs/developers-guide.md#where-a-bundle-is-published).
 Descriptions on that landing page are fetched from project manifests (Cargo,
 `pyproject.toml`, or `package.json`) unless overridden in the config file, so
 adding new documentation bundles typically only requires declaring the repo

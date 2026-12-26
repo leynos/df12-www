@@ -48,6 +48,18 @@ characters to show matching pages, sections, and upstream documents. The
 category listing remains available when JavaScript or the search index is
 unavailable.
 
+### Documentation addresses
+
+The reference library is at [/docs/](/docs/). Each project has a directory
+there, and each section of its guide is a page in that directory, such as
+[/docs/netsuke/introduction.html](/docs/netsuke/introduction.html).
+
+These addresses replaced `/docs.html` and names such as
+`/docs-netsuke-introduction.html`. The old addresses do not redirect. To update
+a bookmark or an external link, open the project from the reference library and
+copy the new address. For site configuration changes, see
+[Documentation addresses have moved](upgrading-to-0.2.0.md#documentation-addresses-have-moved).
+
 ## 2. Supported behaviour
 
 The current checkout is useful for three things:
@@ -415,8 +427,8 @@ databases, a shared server, plain Rust, Tokio, and Diesel. Choose an example
 with the buttons above it.
 
 The users' guide is part of the main site, beginning at
-[its introduction](/docs-pg-embedded-introduction.html). Its addresses keep the
-library's former name, `pg-embed-setup-unpriv`, so that older links still work.
+[its introduction](/docs/pg-embedded/introduction.html). Its addresses sit under
+`/docs/pg-embedded/`, after the library's former name, `pg-embed-setup-unpriv`.
 
 ## 10. Deploying the site
 

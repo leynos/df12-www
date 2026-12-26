@@ -323,7 +323,7 @@ class PageConfig:
     source_url: str
     source_label: str
     page_title_suffix: str
-    filename_prefix: str
+    output_slug: str
     output_dir: Path
     pygments_style: str
     footer_note: str
@@ -420,7 +420,8 @@ class SiteConfig:
 
     pages: dict[str, PageConfig]
     default_page: str | None = None
-    docs_index_output: Path = Path("public/docs.html")
+    docs_index_output: Path = Path("public/docs/index.html")
+    output_dir: Path = Path("public")
     theme: ThemeConfig | None = None
     homepage: HomepageConfig | None = None
     about: AboutPageConfig | None = None

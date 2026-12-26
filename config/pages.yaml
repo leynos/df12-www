@@ -1,10 +1,11 @@
 # Layout metadata for documentation rendering. Supports multiple page bundles
 # via the `pages` mapping. Each page entry may override defaults and define its
-# own section layout preferences.
+# own section layout preferences. A bundle is written to
+# `<output_dir>/<output_slug>/<section>.html`; `output_slug` defaults to
+# `docs/<key>`.
 
 defaults:
   output_dir: public
-  filename_prefix: docs-
   pygments_style: monokai
   page_title_suffix: "df12 Reference Library"
   source_label: "Source material"
@@ -12,7 +13,7 @@ defaults:
   default_page: netsuke
   branch: main
   doc_path: docs/users-guide.md
-  docs_index_output: public/docs.html
+  docs_index_output: public/docs/index.html
   theme:
     hero_eyebrow: df12 Documentation
     hero_tagline: Tools for ambitious engineering teams
@@ -32,7 +33,7 @@ homepage:
         nav_target: worlds
         variant: accent
       - label: Docs
-        href: "docs.html"
+        href: "docs/"
         variant: neutral
       - label: About
         href: "about.html"
@@ -249,7 +250,7 @@ about:
         nav_target: worlds
         variant: accent
       - label: Docs
-        href: "docs.html"
+        href: "docs/"
         variant: neutral
       - label: About
         href: "about.html"
@@ -316,7 +317,6 @@ pages:
     latest_release_published_at: '2026-06-28T22:52:52Z'
     language: rust
     category: tool
-    filename_prefix: docs-catnap-
     page_title_suffix: "Catnap"
     description: >
       GNU-style `sleep` that reports time remaining on stderr while stdout
@@ -327,7 +327,6 @@ pages:
     repo: leynos/claude-q
     language: python
     category: tool
-    filename_prefix: docs-claude-q-
     page_title_suffix: "claude-q"
     description: >
       Topic-based FIFO task queue for Claude Code. Queue work with `q put`,
@@ -338,7 +337,6 @@ pages:
     repo: leynos/concordat
     language: python
     category: tool
-    filename_prefix: docs-concordat-
     page_title_suffix: "Concordat"
     description: >
       Enforces consistent GitHub repository settings across an estate of
@@ -350,7 +348,6 @@ pages:
     repo: leynos/create-labels
     language: python
     category: tool
-    filename_prefix: docs-create-labels-
     page_title_suffix: "create-labels"
     description: >
       Creates and updates GitHub labels from a TOML file or a sensible
@@ -361,7 +358,6 @@ pages:
     repo: leynos/css-view
     language: typescript
     category: tool
-    filename_prefix: docs-css-view-
     page_title_suffix: "css-view"
     description: >
       Gives agents a view of computed styles. Captures deduplicated CSS
@@ -373,7 +369,6 @@ pages:
     repo: leynos/Dakar
     language: javascript
     category: tool
-    filename_prefix: docs-dakar-
     page_title_suffix: "Dakar"
     description: >
       Code review with a hard per-review cost ceiling. Bounded model lanes,
@@ -384,7 +379,6 @@ pages:
     repo: leynos/ddlint
     language: rust
     category: tool
-    filename_prefix: docs-ddlint-
     page_title_suffix: "ddlint"
     description: >
       Linter for Differential Datalog. A Logos tokenizer, an error-recovering
@@ -396,7 +390,6 @@ pages:
     repo: leynos/dear-diary
     language: rust
     category: tool
-    filename_prefix: docs-dear-diary-
     page_title_suffix: "Dear Diary"
     description: >
       MCP server giving coding agents persistent semantic memory. Qdrant
@@ -407,7 +400,6 @@ pages:
     repo: leynos/df12-build
     language: typescript
     category: tool
-    filename_prefix: docs-df12-build-
     page_title_suffix: "df12-build"
     description: >
       ODW workflows plus a supervisor skill that drive a project from
@@ -419,7 +411,6 @@ pages:
     repo: leynos/df12-lints
     language: javascript
     category: tool
-    filename_prefix: docs-df12-lints-
     page_title_suffix: "df12-lints"
     description: >
       Shared lint tooling for JavaScript and TypeScript: an Oxlint plugin
@@ -430,7 +421,6 @@ pages:
     repo: leynos/digitalpuddle
     language: typescript
     category: tool
-    filename_prefix: docs-digitalpuddle-
     page_title_suffix: "Digital Puddle"
     description: >
       Local DigitalOcean v2 API simulator. A deterministic, seeded control
@@ -442,7 +432,6 @@ pages:
     repo: leynos/frankie
     language: rust
     category: tool
-    filename_prefix: docs-frankie-
     page_title_suffix: "Frankie"
     description: >
       Terminal code review assistant. Pulls pull-request comments into a
@@ -455,7 +444,6 @@ pages:
     latest_release_published_at: '2026-09-14T02:02:18Z'
     language: python
     category: tool
-    filename_prefix: docs-git-donkey-
     page_title_suffix: "git-donkey"
     description: >
       Git subcommands that make branch-based development less of a… well,
@@ -467,7 +455,6 @@ pages:
     repo: leynos/hecate
     language: python
     category: tool
-    filename_prefix: docs-hecate-
     page_title_suffix: "Hecate"
     description: >
       Architecture checker for hexagonal Python projects. Walks package
@@ -480,7 +467,6 @@ pages:
     latest_release_published_at: '2026-09-14T21:38:38Z'
     language: python
     category: tool
-    filename_prefix: docs-lading-
     page_title_suffix: "Lading"
     description: >
       Coordinates version bumps and publication plans across a Rust
@@ -491,7 +477,6 @@ pages:
     repo: leynos/mapsplice
     language: rust
     category: tool
-    filename_prefix: docs-mapsplice-
     page_title_suffix: "Mapsplice"
     description: >
       Splices one Markdown roadmap into another. Structural edits,
@@ -505,7 +490,6 @@ pages:
     latest_release_published_at: '2026-09-29T14:12:16Z'
     language: rust
     category: tool
-    filename_prefix: docs-mdtablefix-
     page_title_suffix: "mdtablefix"
     description: >
       Unb0rks Markdown tables. Reflows columns to uniform widths and wraps
@@ -516,7 +500,6 @@ pages:
     repo: leynos/mriya
     language: rust
     category: tool
-    filename_prefix: docs-mriya-
     page_title_suffix: "Mriya"
     description: >
       Syncs the working directory to a short-lived cloud VM, runs the build
@@ -529,7 +512,6 @@ pages:
     category: tool
     source_label: "Netsuke User Guide (main)"
     page_title_suffix: "Netsuke"
-    filename_prefix: docs-netsuke-
     footer_note: "Built with Netsuke."
     description: >
       Build-system compiler that turns a YAML and Jinja manifest into a
@@ -570,7 +552,6 @@ pages:
     latest_release_published_at: '2026-06-28T22:50:23Z'
     language: python
     category: tool
-    filename_prefix: docs-nixie-
     page_title_suffix: "Nixie"
     description: >
       Finds Mermaid blocks in Markdown and renders every one to prove it
@@ -581,7 +562,6 @@ pages:
     repo: leynos/odw-lint
     language: typescript
     category: tool
-    filename_prefix: docs-odw-lint-
     page_title_suffix: "odw-lint"
     description: >
       Static linter for Open Dynamic Workflow files. Checks workflows before
@@ -592,7 +572,6 @@ pages:
     repo: leynos/podbot
     language: rust
     category: tool
-    filename_prefix: docs-podbot-
     page_title_suffix: "Podbot"
     description: >
       Runs AI coding agents inside isolated Podman containers. Credentials
@@ -603,7 +582,6 @@ pages:
     repo: leynos/polythene
     language: python
     category: tool
-    filename_prefix: docs-polythene-
     page_title_suffix: "Polythene"
     description: >
       Temu-tier isolation for unit testing. Pulls container images, exports
@@ -615,7 +593,7 @@ pages:
     repo: leynos/post-turn-quality-stop-hook
     language: python
     category: tool
-    filename_prefix: docs-post-turn-quality-
+    output_slug: docs/post-turn-quality
     page_title_suffix: "post-turn-quality-stop-hook"
     description: >
       Claude Code stop hook that works out which files a turn changed, runs
@@ -626,7 +604,6 @@ pages:
     repo: leynos/repo-local-tools
     language: python
     category: tool
-    filename_prefix: docs-repo-local-tools-
     page_title_suffix: "repo-local-tools"
     description: >
       Renders shared MCP configuration and reusable agent skills from one
@@ -638,7 +615,6 @@ pages:
     repo: leynos/rust-prover-tools
     language: python
     category: tool
-    filename_prefix: docs-rust-prover-tools-
     page_title_suffix: "rust-prover-tools"
     description: >
       Installs, version-checks, and runs the Kani and Verus verification
@@ -649,7 +625,6 @@ pages:
     repo: leynos/stilyagi
     language: rust
     category: tool
-    filename_prefix: docs-stilyagi-
     page_title_suffix: "Stilyagi"
     description: >
       Prose linter for Markdown and source-code doc comments. Tree-sitter
@@ -663,7 +638,6 @@ pages:
     latest_release_published_at: '2026-09-27T23:36:37Z'
     language: python
     category: tool
-    filename_prefix: docs-typos-config-builder-
     page_title_suffix: "typos-config-builder"
     description: >
       Generates en-GB-oxendict `typos.toml` configuration. Refreshes a
@@ -676,7 +650,6 @@ pages:
     latest_release_published_at: '2025-09-18T21:43:05Z'
     language: rust
     category: tool
-    filename_prefix: docs-vk-
     page_title_suffix: "vk"
     description: >
       Fetches unresolved pull-request review comments and renders them as
@@ -687,7 +660,6 @@ pages:
     repo: leynos/weaver
     language: rust
     category: tool
-    filename_prefix: docs-weaver-
     page_title_suffix: "Weaver"
     description: >
       Semantic CLI for codebases. A light client, a `weaverd` daemon,
@@ -701,7 +673,6 @@ pages:
     latest_release_published_at: '2026-09-24T12:08:16Z'
     language: rust
     category: tool
-    filename_prefix: docs-whitaker-
     page_title_suffix: "Whitaker"
     description: >
       Nine opinionated Dylint lints for Rust, plus one experimental opt-in.
@@ -713,7 +684,6 @@ pages:
     repo: leynos/actix-v2a
     language: rust
     category: library
-    filename_prefix: docs-actix-v2a-
     page_title_suffix: "actix-v2a"
     description: >
       Shared Actix Web building blocks: keyset cursor pagination,
@@ -724,7 +694,6 @@ pages:
     repo: leynos/chutoro
     language: rust
     category: library
-    filename_prefix: docs-chutoro-
     page_title_suffix: "Chutoro"
     description: >
       Work-in-progress FISHDBC engine written in Rust that merges a
@@ -740,7 +709,6 @@ pages:
     doc_path: docs/usage-guide.md
     language: python
     category: library
-    filename_prefix: docs-cmd-mox-
     page_title_suffix: "CmdMox"
     description: >
       Python-native command mocking harness that intercepts external processes
@@ -754,7 +722,6 @@ pages:
     latest_release_published_at: '2026-01-30T18:58:38Z'
     language: python
     category: library
-    filename_prefix: docs-cuprum-
     page_title_suffix: "Cuprum"
     description: >
       Typed, async-first process execution from a curated catalogue of
@@ -768,7 +735,6 @@ pages:
     latest_release_published_at: '2026-07-22T22:47:37Z'
     language: rust
     category: library
-    filename_prefix: docs-diesel-cte-ext-
     page_title_suffix: "diesel-cte-ext"
     description: >
       Common Table Expressions for Diesel. Builders for recursive and
@@ -781,7 +747,6 @@ pages:
     latest_release_published_at: '2026-08-23T12:59:24Z'
     language: python
     category: library
-    filename_prefix: docs-falcon-correlate-
     page_title_suffix: "Falcon Correlate"
     description: >
       Correlation IDs for Falcon web applications. One middleware,
@@ -792,7 +757,6 @@ pages:
     repo: leynos/falcon-pachinko
     language: python
     category: library
-    filename_prefix: docs-falcon-pachinko-
     page_title_suffix: "Falcon Pachinko"
     description: >
       Falcon extension for structured WebSocket routing and event
@@ -805,7 +769,6 @@ pages:
     repo: leynos/femtologging
     language: python
     category: library
-    filename_prefix: docs-femtologging-
     page_title_suffix: "femtologging"
     description: >
       Hybrid Python/Rust logging library that channels picologging’s
@@ -819,7 +782,6 @@ pages:
     latest_release_published_at: '2026-08-24T00:38:43Z'
     language: rust
     category: library
-    filename_prefix: docs-monotony-
     page_title_suffix: "Monotony"
     description: >
       Low-dependency Rust microcrate for injecting monotonic clocks.
@@ -832,7 +794,6 @@ pages:
     latest_release_published_at: '2026-09-04T19:19:30Z'
     language: rust
     category: library
-    filename_prefix: docs-ortho-config-
     page_title_suffix: "Ortho Config"
     description: >
       Configuration engine inspired by esbuild’s ergonomics—one schema, many
@@ -841,14 +802,14 @@ pages:
 
   pg-embedded-setup-unpriv:
     # The library was renamed at v0.9.0. The key, the repository, and the
-    # filename prefix keep the old name so that published URLs still resolve.
+    # output slug keep the old name.
     label: "pgtestkit"
     repo: leynos/pg-embed-setup-unpriv
     latest_release: v0.9.1
     latest_release_published_at: '2026-12-23T09:21:11Z'
     language: rust
     category: library
-    filename_prefix: docs-pg-embedded-
+    output_slug: docs/pg-embedded
     page_title_suffix: "pgtestkit"
     description: >
       PostgreSQL fixtures for Rust tests. Start a real server for a test, or
@@ -862,7 +823,6 @@ pages:
     latest_release_published_at: '2026-12-19T12:57:34Z'
     language: rust
     category: library
-    filename_prefix: docs-rstest-bdd-
     page_title_suffix: "rstest-bdd"
     description: >
       Behavior-driven testing macros layered on top of `rstest`. Narrative
@@ -873,7 +833,6 @@ pages:
     repo: leynos/simulacat
     language: python
     category: library
-    filename_prefix: docs-simulacat-
     page_title_suffix: "Simulacat"
     description: >
       pytest fixtures that run tests against a local, stateful GitHub API
@@ -885,7 +844,6 @@ pages:
     repo: leynos/simulacat-core
     language: typescript
     category: library
-    filename_prefix: docs-simulacat-core-
     page_title_suffix: "Simulacat Core"
     description: >
       The stateful mock GitHub REST and GraphQL engine behind Simulacat,
@@ -896,7 +854,7 @@ pages:
     repo: leynos/spycatcher-harness
     language: rust
     category: library
-    filename_prefix: docs-spycatcher-
+    output_slug: docs/spycatcher
     page_title_suffix: "Spycatcher Harness"
     description: >
       Record/replay HTTP proxy for OpenAI-compatible chat APIs. Captures
@@ -907,7 +865,6 @@ pages:
     repo: leynos/tei-rapporteur
     language: rust
     category: library
-    filename_prefix: docs-tei-rapporteur-
     page_title_suffix: "TEI Rapporteur"
     description: >
       Podcast-grade TEI P5: a Rust data model with parser and emitter,
@@ -918,7 +875,6 @@ pages:
     repo: leynos/theoremc
     language: rust
     category: library
-    filename_prefix: docs-theoremc-
     page_title_suffix: "theoremc"
     description: >
       Formally verified theorems as engineering artefacts. A `theorem_file!`
@@ -930,7 +886,6 @@ pages:
     repo: leynos/wildside-engine
     language: rust
     category: library
-    filename_prefix: docs-wildside-engine-
     page_title_suffix: "Wildside Engine"
     description: >
       The recommendation engine behind Wildside. Domain model, OSM and
@@ -943,7 +898,6 @@ pages:
     latest_release_published_at: '2026-04-06T01:16:19Z'
     language: rust
     category: library
-    filename_prefix: docs-wireframe-
     page_title_suffix: "Wireframe"
     description: >
       Framework for building binary protocol servers and clients in
@@ -955,7 +909,6 @@ pages:
     repo: leynos/zamburak
     language: rust
     category: library
-    filename_prefix: docs-zamburak-
     page_title_suffix: "Zamburak"
     description: >
       Prompt-injection defence for tool-using agents. Capability-based
@@ -968,7 +921,6 @@ pages:
     repo: leynos/axinite
     language: rust
     category: app
-    filename_prefix: docs-axinite-
     page_title_suffix: "Axinite"
     description: >
       Local-first personal AI assistant. REPL, web gateway, webhooks,
@@ -979,7 +931,6 @@ pages:
     repo: leynos/corbusier
     language: rust
     category: app
-    filename_prefix: docs-corbusier-
     page_title_suffix: "Corbusier"
     description: >
       AI agent orchestration that keeps canonical conversation and task
@@ -991,7 +942,6 @@ pages:
     repo: leynos/episodic
     language: python
     category: app
-    filename_prefix: docs-episodic-
     page_title_suffix: "Episodic"
     description: >
       Agentic podcast studio. Turns heterogeneous sources into scripted,
@@ -1002,7 +952,6 @@ pages:
     repo: leynos/gauss
     language: rust
     category: app
-    filename_prefix: docs-gauss-
     page_title_suffix: "Gauss"
     description: >
       Vector illustration with pervasive accessibility and scriptability.
@@ -1014,7 +963,6 @@ pages:
     repo: leynos/ghillie
     language: python
     category: app
-    filename_prefix: docs-ghillie-
     page_title_suffix: "Ghillie"
     description: >
       Estate-level status reporting. Ingests GitHub activity through a
@@ -1025,7 +973,6 @@ pages:
     repo: leynos/mxd
     language: rust
     category: app
-    filename_prefix: docs-mxd-
     page_title_suffix: "mxd"
     description: >
       Hotline-style daemon for joyful file-sharing and retro chat. Tokio,
@@ -1036,7 +983,7 @@ pages:
     repo: leynos/repovec-appliance
     language: rust
     category: app
-    filename_prefix: docs-repovec-
+    output_slug: docs/repovec
     page_title_suffix: "Repovec Appliance"
     description: >
       Self-hosted appliance that indexes private repositories into a
@@ -1049,7 +996,6 @@ pages:
     doc_path: docs/developers-guide.md
     language: typescript
     category: app
-    filename_prefix: docs-velocetty-
     page_title_suffix: "Velocetty"
     description: >
       Modern, extensible terminal built on open web standards. A Hyper fork
@@ -1061,7 +1007,6 @@ pages:
     repo: leynos/wildside
     language: rust
     category: app
-    filename_prefix: docs-wildside-
     page_title_suffix: "Wildside"
     description: >
       Serendipity for urban wanderers. Narrative walking routes from
@@ -1074,7 +1019,6 @@ pages:
     doc_path: docs/developers-guide.md
     language: rust
     category: game
-    filename_prefix: docs-lille-
     page_title_suffix: "Lille"
     description: >
       Overengineered real-time strategy. A dataflow-driven game loop built on
@@ -1085,7 +1029,6 @@ pages:
     repo: leynos/vibe-coder
     language: typescript
     category: game
-    filename_prefix: docs-vibe-coder-
     page_title_suffix: "Vibe Coder"
     description: >
       Offline-first idle strategy about shipping software. Allocate effort
@@ -1098,7 +1041,6 @@ pages:
     repo: leynos/agent-helper-scripts
     language: python
     category: skill
-    filename_prefix: docs-agent-helper-scripts-
     page_title_suffix: "agent-helper-scripts"
     description: >
       Bootstrap scripts, hooks, sub-agents, and a bundled skill collection
@@ -1109,7 +1051,7 @@ pages:
     repo: leynos/novel-ralph-skill
     language: python
     category: skill
-    filename_prefix: docs-novel-ralph-
+    output_slug: docs/novel-ralph
     page_title_suffix: "novel-ralph-skill"
     description: >
       Claude Code skill that writes novels under a Ralph Loop harness –
@@ -1120,7 +1062,6 @@ pages:
     repo: leynos/python-skill
     language: python
     category: skill
-    filename_prefix: docs-python-skill-
     page_title_suffix: "python-skill"
     description: >
       Compact Python skill catalogue for coding agents: one router, focused
@@ -1131,7 +1072,6 @@ pages:
     repo: leynos/rust-skill
     language: rust
     category: skill
-    filename_prefix: docs-rust-skill-
     page_title_suffix: "rust-skill"
     description: >
       Compact Rust skill catalogue for coding agents. Keeps the useful
@@ -1142,7 +1082,7 @@ pages:
     repo: leynos/visual-storytelling-skills
     language: python
     category: skill
-    filename_prefix: docs-visual-storytelling-
+    output_slug: docs/visual-storytelling
     page_title_suffix: "visual-storytelling-skills"
     description: >
       Agent skills for AI film production – from prose to picture.
@@ -1781,7 +1721,7 @@ sites:
       rust_floor: "1.88"
       samples_verified_on: "2026-12-19"
       repository_url: "https://github.com/leynos/rstest-bdd"
-      users_guide_url: "/docs-rstest-bdd-introduction.html"
+      users_guide_url: "/docs/rstest-bdd/introduction.html"
     nav_links:
       - label: Home
         href: /rstest-bdd/
@@ -2007,7 +1947,7 @@ sites:
       - {label: Features, href: "/pgtestkit/#features"}
       - {label: Quick start, href: "/pgtestkit/#start"}
       - {label: Examples, href: "/pgtestkit/#examples"}
-      - {label: Documentation, href: /docs-pg-embedded-introduction.html}
+      - {label: Documentation, href: /docs/pg-embedded/introduction.html}
     shared_content:
       - terms-of-use
       - privacy-policy

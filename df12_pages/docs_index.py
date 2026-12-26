@@ -1,7 +1,7 @@
 """Build and render the df12 documentation index landing page.
 
 This module takes a fully resolved :class:`~df12_pages.config.SiteConfig` and
-produces ``public/docs.html`` (or the configured output path) listing every
+produces ``public/docs/index.html`` (or the configured output path) listing every
 generated documentation bundle. It stitches together metadata, release
 information, manifest descriptions, and package links so readers can discover
 docs quickly.
@@ -15,7 +15,7 @@ Typical usage pairs the loader with a site config:
 >>> builder = DocsIndexBuilder(site)  # doctest: +SKIP
 >>> output_path = builder.run()  # doctest: +SKIP
 >>> print(output_path)  # doctest: +SKIP
-public/docs.html
+public/docs/index.html
 
 The builder reads Jinja templates from ``df12_pages/templates`` by default,
 fetches manifest descriptions as needed, and writes UTF-8 encoded HTML. Side
@@ -36,6 +36,7 @@ from markdown import markdown
 
 from ._constants import PAGE_META_TEMPLATE
 from .config import PAGE_CATEGORIES
+from .doc_addresses import bundle_dir
 from .templating import build_timestamp, template_environment
 
 if typ.TYPE_CHECKING:  # pragma: no cover - import for type hints only
@@ -192,11 +193,11 @@ def _discover_entry_href(page: PageConfig, relative_to: Path) -> str | None:
     Parameters
     ----------
     page : PageConfig
-        Fully resolved page metadata whose generated HTML files live under
-        ``page.output_dir``.
+        Fully resolved page metadata whose generated HTML files live in
+        the directory :func:`~df12_pages.doc_addresses.bundle_dir` gives.
     relative_to : Path
         Directory that serves as the reference for relative hyperlinks in the
-        docs index (typically ``public``).
+        docs index (typically ``public/docs``).
 
     Returns
     -------
@@ -207,9 +208,9 @@ def _discover_entry_href(page: PageConfig, relative_to: Path) -> str | None:
     Notes
     -----
     The function favors explicit metadata recorded in
-    ``docs-<key>.meta.json`` (via ``first_file``) and only falls back to
-    globbing the ``page.output_dir`` for ``{filename_prefix}*.html`` when that
-    metadata is absent or stale.
+    ``.df12-pages-<key>-meta.json`` (via ``first_file``) and only falls back to
+    globbing the bundle's directory for ``*.html`` when that metadata is absent
+    or stale.
     """
     meta_candidate = _read_page_metadata(page)
     if meta_candidate:
@@ -217,8 +218,8 @@ def _discover_entry_href(page: PageConfig, relative_to: Path) -> str | None:
         if rel:
             return rel
 
-    pattern = f"{page.filename_prefix}*.html"
-    files = sorted(page.output_dir.glob(pattern), key=_doc_file_score)
+    directory = bundle_dir(page.output_dir, page.output_slug)
+    files = sorted(directory.glob("*.html"), key=_doc_file_score)
     if not files:
         return None
     target = files[0]
@@ -248,7 +249,7 @@ def _read_page_metadata(page: PageConfig) -> Path | None:
     candidate = payload.get("first_file")
     if not candidate:
         return None
-    full_path = page.output_dir / candidate
+    full_path = bundle_dir(page.output_dir, page.output_slug) / candidate
     if not full_path.exists():
         return None
     return full_path

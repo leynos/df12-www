@@ -117,6 +117,46 @@ def test_fenced_code_is_left_alone() -> None:
     assert link_headings(guide, "docs/tool") == guide
 
 
+@pytest.mark.parametrize(
+    "code",
+    [
+        "    [text](#usage)",
+        "\t[text](#usage)",
+        "    first\n\n    [text](#usage)",
+        "- item\n\n        [text](#usage)",
+        "- item\n\nText.\n\n    [text](#usage)",
+        "### Example\n    [text](#usage)",
+        "Write `[text](#usage)\nand more` to link.",
+        "Write `a\n[text]: #usage\nb` to link.",
+    ],
+)
+def test_other_forms_of_code_are_left_alone(code: str) -> None:
+    """Indented code and a code span over several lines are samples too."""
+    guide = f"## Usage\n\n{code}\n\nText."
+
+    assert link_headings(guide, "docs/tool") == guide
+
+
+@pytest.mark.parametrize(
+    "prose",
+    [
+        "- item\n\n    {link}",
+        "- item\n    - nested\n\n        {link}",
+        "Text\n    {link}",
+        "    code\n{link}",
+        "- a stray ` tick\n- {link} and another `",
+        "| a stray ` | tick |\n| {link} | ` |",
+        "An escaped \\` tick, {link}, and another \\`",
+    ],
+)
+def test_prose_that_resembles_code_is_still_linked(prose: str) -> None:
+    """Indentation in a list, and unpaired backticks, do not make code."""
+    guide = f"## Usage\n\n{prose.format(link='[text](#usage)')}"
+    expected = prose.format(link="[text](/docs/tool/usage.html)")
+
+    assert link_headings(guide, "docs/tool") == f"## Usage\n\n{expected}"
+
+
 def test_a_real_introduction_is_not_mistaken_for_the_opening_prose() -> None:
     """Prose above the first section has a page of its own, named the same."""
     guide = "# Guide\n\nProse.\n\n## Introduction\n\n[top](#introduction)"
@@ -132,6 +172,34 @@ def test_a_deep_heading_is_given_its_github_anchor() -> None:
 
     assert '#### <span id="deep-detail"></span>Deep detail' in lines
     assert '#### <span id="deep-detail-1"></span>Deep detail' in lines
+
+
+@pytest.mark.parametrize(
+    ("heading", "anchor"),
+    [
+        ("Use Run", "use-run-2"),
+        ("Use", "use-2"),
+        ("Use step 1", "use-step-1-2"),
+        ("Footer", "footer-2"),
+    ],
+)
+def test_a_deep_heading_avoids_the_ids_its_page_has(heading: str, anchor: str) -> None:
+    """A deep heading never takes the id of a subsection or a page element."""
+    guide = f"## 1. Use\n\n#### {heading}\n\nText\n\n### Run\n\n[run](#run)"
+
+    linked = link_headings(guide, "docs/tool")
+
+    assert f'#### <span id="{anchor}"></span>{heading}' in linked
+    assert linked.endswith("[run](/docs/tool/use.html#use-run)")
+
+
+def test_a_link_follows_a_renumbered_deep_heading() -> None:
+    """The link and the id it names are renumbered together."""
+    guide = "## Use\n\n[detail](#use-run)\n\n#### Use Run\n\n### Run\n\nText"
+
+    linked = link_headings(guide, "docs/tool")
+
+    assert "[detail](/docs/tool/use.html#use-run-2)" in linked
 
 
 @given(titles=st.lists(st.sampled_from(["A", "a", "A!", "B c", "é"]), min_size=1))

@@ -2914,11 +2914,14 @@ split:
 - `link_headings(markdown, output_slug)` replaces each such link with the
   address of the page and anchor that hold the heading. It also gives headings
   below the third level their GitHub anchors, because the templates give them
-  none.
+  none. An anchor that the page already uses as an `id` is numbered instead, so
+  an `id` added to the page templates belongs in `PAGE_IDS` too.
 - `subsection_anchors(section)` names the third-level anchors. The page
   templates and `link_headings()` both use it, so they cannot disagree.
 
 Code is left alone, and so is a link to a heading the guide does not have.
+`prose_blocks(lines)` in `df12_pages/generator/prose_blocks.py` tells prose
+from fenced and indented code, dividing the document as Python-Markdown does.
 `tests/test_docs_addresses.py` checks the rewritten links against the built
 site.
 

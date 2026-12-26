@@ -8,6 +8,7 @@ published site.
 
 from __future__ import annotations
 
+import collections
 import re
 import typing as typ
 from pathlib import Path
@@ -167,6 +168,21 @@ def test_links_between_sections_land(
         "some guide should link to one of its subsections"
     )
     assert not broken, broken
+
+
+def test_no_section_page_repeats_an_id(sections: dict[str, BeautifulSoup]) -> None:
+    """Each link's anchor names one element, leaving aside a diagram's own ids."""
+    repeated = {}
+    for url, soup in sections.items():
+        ids = collections.Counter(
+            str(element["id"])
+            for element in soup.select("[id]")
+            if element.find_parent("svg") is None
+        )
+        if extra := [name for name, count in ids.items() if count > 1]:
+            repeated[url] = extra
+
+    assert not repeated, repeated
 
 
 def test_no_page_links_to_an_old_address(published: Path) -> None:

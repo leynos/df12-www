@@ -36,7 +36,10 @@ FENCE_LABEL_PATTERN = re.compile(
     r"^([`~]{3,})([A-Za-z0-9_+#.-]+)?(,[^\r\n]+)$", re.MULTILINE
 )
 CODEHILITE_OPEN_TAG = re.compile(r'<div class="codehilite">')
-MERMAID_BLOCK_PATTERN = re.compile(r"```mermaid[^\n]*\n(.*?)```", re.DOTALL)
+# Anchored to the line, so prose that mentions the fence does not open one.
+MERMAID_BLOCK_PATTERN = re.compile(
+    r"^[ \t]*```mermaid[^\n]*\n(.*?)^[ \t]*```", re.DOTALL | re.MULTILINE
+)
 
 
 @dc.dataclass(frozen=True)

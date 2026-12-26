@@ -2903,6 +2903,25 @@ such as the legal pages, goes to `SiteConfig.output_dir`, wherever the hub is.
 `tests/test_docs_addresses.py` checks the hub and the sub-sites' links into the
 documentation against the built site.
 
+#### Links within a guide
+
+An upstream guide is one file, and its links to its own headings use the
+anchors GitHub gives them. Splitting the guide puts those headings on several
+pages, under anchors of the generator's own.
+`df12_pages/generator/section_links.py` reconciles the two before the guide is
+split:
+
+- `link_headings(markdown, output_slug)` replaces each such link with the
+  address of the page and anchor that hold the heading. It also gives headings
+  below the third level their GitHub anchors, because the templates give them
+  none.
+- `subsection_anchors(section)` names the third-level anchors. The page
+  templates and `link_headings()` both use it, so they cannot disagree.
+
+Code is left alone, and so is a link to a heading the guide does not have.
+`tests/test_docs_addresses.py` checks the rewritten links against the built
+site.
+
 #### Fetching a document
 
 `df12_pages/generator/document_fetch.py` owns the network call.

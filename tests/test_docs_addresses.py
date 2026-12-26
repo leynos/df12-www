@@ -148,6 +148,27 @@ def test_links_into_the_documentation_land(published: Path) -> None:
     assert not broken, broken
 
 
+def test_links_between_sections_land(
+    published: Path, sections: dict[str, BeautifulSoup]
+) -> None:
+    """A guide's links to its own headings find the page and anchor."""
+    links = {
+        (url, path, fragment)
+        for url, soup in sections.items()
+        for path, fragment in _DOCS_LINK.findall(str(soup.select(".doc-prose")))
+    }
+    broken = [
+        f"{url}: /docs/{path}#{fragment}"
+        for url, path, fragment in links
+        if not _docs_link_lands(published, path, fragment)
+    ]
+
+    assert any(fragment for _, _, fragment in links), (
+        "some guide should link to one of its subsections"
+    )
+    assert not broken, broken
+
+
 def test_no_page_links_to_an_old_address(published: Path) -> None:
     """Nothing, the documentation included, links to a flat ``docs-*.html``.
 

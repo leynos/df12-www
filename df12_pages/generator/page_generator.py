@@ -42,7 +42,6 @@ from __future__ import annotations
 import dataclasses as dc
 import json
 import logging
-import re
 import typing as typ
 from pathlib import Path
 
@@ -74,6 +73,7 @@ from df12_pages.generator.renderer import (
     MermaidRenderer,
     PreparedMarkdown,
 )
+from df12_pages.generator.section_links import link_headings, subsection_anchors
 from df12_pages.generator.section_render import (
     prepare_numbered_steps,
     prepare_split_panel,
@@ -370,7 +370,8 @@ class PageContentGenerator:
         This is a command, not a query. It registers every template in
         :attr:`templates_dir` with the environment, so rendering never returns
         to the filesystem, and it compiles the document's Mermaid fences to
-        figures. What it returns is therefore safe to render anywhere.
+        figures. Links to the document's own headings are pointed at the pages
+        that will hold them. What it returns is therefore safe to render anywhere.
 
         Parameters
         ----------
@@ -393,7 +394,8 @@ class PageContentGenerator:
             If a template file cannot be read.
         """
         self._register_templates()
-        content = self.renderer.prepare_markdown(markdown, link_ref=link_ref)
+        linked = link_headings(markdown, self.page.output_slug)
+        content = self.renderer.prepare_markdown(linked, link_ref=link_ref)
         return PreparedDocument(
             sections=parse_sections(content.markdown),
             template=self.env,
@@ -626,41 +628,13 @@ class PageContentGenerator:
             return []
 
         blocks: list[dict[str, str]] = []
-        used: set[str] = set()
-        for idx, sub in enumerate(section.subsections, start=1):
-            anchor = self._section_anchor(section.slug, sub.title, idx, used)
+        anchors = subsection_anchors(section)
+        for sub, anchor in zip(section.subsections, anchors, strict=True):
             html = self.renderer.markdown(
                 sub.markdown, figures=figures, link_ref=link_ref
             )
             blocks.append({"title": sub.title, "anchor": anchor, "html": html})
         return blocks
-
-    def _section_anchor(
-        self, section_slug: str, title: str, index: int, used: set[str]
-    ) -> str:
-        """Return a unique anchor combining section slug, slugified title, and index."""
-        base_title = self._slugify(title)
-        if base_title:
-            base = f"{section_slug}-{base_title}"
-        else:
-            base = f"{section_slug}-part-{index}"
-        return self._unique_anchor(base, used)
-
-    @staticmethod
-    def _unique_anchor(base: str, used: set[str]) -> str:
-        """Return a unique anchor, appending numeric suffixes and mutating ``used``."""
-        candidate = base
-        suffix = 2
-        while candidate in used:
-            candidate = f"{base}-{suffix}"
-            suffix += 1
-        used.add(candidate)
-        return candidate
-
-    @staticmethod
-    def _slugify(value: str) -> str:
-        """Convert a string into a lowercase hyphen-separated slug."""
-        return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
 
     @staticmethod
     def _clean_nav_label(label: str) -> str:

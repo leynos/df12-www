@@ -69,6 +69,17 @@ def test_mermaid_fence_falls_back_to_code_block(
     assert 'data-language="mermaid"' in html
 
 
+def test_prose_that_mentions_a_fence_is_not_a_diagram() -> None:
+    """Only a fence that starts its line opens a diagram."""
+    mermaid = _CountingMermaid()
+    text = f"It extracts every ` ```mermaid ` block.\n\n{SAMPLE_MARKDOWN}"
+
+    html = HtmlContentRenderer(mermaid=mermaid).markdown(text)
+
+    assert mermaid.sources == ["flowchart LR\n  A --> B\n"]
+    assert '<figure class="doc-mermaid">' in html
+
+
 def test_multiple_diagrams_each_rendered(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every mermaid fence in a document is replaced independently."""
     calls: list[str] = []

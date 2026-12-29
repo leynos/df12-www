@@ -12,7 +12,7 @@
   {'name': 'ping_pong', 'layer': 'Middleware', 'note': 'Typed Ping and Pong messages, with a Transform that maps one to the other and a logging layer. The pattern this site’s samples follow.', 'walkthrough': true},
   {'name': 'packet_enum', 'layer': 'Routing', 'note': 'An enum of packet variants, with handlers dispatched on the variant received and containers such as HashMap in the payload.'},
   {'name': 'metadata_routing', 'layer': 'Routing', 'note': 'Routing from a small frame header that carries the message ID and flags.'},
-  {'name': 'hotline_codec', 'layer': 'Codec', 'note': 'Hotline framing: a 20-byte header with big-endian lengths and a transaction ID. The protocol mxd speaks.'},
+  {'name': 'fixed_header_codec', 'layer': 'Codec', 'note': 'A custom 20-byte header with big-endian lengths, a transaction ID and eight reserved bytes.'},
   {'name': 'mysql_codec', 'layer': 'Codec', 'note': 'MySQL framing: a 3-byte little-endian payload length and a 1-byte sequence number.'},
   {'name': 'resp_codec', 'layer': 'Codec', 'note': 'A minimal parser and encoder for a subset of the Redis serialization protocol: simple strings, integers, bulk strings, and arrays. Payloads travel in bulk strings.'},
   {'name': 'async_stream', 'layer': 'Streaming', 'note': 'Builds a Response::Stream of five frames with the async-stream crate: the shape a route_response handler returns. The example consumes it by hand.', 'walkthrough': true},

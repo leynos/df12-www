@@ -30,7 +30,7 @@ async fn serve() -> std::io::Result<(SocketAddr, oneshot::Receiver<Hello>)> {
 
     // ANCHOR: server
     let server = WireframeServer::new(|| -> WireframeApp {
-        let echo: Handler<Envelope> = Arc::new(|_: &Envelope| Box::pin(async {}));
+        let echo: Handler<Envelope> = Arc::new(|_: &Envelope, _| Box::pin(async {}));
         WireframeApp::default().route(1, echo).expect("route 1")
     })
     .with_preamble::<Hello>()

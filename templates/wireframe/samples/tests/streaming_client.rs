@@ -82,7 +82,7 @@ impl WireframeProtocol for Plotter {
 // ANCHOR: handler
 /// Answer a plot request with three rows.
 fn plot() -> ResponseHandler<Envelope> {
-    Arc::new(|_request: &Envelope| {
+    Arc::new(|_request: &Envelope, _| {
         Box::pin(async {
             let ops = ["move", "draw", "blank"]
                 .map(|op| Ok(Envelope::new(PLOT, None, op.as_bytes().to_vec())));

@@ -7,7 +7,7 @@ description = "Every code sample on the df12 wireframe site, compiled and run ag
 
 # ANCHOR: deps
 [dependencies]
-wireframe = { version = "=0.4.0-alpha1", features = ["pool", "testkit"] }
+wireframe = { version = "=0.4.0-alpha2", features = ["pool", "testkit"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "test-util", "time"] }
 async-trait = "0.1.89"
 bincode = "2.0.1"

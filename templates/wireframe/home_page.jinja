@@ -111,7 +111,7 @@
         <h3>Any wire format, one trait</h3>
         <p><code>FrameCodec</code> describes any wire format: how to cut frames, where the payload sits, and where a correlation ID lives.</p>
         <ul class="wf-bento__list">
-          <li><strong>Hotline</strong><span>20-byte header, big-endian lengths, a transaction ID</span></li>
+          <li><strong>Fixed header</strong><span>20-byte header, big-endian lengths, a transaction ID</span></li>
           <li><strong>MySQL</strong><span>3-byte little-endian length, 1-byte sequence number</span></li>
           <li><strong>RESP</strong><span>Simple strings, integers, bulk strings, and arrays</span></li>
         </ul>
@@ -121,7 +121,7 @@
       <a class="wf-bento__cell" href="/wireframe/guides/middleware/">
         <span class="wf-bento__icon">{{ ui.icon('gates') }}</span>
         <h3>Answer in middleware</h3>
-        <p>A <code>Transform</code> wraps <code>route</code> and <code>route_response</code> handlers. Setup and teardown hooks carry per-connection state.</p>
+        <p>A <code>Transform</code> wraps <code>route</code> and <code>route_response</code> handlers. Both handlers and middleware can borrow the accepted preamble and the state created at connection setup.</p>
       </a>
       <a class="wf-bento__cell wf-bento__cell--raised" href="/wireframe/guides/streaming/">
         <span class="wf-bento__icon">{{ ui.icon('pulses') }}</span>
@@ -163,7 +163,7 @@
   <div class="wf-shell wf-band__grid">
     <div>
       <h2 id="mxd-title">Already carrying traffic</h2>
-      <p>mxd, df12&rsquo;s Hotline server, depends on wireframe {{ mxd_wireframe_version }}. Its transport adapter frames and routes the Hotline protocol; its domain crate never imports wireframe. Hotline&rsquo;s framing ships with wireframe too, as a worked codec example.</p>
+      <p>mxd, df12&rsquo;s Hotline server, depends on wireframe {{ mxd_wireframe_version }}. Its transport adapter frames and routes the Hotline protocol; its domain crate never imports wireframe.</p>
       <a class="wf-arrow-link" href="/mxd/">Read about mxd {{ ui.icon('arrow-right') }}</a>
     </div>
     <dl class="wf-band__facts">
@@ -179,7 +179,7 @@
     <div>
       <h2 id="install-title">Add it to Cargo.toml</h2>
       <p>The sample crate&rsquo;s dependencies, exactly as compiled, on Rust {{ rust_minimum }} or newer. <code>pool</code> and <code>testkit</code> are opt-in features; <code>metrics</code> and the bincode serializer are on by default.</p>
-      {% call ui.callout('warning', 'Pin the exact version during the alpha') %}<p>One alpha may change what the last one offered, so the dependency names <code>={{ wireframe_version }}</code>. Moving from 0.3.0? <a href="{{ source_base }}/docs/v0-4-0-migration-guide.md">The migration guide</a> lists every change to act on, including those that still compile.</p>{% endcall %}
+      {% call ui.callout('warning', 'Pin the exact version during the alpha') %}<p>One alpha may change what the last one offered, so the dependency names <code>={{ wireframe_version }}</code>. Upgrade <code>wireframe_testing</code> alongside <code>wireframe</code>. Moving from 0.3.0 or alpha1? <a href="{{ source_base }}/docs/v0-4-0-migration-guide.md">The migration guide</a> lists every change to act on, including those that still compile.</p>{% endcall %}
       <div class="wf-install__actions">{{ ui.button('Get started', '/wireframe/getting-started/') }}</div>
     </div>
     <div class="wf-install__code">

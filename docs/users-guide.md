@@ -340,8 +340,8 @@ For implementation detail rather than usage guidance, switch to the
 
 Wireframe's documentation begins at [/wireframe/](/wireframe/). It is for
 developers building a binary protocol server or client in Rust with the
-wireframe library. The site documents wireframe 0.4.0-alpha1, which is not yet
-published, and its claims are checked against that alpha's source.
+wireframe library. The site documents wireframe 0.4.0-alpha2, published on
+28 December 2026.
 
 ### 8.1. Where to start
 
@@ -361,8 +361,7 @@ file, it shows the lines between a named anchor. Illustrations of an API's
 shape are labelled as illustrations and are not drawn from that package.
 
 Maintainers can compile and run the package with `make wireframe-samples`. The
-package pins `wireframe = "=0.4.0-alpha1"`, so the target requires that release
-to be published.
+package pins `wireframe = "=0.4.0-alpha2"` from crates.io.
 
 ### 8.3. Plate playback
 
@@ -401,10 +400,9 @@ script, the code is still selectable text in a region that a keyboard can reach.
 
 ### 8.5. Release status
 
-Wireframe 0.4.0-alpha1 is targeted for release on 2 December 2026. It is not
-yet published, so the pages describe that date as a target. Links to the
-library's source and API reference point at the `v0.4.0-alpha1` tag and at
-docs.rs, and they resolve once the release exists.
+The source links point to the `v0.4.0-alpha2` tag. The API reference on docs.rs
+covers the same release. When upgrading, pin `wireframe_testing` to the same
+version as `wireframe`.
 
 ## 9. pgtestkit
 

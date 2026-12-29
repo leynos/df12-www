@@ -19,7 +19,7 @@ const LOGIN: u32 = 1;
 const TELEMETRY: u32 = 2;
 
 fn handler(name: &'static str) -> Handler<Envelope> {
-    Arc::new(move |env: &Envelope| {
+    Arc::new(move |env: &Envelope, _| {
         let id = env.id();
         Box::pin(async move { println!("{name} handled message {id}") })
     })
@@ -86,7 +86,7 @@ impl Packet for Stroke {
 type StrokeApp = WireframeApp<BincodeSerializer, (), Stroke>;
 
 fn stroke_scope(received: Arc<Mutex<Option<Stroke>>>) -> wireframe::Result<StrokeApp> {
-    let draw: Handler<Stroke> = Arc::new(move |stroke: &Stroke| {
+    let draw: Handler<Stroke> = Arc::new(move |stroke: &Stroke, _| {
         *received.lock().expect("record stroke") = Some(Stroke {
             opcode: stroke.opcode,
             tag: stroke.tag,

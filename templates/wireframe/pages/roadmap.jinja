@@ -33,8 +33,10 @@
     <section class="wf-horizon wf-horizon--next" aria-labelledby="changed">
       <p class="wf-label">Since 0.3.0</p>
       <h2 id="changed">What to act on</h2>
-      <p>The <a href="{{ source_base }}/docs/v0-4-0-migration-guide.md">migration guide</a> lists every change. The ones most likely to surprise are those that still compile.</p>
+      <p>The <a href="{{ source_base }}/docs/v0-4-0-migration-guide.md">migration guide</a> lists every change. If you already use alpha1, start with the <a href="{{ source_base }}/docs/v0-4-0-migration-guide.md#upgrading-from-alpha1">alpha2 upgrade steps</a>. Upgrade both crates together.</p>
       <ul>
+        <li><strong>Connection views.</strong> Add a <code>ConnectionView</code> argument to handlers and setup callbacks. Middleware now takes <code>ServiceRequest&lt;'_&gt;</code>. Setup must handle <code>PushError::QueueFull</code> because the queue cannot drain until setup finishes.</li>
+        <li><strong>Ordered follow-ups.</strong> Review exhaustive matches on <code>Response</code>. A reply can now carry follow-up frames and request a graceful close.</li>
         <li><strong>A prepared application.</strong> <code>WireframeServer::new</code> calls its factory once per server run and shares the prepared application across connections. Per-connection state moves to <code>on_connection_setup</code>; <code>WireframeServer::from_app</code> takes an application already built, and <code>spawn</code> returns a <code>ServerShutdown</code>.</li>
         <li><strong>Preamble deadlines.</strong> The preamble read has a 10-second default deadline, a preamble that encodes to no bytes reads nothing at all, and an error from the success handler now closes the connection.</li>
         <li><strong>Bounded, exact decoding.</strong> The bundled bincode decoders cap peer-declared lengths at 16&nbsp;MiB for messages and 1&nbsp;KiB for preambles, and trailing bytes after an envelope are a decoding error.</li>

@@ -154,7 +154,7 @@ fn the_defaults_are_small_and_explicit() {
 async fn a_custom_codec_survives_one_byte_reads() {
     // ANCHOR: install
     let codec = TagCodec::new(4096);
-    let echo: Handler<Envelope> = Arc::new(|_: &Envelope| Box::pin(async {}));
+    let echo: Handler<Envelope> = Arc::new(|_: &Envelope, _| Box::pin(async {}));
     let app: WireframeApp<_, _, Envelope, TagCodec> = WireframeApp::<BincodeSerializer>::new()
         .expect("builder")
         .with_codec(codec.clone())

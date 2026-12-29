@@ -10,8 +10,8 @@ taught, how the identity was applied, and how the code and art were made.
 
 ## Sources and release status
 
-Every claim describes wireframe 0.4.0-alpha1, tagged on 2 December 2026, unless
-the page labels it as history. The sources are, in order of authority:
+Every claim describes wireframe 0.4.0-alpha2, tagged on 28 December 2026,
+unless the page labels it as history. The sources are, in order of authority:
 
 1. The library's source, which settles any disagreement.
 2. The sample crate under `templates/wireframe/samples/`, which compiles and
@@ -30,6 +30,14 @@ The API reference is docs.rs (`docs_url`) rather than a transcription, because
 rustdoc is generated from the release and cannot drift from it.
 
 ### Release status
+
+The `v0.4.0-alpha2` tag points to `109b9b67`. Both `wireframe` and
+`wireframe_testing` were published on 28 December 2026. The samples now take
+the connection view in handlers and setup, and name the request lifetime in
+middleware. All 33 tests passed against crates.io with Rust 1.101.0 on
+29 December 2026.
+
+#### Previous release
 
 wireframe 0.4.0-alpha1 was published on 2 December 2026: the `v0.4.0-alpha1`
 tag, its GitHub pre-release, and the `wireframe` and `wireframe_testing` crates
@@ -283,7 +291,7 @@ users' guide ("Replies are serial") and its changelog entry for #874.
 ## Code panels and verification
 
 Every working example is cut from `templates/wireframe/samples/`, a Cargo
-package that depends on `wireframe = "=0.4.0-alpha1"`. A panel is
+package that depends on `wireframe = "=0.4.0-alpha2"`. A panel is
 `code.code(file, anchor)`, which includes the file and keeps the lines between
 `// ANCHOR: name` and `// ANCHOR_END: name` (or `#` in TOML), the mdBook
 convention. Each panel's bar says "Working example" in words, as the
@@ -308,7 +316,7 @@ Two samples were rewritten for the release (`production.rs`'s shutdown and
 preamble tests, and `streaming_client.rs`'s server, now a `route_response`
 handler), and `streaming.rs` gained a server push. When the release moves, bump
 the crate and `template_vars` together, rerun the samples, re-read each "In
-0.4.0-alpha1" callout against the new release, and update the verification date.
+0.4.0-alpha2" callout against the new release, and update the verification date.
 
 Some samples are not rendered at all, and exist to hold a page's claim to code
 that ran: a rejected preamble closes, a client that never sends its preamble is
@@ -502,11 +510,11 @@ The header toggle stops the journey rail and all plates for WCAG 2.2 SC 2.2.2.
 
 The copy distinguishes three targets, and each claim names its own:
 
-| Target                       | Evidence                                                                                        | Used for                                             |
-| ---------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| 0.3.0, released              | crates.io                                                                                       | mxd's dependency; the migration starting point       |
-| 0.4.0-alpha1                 | Library source at `9408f167` (wireframe PR #873). The samples ran against it on 2 December 2026 | Every guide, working example, and roadmap entry      |
-| Proposals, RFCs 0003 to 0009 | `docs/rfcs/rfc-000N-*.md` at `9408f167`, each "Status: proposed". Roadmap phase 21 is unticked  | Proposal labels, links, and concept-artwork captions |
+| Target                       | Evidence                                                                                       | Used for                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 0.3.0, released              | crates.io                                                                                      | mxd's dependency; the migration starting point       |
+| 0.4.0-alpha2                 | Library source at `109b9b67`. The samples ran against the published crate on 29 December 2026  | Every guide, working example, and roadmap entry      |
+| Proposals, RFCs 0003 to 0009 | `docs/rfcs/rfc-000N-*.md` at `109b9b67`, each "Status: proposed". Roadmap phase 21 is unticked | Proposal labels, links, and concept-artwork captions |
 
 Until 1 December 2026 the copy described a candidate, `cd634074`, with asides
 for what main at `7351347` had changed since. The release contains `7351347`

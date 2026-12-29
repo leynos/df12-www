@@ -87,7 +87,7 @@ async fn handlers_receive_the_whole_message() {
     // ANCHOR: enable
     let received = Arc::new(Mutex::new(Vec::new()));
     let handler_received = Arc::clone(&received);
-    let echo: Handler<Envelope> = Arc::new(move |env: &Envelope| {
+    let echo: Handler<Envelope> = Arc::new(move |env: &Envelope, _| {
         *handler_received.lock().expect("record request") = env.payload_bytes().to_vec();
         Box::pin(async {})
     });

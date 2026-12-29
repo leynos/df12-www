@@ -7,7 +7,7 @@
 {% set plate_key = '16' %}
 {% block article_body %}
 <section aria-labelledby="enable"><h2 id="enable">Turn fragmentation on</h2>
-<p>A frame has a size limit, 1,024 bytes by default, and some messages are larger. Fragmentation splits an oversized payload into fragments that each fit a frame, then rejoins them on the far side before protocol message assembly. It is off by default. <code>enable_fragmentation()</code> derives a configuration from the frame limit: messages up to sixteen frames&rsquo; worth (16&nbsp;KiB by default), partial messages evicted after 30 seconds, and caps on how much a peer can leave unfinished. Both ends must speak this format, and <code>WireframeClient</code> does not: a client talking to a fragmenting server sees <code>FRAG</code> payloads.</p>
+<p>A frame has a size limit, 1,024 bytes by default, and some messages are larger. Fragmentation splits an oversized payload into fragments that each fit a frame, then rejoins them on the far side before protocol message assembly. It is off by default. <code>enable_fragmentation()</code> derives a configuration from the frame limit: messages up to sixteen frames&rsquo; worth (16&nbsp;KiB by default), partial messages evicted after 30 seconds, and caps on how much a peer can leave unfinished. Enable fragmentation on both ends, including the <code>WireframeClient</code> builder.</p>
 {{ code.code('tests/large_messages.rs', 'budgets', title='large_messages.rs · explicit budgets') }}
 {{ code.code('tests/large_messages.rs', 'enable', title='large_messages.rs · fragmentation on') }}
 <p>The layering is fixed. Outbound, a reply is fragmented, then each fragment is serialized, wrapped by the codec, passed to <code>before_send</code>, and encoded, so each fragment is its own frame. Streamed frames are fragmented the same way. Pushes and stream terminators are already codec frames, and skip it. Inbound, each frame is decoded and deserialized as an envelope, then fragments are reassembled before protocol message assembly. Each fragment carries a <code>FragmentHeader</code> (message ID, index, and a last-fragment flag) behind a <code>FRAG</code> marker.</p>
@@ -41,7 +41,7 @@
 <tr><td>Hard cap</td><td>Buffered bytes exceed the smaller aggregate cap</td><td>The connection closes</td></tr>
 </tbody></table></div>
 {{ ui.plate('17') }}
-<p>Read pacing and the hard cap count partial fragments, buffered assemblies, queued body chunks, and completed messages waiting behind a live body. Even with message assembly off, fragments count towards those limits.</p>
+<p>Read pacing and the hard cap count partial fragments, buffered assemblies, queued body chunks, and completed messages waiting behind a live body. Even with message assembly off, fragments count towards those limits. Each buffered partial message costs another 64 bytes against aggregate budgets, even with an empty payload. Streaming partials avoid that charge, but queued chunks still count.</p>
 <p>A message&rsquo;s size includes first-frame metadata plus the accumulated body. The effective limit is the smaller of <code>max_message_size</code> and <code>bytes_per_message</code>. On the first frame, a larger declared body length counts in place of the body received so far. Continuations are checked against the cap as they arrive. See <a href="{{ source_base }}/docs/v0-4-0-migration-guide.md#the-per-message-size-cap-counts-retained-metadata">the migration guide&rsquo;s size-cap changes</a>.</p>
 </section>
 {% endblock %}

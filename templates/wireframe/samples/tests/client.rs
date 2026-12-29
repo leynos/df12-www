@@ -21,7 +21,7 @@ use wireframe::{
 
 async fn echo_server() -> SocketAddr {
     let factory = || -> WireframeApp {
-        let echo: Handler<Envelope> = Arc::new(|_: &Envelope| Box::pin(async {}));
+        let echo: Handler<Envelope> = Arc::new(|_: &Envelope, _| Box::pin(async {}));
         WireframeApp::new()
             .and_then(|app| app.route(1, echo))
             .expect("an echo app")

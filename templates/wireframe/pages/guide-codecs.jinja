@@ -25,7 +25,7 @@
 <p><code>with_codec</code> swaps the codec and changes the application&rsquo;s type. wireframe clones the codec for each connection, so a codec that keeps state, such as a sequence counter, should make sure a clone starts fresh.</p>
 {{ code.code('tests/codec.rs', 'install', title='codec.rs · with_codec') }}
 <p>The sample then feeds an encoded request through the testkit one byte at a time. The decoder returns nothing until a whole frame has arrived, and the reply comes back intact.</p>
-<p>wireframe ships three worked codecs in its repository, for Hotline, MySQL, and the Redis serialization protocol (RESP). They are listed on <a href="/wireframe/examples/">the examples page</a>. The Hotline and MySQL codecs are also reachable from <code>wireframe::codec::examples</code>, though that module is hidden from the API reference.</p>
+<p>wireframe ships three worked codecs in its repository, for a custom fixed header, MySQL, and the Redis serialization protocol (RESP). They are listed on <a href="/wireframe/examples/">the examples page</a>. The fixed-header and MySQL codecs are also reachable from <code>wireframe::codec::examples</code>, though that module is hidden from the API reference.</p>
 </section>
 
 <section aria-labelledby="preamble"><h2 id="preamble">Read a preamble first</h2>

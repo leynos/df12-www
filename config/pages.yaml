@@ -1920,24 +1920,24 @@ sites:
       # version; `make wireframe-samples` runs it. Move these together with
       # that crate's Cargo.toml, after the samples pass, and update the
       # verification date and toolchain.
-      wireframe_version: "0.4.0-alpha1"
-      wireframe_tag: "v0.4.0-alpha1"
+      wireframe_version: "0.4.0-alpha2"
+      wireframe_tag: "v0.4.0-alpha2"
       # True once the tag and crates exist, which they have since
-      # 2 December 2026; false makes pages call the date below a target. A
+      # 28 December 2026; false makes pages call the date below a target. A
       # test holds it to the sample crate's lockfile.
       wireframe_published: true
-      wireframe_released: "2 December 2026"
+      wireframe_released: "28 December 2026"
       # What `samples_verified_on` ran against, as a phrase in running text.
-      samples_verified_against: "wireframe 0.4.0-alpha1"
+      samples_verified_against: "wireframe 0.4.0-alpha2"
       # The crate's declared minimum, enforced upstream by a weekly build.
       rust_minimum: "1.95"
-      rust_verified: "1.100.1"
-      samples_verified_on: "2026-12-02"
+      rust_verified: "1.101.0"
+      samples_verified_on: "2026-12-29"
       # mxd moves on its own schedule, so its claims do not follow the release.
       mxd_wireframe_version: "0.3.0"
       repository_url: "https://github.com/leynos/wireframe"
-      source_base: "https://github.com/leynos/wireframe/blob/v0.4.0-alpha1"
-      docs_url: "https://docs.rs/wireframe/0.4.0-alpha1/wireframe/"
+      source_base: "https://github.com/leynos/wireframe/blob/v0.4.0-alpha2"
+      docs_url: "https://docs.rs/wireframe/0.4.0-alpha2/wireframe/"
     nav_links:
       - {label: Overview, href: /wireframe/}
       - {label: Get started, href: /wireframe/getting-started/}

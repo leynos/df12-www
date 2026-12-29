@@ -20,7 +20,7 @@
 </section>
 
 <section aria-labelledby="answer"><h2 id="answer">Route and answer</h2>
-<p>A route maps a message ID to a handler. A handler is an <code>Arc</code>&rsquo;d closure that receives a reference to the envelope and returns a boxed future of <code>()</code>. It can inspect the request, log it, or hand work elsewhere, but it does not return the reply. A handler registered with <code>route_response</code> does; <a href="/wireframe/guides/streaming/#response">the streaming guide</a> covers it.</p>
+<p>A route maps a message ID to a handler. A handler is an <code>Arc</code>&rsquo;d closure that receives a reference to the envelope and a <code>ConnectionView</code>. This example ignores the view with <code>_</code> and returns a boxed future of <code>()</code>. It can inspect the request, log it, or hand work elsewhere, but it does not return the reply. A handler registered with <code>route_response</code> does; <a href="/wireframe/guides/streaming/#response">the streaming guide</a> covers it.</p>
 <p>Replies are written in middleware. Each route&rsquo;s handler is wrapped in a <code>HandlerService</code>, and the default service answers with the request&rsquo;s own payload, so an unwrapped route is an echo. A middleware layer calls the inner service, then replaces the reply&rsquo;s bytes.</p>
 {{ code.code('tests/first_server.rs', 'middleware', title='first_server.rs · the reply') }}
 <p>With the middleware in place, the application is a route and a wrap. <code>WireframeApp::new()</code> is fallible, as are <code>route</code> and <code>wrap</code>, so the whole chain returns <code>wireframe::Result</code>.</p>

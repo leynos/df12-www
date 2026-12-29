@@ -39,7 +39,7 @@ where
 {
     type Error = Infallible;
 
-    async fn call(&self, req: ServiceRequest) -> Result<ServiceResponse, Infallible> {
+    async fn call(&self, req: ServiceRequest<'_>) -> Result<ServiceResponse, Infallible> {
         self.tallied.fetch_add(1, Ordering::Relaxed);
         self.inner.call(req).await
     }
@@ -93,7 +93,7 @@ where
     type Error = Infallible;
 
     // ANCHOR: upgrade
-    async fn call(&self, mut req: ServiceRequest) -> Result<ServiceResponse, Infallible> {
+    async fn call(&self, mut req: ServiceRequest<'_>) -> Result<ServiceResponse, Infallible> {
         if matches!(PointV2::from_bytes(req.frame()), Ok((_, read)) if read == req.frame().len()) {
             return self.inner.call(req).await;
         }
@@ -132,14 +132,14 @@ struct Link {
 type LinkApp = WireframeApp<BincodeSerializer, Link, Envelope>;
 
 fn scope(tallied: Arc<AtomicUsize>, closed: Arc<AtomicUsize>) -> wireframe::Result<LinkApp> {
-    let points: Handler<Envelope> = Arc::new(|_: &Envelope| Box::pin(async {}));
+    let points: Handler<Envelope> = Arc::new(|_: &Envelope, _| Box::pin(async {}));
     let app: WireframeApp = WireframeApp::new()?
         .route(5, points)?
         .wrap(UpgradePoints)?
         .wrap(Tally { tallied })?;
     // ANCHOR: lifecycle
     let app = app
-        .on_connection_setup(|| async {
+        .on_connection_setup(|_| async {
             let link = Link::default();
             link.opened.fetch_add(1, Ordering::Relaxed);
             link
@@ -250,7 +250,7 @@ impl WireframeProtocol for Stamped {
 
 #[tokio::test]
 async fn before_send_reaches_routed_replies() {
-    let echo: Handler<Envelope> = Arc::new(|_: &Envelope| Box::pin(async {}));
+    let echo: Handler<Envelope> = Arc::new(|_: &Envelope, _| Box::pin(async {}));
     let app: WireframeApp = WireframeApp::new()
         .expect("builder")
         .route(1, echo)

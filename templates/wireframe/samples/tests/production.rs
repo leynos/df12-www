@@ -61,7 +61,7 @@ async fn round_trip(stream: &mut TcpStream) {
 }
 
 fn echo_app() -> WireframeApp {
-    let echo: Handler<Envelope> = Arc::new(|_: &Envelope| Box::pin(async {}));
+    let echo: Handler<Envelope> = Arc::new(|_: &Envelope, _| Box::pin(async {}));
     app().route(1, echo).expect("route 1")
 }
 

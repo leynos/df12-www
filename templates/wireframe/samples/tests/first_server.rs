@@ -40,7 +40,7 @@ where
 {
     type Error = Infallible;
 
-    async fn call(&self, req: ServiceRequest) -> Result<ServiceResponse, Infallible> {
+    async fn call(&self, req: ServiceRequest<'_>) -> Result<ServiceResponse, Infallible> {
         let ping = Ping::from_bytes(req.frame()).map(|(msg, _)| msg).ok();
         let mut response = self.inner.call(req).await?;
         if let Some(ping) = ping {
@@ -66,7 +66,7 @@ impl Transform<HandlerService<Envelope>> for AnswerPings {
 
 // ANCHOR: app
 fn build_app() -> wireframe::Result<WireframeApp> {
-    let handler: Handler<Envelope> = Arc::new(|env: &Envelope| {
+    let handler: Handler<Envelope> = Arc::new(|env: &Envelope, _| {
         let id = env.id();
         Box::pin(async move { println!("routed message {id}") })
     });

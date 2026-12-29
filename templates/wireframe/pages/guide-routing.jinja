@@ -7,7 +7,7 @@
 {% set plate_key = '07' %}
 {% block article_body %}
 <section aria-labelledby="register"><h2 id="register">Register routes</h2>
-<p>A route is a <code>u32</code> message ID and the handler that receives messages carrying it. <code>WireframeApp::route</code> takes both and returns the builder, so routes chain. A handler&rsquo;s type is <code>Handler&lt;Envelope&gt;</code>: an <code>Arc</code> around a closure that takes <code>&amp;Envelope</code> and returns a pinned, boxed future of <code>()</code>. <code>WireframeApp::route_response</code> registers a handler that returns its reply instead, as a <code>Response</code>; see <a href="/wireframe/guides/streaming/#response">responses that stream</a>.</p>
+<p>A route is a <code>u32</code> message ID and the handler that receives messages carrying it. <code>WireframeApp::route</code> takes both and returns the builder, so routes chain. A handler&rsquo;s type is <code>Handler&lt;Envelope&gt;</code>: an <code>Arc</code> around a closure that takes <code>&amp;Envelope</code> and a <code>ConnectionView</code> and returns a pinned, boxed future of <code>()</code>. <code>WireframeApp::route_response</code> registers a handler that returns its reply instead, as a <code>Response</code>; see <a href="/wireframe/guides/streaming/#response">responses that stream</a>.</p>
 {{ code.code('tests/routing.rs', 'routes', title='routing.rs · two routes') }}
 <p>Each ID has one handler, whether registered with <code>route</code> or <code>route_response</code>. Registering an ID a second time is an error at setup, not a silent replacement, so a dispatch table can never be ambiguous:</p>
 {{ code.code('tests/routing.rs', 'duplicate', title='routing.rs · one handler per ID') }}

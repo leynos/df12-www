@@ -50,7 +50,7 @@ ifeq ($(strip $(SKIP_PLAYWRIGHT)),1)
 PYTEST_FILTER += -m 'not playwright'
 endif
 
-.PHONY: prepare help all clean build build-release lint fmt check-fmt check-site-data \
+.PHONY: prepare help all clean build build-release lint fmt check-fmt check-site-data yamllint actionlint \
         cuprum-api-data check-cuprum-api-data rstest-bdd-samples wireframe-samples \
         pgtestkit-samples \
         wireframe-plates check-wireframe-plates wireframe-posters \
@@ -198,7 +198,7 @@ interrogate: ## Enforce complete Python docstring coverage
 	    exit 1; \
 	  fi
 
-lint: interrogate venv-ruff $(NODE_MODULES_STAMP) ## Run linters
+lint: interrogate venv-ruff $(NODE_MODULES_STAMP) yamllint actionlint ## Run linters
 	$(RUFF) check
 	bun run lint:js
 
@@ -241,3 +241,14 @@ test-js: $(NODE_MODULES_STAMP) ## Run JavaScript unit tests
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?##' $(MAKEFILE_LIST) | \
 	awk 'BEGIN {FS=":"; printf "Available targets:\n"} {printf "  %-20s %s\n", $$1, $$2}'
+
+YAMLLINT ?= yamllint
+ACTIONLINT ?= actionlint
+
+# yamllint reads `.yamllint.yml`, which extends `.yamllint-estate.yml`, and
+# resolves that path against the working directory, so it runs from the root.
+yamllint: ## Lint every tracked YAML file strictly
+	git ls-files -z '*.yml' '*.yaml' | xargs -0 -r $(YAMLLINT) --strict --
+
+actionlint: ## Lint the GitHub Actions workflows, including their shell scripts
+	$(ACTIONLINT)

@@ -186,9 +186,14 @@ bun run lint:js       # biome check .  — formatter, linter, and import assists
 bun run lint:js:fix   # biome check --write .  — apply what Biome can fix alone
 ```
 
-`make lint` runs `ruff check` and then `bun run lint:js`. `make fmt` runs
-`ruff format`, `ruff check --select I --fix`, `bun run lint:js:fix`,
-`bun run lint:css:fix`, `mdtablefix --in-place`, and `markdownlint-cli2 --fix`.
+`make lint` runs `ruff check`, `bun run lint:js`, `yamllint --strict` over
+every tracked YAML file except the machine-written `config/pages.yaml`, and
+`actionlint` over the workflows. Put yamllint 1.38.0
+(`uv tool install 'yamllint==1.38.0'`) and actionlint 1.7.12 on `PATH`; the
+`Lint` workflow installs them with the shared `install-yaml-lint` action.
+`make fmt` runs `ruff format`, `ruff check --select I --fix`,
+`bun run lint:js:fix`, `bun run lint:css:fix`, `mdtablefix --in-place`, and
+`markdownlint-cli2 --fix`.
 
 The Markdown wiring follows the estate baseline that leynos/concordat audits
 with its `markdown-formatting-baseline` rule. `make fmt` and `make check-fmt`

@@ -1,0 +1,8 @@
+---
+extends: .yamllint-estate.yml
+# config/pages.yaml is re-serialized by `df12-pages bump` (ruamel), which leaves
+# trailing spaces at its wraps, so hand formatting would not survive. A local
+# `ignore` replaces the base's, hence the Helm glob.
+ignore: |
+  **/charts/**/templates/
+  config/pages.yaml

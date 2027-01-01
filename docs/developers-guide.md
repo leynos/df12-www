@@ -150,6 +150,10 @@ make test          # Python suite
 make test-js       # JavaScript suite
 ```
 
+`make test` installs the locked bun packages first, because its suites build
+the site. Continuous integration runs `make test SKIP_PLAYWRIGHT=1` serially
+(`.github/workflows/test.yml`); the job's comment gives the reasons.
+
 For Markdown changes, run `make markdownlint` and `make nixie`. Rebuild and
 inspect the rendered result as well — the Python tests render real Netsuke
 templates through `ContentPageGenerator` and `SubSiteHomePageBuilder`, but they

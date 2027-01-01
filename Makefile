@@ -227,6 +227,9 @@ nixie: $(NIXIE) ## Validate Mermaid diagrams
 test: build uv $(VENV_TOOLS) ## Run tests
 	$(UV_GATE) run -- pytest -v $(PYTEST_FILTER)
 
+# The suites build the site with bun, so they need its packages.
+test: $(NODE_MODULES_STAMP)
+
 docs-check: $(NODE_MODULES_STAMP) ## Validate TypeScript documentation with TypeDoc
 	bun run docs:check
 

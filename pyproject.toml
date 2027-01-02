@@ -145,3 +145,7 @@ exclude = ["features"]
 # Runnable upstream examples are verified in a femtologging source environment.
 # They are downloadable content, not imports of the website application.
 exclude = ["templates/femtologging/samples", "src/static/femtologging/assets/samples"]
+
+[tool.mutmut]
+source_paths = ["df12_pages/", "src/static/", "templates/"]
+pytest_add_cli_args_test_selection = ["tests/"]

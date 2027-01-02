@@ -9,8 +9,6 @@ name: Mutation testing
   schedule:
     - cron: "45 2 * * *"  # Daily, 02:45 UTC
   workflow_dispatch:
-  push:  # temporary: registers the workflow so it can be dispatched here
-    branches: [jm5-mutation-caller]
 
 # Default the token to no scopes; each job opts in explicitly.
 permissions: {}
@@ -27,6 +25,10 @@ jobs:
       id-token: write  # OIDC workflow-source resolution
     uses: leynos/shared-actions/.github/workflows/mutation-mutmut.yml@cf35217c1372ad9ab76a841fb642b84ee3b98da7
     with:
+      # The tests build the front end with bun, as CI does.
+      setup-commands: |
+        npm install --global bun@1.4.3
+        bun install --frozen-lockfile
       paths: "df12_pages/,src/static/,templates/"
       module-prefix-strip: ""
       python-version: "3.15"

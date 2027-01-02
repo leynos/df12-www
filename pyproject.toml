@@ -149,3 +149,6 @@ exclude = ["templates/femtologging/samples", "src/static/femtologging/assets/sam
 [tool.mutmut]
 source_paths = ["df12_pages/", "src/static/", "templates/"]
 pytest_add_cli_args_test_selection = ["tests/"]
+# This file runs `bun run build`, which starts the mutated code in a child
+# process that cannot import mutmut.
+pytest_add_cli_args = ["--deselect", "tests/test_cuprum_build.py"]
